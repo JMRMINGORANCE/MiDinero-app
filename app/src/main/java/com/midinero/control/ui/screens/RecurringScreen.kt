@@ -355,12 +355,24 @@ private fun RecurringDialog(
     var note by rememberSaveable { mutableStateOf(recurring?.note ?: "") }
     var limited by rememberSaveable { mutableStateOf(recurring?.remainingCharges != null) }
     var chargesText by rememberSaveable { mutableStateOf(recurring?.remainingCharges?.toString() ?: "") }
+    // Fin por fecha («acaba el 7 de marzo») en lugar de contar las cuotas: se guarda como cargos que quedan
+    var endByDate by rememberSaveable { mutableStateOf(false) }
+    var endDate by rememberSaveable {
+        mutableStateOf(
+            recurring?.remainingCharges?.takeIf { it > 0 }?.let {
+                Recurrence.lastCharge(LocalDate.ofEpochDay(recurring.nextDueEpochDay), it, recurring.frequency, recurring.dayOfMonth, recurring.weekdays)
+            }
+        )
+    }
+    var showEndPicker by rememberSaveable { mutableStateOf(false) }
     var remind by rememberSaveable { mutableStateOf(recurring?.remindDayBefore ?: false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     val amount = parseUserAmount(amountText)
-    val charges = chargesText.toIntOrNull()?.takeIf { it in 1..999 }
+    val weekdaysUsed = if (frequency == Frequency.WEEKLY) weekdays else 0
+    val chargesByDate = endDate?.let { Recurrence.chargesUntil(date, it, frequency, date.dayOfMonth, weekdaysUsed) }
+    val charges = if (endByDate) chargesByDate?.takeIf { it in 1..Recurrence.MAX_CHARGES } else chargesText.toIntOrNull()?.takeIf { it in 1..999 }
     val canSave = amount != null && amount <= MAX_AMOUNT_CENTS && name.isNotBlank() && (!limited || charges != null)
     val today = LocalDate.now()
     // Al editar, cambiar la fecha a una pasada volvería a apuntar cargos: se avisa.
@@ -513,7 +525,7 @@ private fun RecurringDialog(
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(tr("Tiene fin (cuotas)", "Has an end (instalments)"), style = MaterialTheme.typography.bodyMedium)
+                Text(tr("Tiene fin (cuotas o fecha)", "Has an end (instalments or date)"), style = MaterialTheme.typography.bodyMedium)
                 Text(
                     tr("Para financiaciones o pagos a plazos", "For financing or payment plans"),
                     style = MaterialTheme.typography.bodySmall,
@@ -523,18 +535,50 @@ private fun RecurringDialog(
             Switch(checked = limited, onCheckedChange = { limited = it })
         }
         if (limited) {
-            OutlinedTextField(
-                value = chargesText,
-                onValueChange = { chargesText = it.filter(Char::isDigit).take(3) },
-                label = { Text(tr("Cargos que quedan", "Charges left")) },
-                singleLine = true,
-                isError = chargesText.isNotEmpty() && charges == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
+            SegmentedTabs(
+                listOf(tr("Cargos que quedan", "Charges left"), tr("Fecha de fin", "End date")),
+                selected = if (endByDate) 1 else 0,
+                onSelect = { i ->
+                    endByDate = i == 1
+                    // Al pasar de un modo a otro se lleva lo ya puesto
+                    if (endByDate && endDate == null) chargesText.toIntOrNull()?.takeIf { it > 0 }?.let { endDate = Recurrence.lastCharge(date, it, frequency, date.dayOfMonth, weekdaysUsed) }
+                    if (!endByDate) chargesByDate?.takeIf { it > 0 }?.let { chargesText = it.toString() }
+                },
+                track = MaterialTheme.colorScheme.surfaceContainerHigh,
             )
-            if (amount != null && charges != null) {
+            Spacer(Modifier.height(8.dp))
+            if (endByDate) {
+                OutlinedButton(onClick = { showEndPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.DateRange, contentDescription = tr("Fecha de fin", "End date"))
+                    Spacer(Modifier.width(8.dp))
+                    Text(endDate?.let { tr("Último cargo hasta el ${it.shortLabel()}", "Last charge by ${it.shortLabel()}") } ?: tr("Elegir la fecha de fin", "Choose the end date"))
+                }
+                if (endDate != null && chargesByDate == 0) {
+                    Text(
+                        tr("Esa fecha es anterior al primer cargo.", "That date is before the first charge."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            } else {
+                OutlinedTextField(
+                    value = chargesText,
+                    onValueChange = { chargesText = it.filter(Char::isDigit).take(3) },
+                    label = { Text(tr("Cargos que quedan", "Charges left")) },
+                    singleLine = true,
+                    isError = chargesText.isNotEmpty() && charges == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (charges != null) {
+                val last = Recurrence.lastCharge(date, charges, frequency, date.dayOfMonth, weekdaysUsed)
                 Text(
-                    tr("Total pendiente: ${formatCents(amount * charges)}", "Total pending: ${formatCents(amount * charges)}"),
+                    listOfNotNull(
+                        if (charges == 1) tr("Queda 1 cargo", "1 charge left") else tr("Quedan $charges cargos", "$charges charges left"),
+                        tr("el último, el ${last.shortLabel()}", "the last on ${last.shortLabel()}"),
+                        amount?.let { tr("total pendiente: ${formatCents(it * charges)}", "total pending: ${formatCents(it * charges)}") },
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -581,6 +625,14 @@ private fun RecurringDialog(
             initial = date,
             onDismiss = { showDatePicker = false },
             onPicked = { date = it; showDatePicker = false },
+        )
+    }
+
+    if (showEndPicker) {
+        DatePickerModal(
+            initial = endDate ?: date.plusMonths(3),
+            onDismiss = { showEndPicker = false },
+            onPicked = { endDate = it; showEndPicker = false },
         )
     }
 

@@ -39,7 +39,21 @@ data class BackupData(
     val vehicles: List<Vehicle> = emptyList(),
     val policies: List<Policy> = emptyList(),
     val policyPrices: List<PolicyPrice> = emptyList(),
-)
+    /** Perfil del que son estos datos (null en copias de antes de los perfiles). */
+    val profile: Profile? = null,
+    /** Con varios perfiles, los datos de los demás: la copia es de todos. */
+    val otherProfiles: List<ProfileBackup> = emptyList(),
+    /** Comercios asignados a un perfil (con los ids de perfil de la copia). */
+    val merchantRoutes: List<MerchantRoute> = emptyList(),
+) {
+    /** Todos los perfiles de la copia: el principal de la copia primero. */
+    val allProfiles: List<ProfileBackup>
+        get() = (listOfNotNull(profile?.let { ProfileBackup(it, copy(profile = null, otherProfiles = emptyList(), merchantRoutes = emptyList())) }) + otherProfiles)
+            .sortedBy { if (it.profile.id == Profiles.MAIN) 0 else 1 }
+}
+
+/** Datos de un perfil dentro de una copia de todos los perfiles. */
+data class ProfileBackup(val profile: Profile, val data: BackupData)
 
 /**
  * Copia de seguridad en JSON legible. [FORMAT] sube si cambia la estructura;
@@ -49,7 +63,28 @@ object Backup {
     const val FORMAT = 1
     private const val APP = "MiDinero"
 
-    fun toJson(data: BackupData): String = JSONObject()
+    fun toJson(data: BackupData): String = toJsonObject(data)
+        .apply {
+            data.profile?.let { p -> put("profile", JSONObject().put("id", p.id).put("name", p.name).put("emoji", p.emoji)) }
+            if (data.otherProfiles.isNotEmpty()) {
+                put("otherProfiles", JSONArray().apply {
+                    data.otherProfiles.forEach { o ->
+                        put(
+                            toJsonObject(o.data)
+                                .put("profile", JSONObject().put("id", o.profile.id).put("name", o.profile.name).put("emoji", o.profile.emoji))
+                        )
+                    }
+                })
+            }
+            if (data.merchantRoutes.isNotEmpty()) {
+                put("merchantRoutes", JSONArray().apply {
+                    data.merchantRoutes.forEach { put(JSONObject().put("merchant", it.merchant).put("profile", it.profileId)) }
+                })
+            }
+        }
+        .toString(2)
+
+    private fun toJsonObject(data: BackupData): JSONObject = JSONObject()
         .put("app", APP)
         .put("format", FORMAT)
         .put("exportedAt", data.exportedAt)
@@ -223,7 +258,6 @@ object Backup {
                 )
             }
         }
-        .toString(2)
 
     /** Texto del fichero de copia: cifrado con [password] si hay una, y si no en JSON legible. */
     fun toFile(data: BackupData, password: String?): String =
@@ -240,6 +274,25 @@ object Backup {
     fun fromJson(text: String): BackupData {
         val root = runCatching { JSONObject(text) }.getOrElse { throw IllegalArgumentException(tr("El fichero no es un JSON válido", "The file isn't valid JSON")) }
         require(root.optString("app") == APP) { tr("El fichero no es una copia de MiDinero", "The file isn't a MiDinero backup") }
+        val others = root.optJSONArray("otherProfiles").objects().mapNotNull { o ->
+            val p = o.optJSONObject("profile")?.let(::profileOf) ?: return@mapNotNull null
+            ProfileBackup(p, parse(o.put("app", APP)))
+        }
+        val routes = root.optJSONArray("merchantRoutes").objects().mapNotNull { o ->
+            runCatching { MerchantRoute(o.getString("merchant"), o.getInt("profile")) }.getOrNull()
+        }
+        return parse(root).copy(
+            profile = root.optJSONObject("profile")?.let(::profileOf),
+            otherProfiles = others,
+            merchantRoutes = routes,
+        )
+    }
+
+    private fun profileOf(o: JSONObject): Profile? = runCatching {
+        Profile(o.getInt("id"), o.getString("name"), o.optString("emoji").ifBlank { "👤" })
+    }.getOrNull()
+
+    private fun parse(root: JSONObject): BackupData {
         require(root.optInt("format", 0) in 1..FORMAT) { tr("La copia es de una versión más nueva de MiDinero", "The backup is from a newer version of MiDinero") }
 
         val categories = root.optJSONArray("categories").objects().map { o ->

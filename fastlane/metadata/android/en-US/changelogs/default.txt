@@ -1,1 +1,1 @@
-Switch profile with one tap from Home, many more profile icons (or any keyboard emoji), and assign merchants to a profile: their detected payments always go there, even if another one is open.
+Backups and CSV now include all your profiles. Recurring charges with an end date instead of instalments. Refunds no longer count as income: choose Expense, Income or Refund. In Activity, Expenses and Refunds filters, and sort order your way (oldest first too).

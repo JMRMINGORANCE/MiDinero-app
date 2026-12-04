@@ -37,6 +37,30 @@ object Recurrence {
         return ym.atDay(dayOfMonth.coerceIn(1, ym.lengthOfMonth()))
     }
 
+    /**
+     * Cargos que caen desde [first] (incluido) hasta [end] (incluido): para «tiene fin» con fecha en lugar de cuotas.
+     * 0 si [end] es anterior al primer cargo. Como mucho [MAX_CHARGES].
+     */
+    fun chargesUntil(first: LocalDate, end: LocalDate, frequency: Frequency, dayOfMonth: Int, weekdays: Int = 0): Int {
+        var d = if (frequency == Frequency.WEEKLY) alignToWeekdays(first, weekdays) else first
+        var n = 0
+        while (d <= end && n < MAX_CHARGES) {
+            n++
+            d = next(d, frequency, dayOfMonth, weekdays)
+        }
+        return n
+    }
+
+    /** Fecha del último cargo cuando quedan [remaining] desde [first] (incluido). */
+    fun lastCharge(first: LocalDate, remaining: Int, frequency: Frequency, dayOfMonth: Int, weekdays: Int = 0): LocalDate {
+        var d = if (frequency == Frequency.WEEKLY) alignToWeekdays(first, weekdays) else first
+        repeat((remaining - 1).coerceIn(0, MAX_CHARGES)) { d = next(d, frequency, dayOfMonth, weekdays) }
+        return d
+    }
+
+    /** Máximo de cargos que se pueden dejar pendientes (los mismos que deja escribir el editor). */
+    const val MAX_CHARGES = 999
+
     /** Primera fecha de cargo que cae hoy o más tarde (para reactivar sin apuntar meses atrasados). */
     fun firstOnOrAfter(start: LocalDate, today: LocalDate, frequency: Frequency, dayOfMonth: Int, weekdays: Int = 0): LocalDate {
         var d = start

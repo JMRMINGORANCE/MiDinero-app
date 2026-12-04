@@ -29,18 +29,22 @@ object CsvExport {
         trips: List<Trip> = emptyList(),
         vehicles: List<com.midinero.control.data.Vehicle> = emptyList(),
         methods: List<com.midinero.control.data.Account> = emptyList(),
+        /** Con varios perfiles: nombre del perfil, que va en una última columna «Perfil». */
+        profile: String? = null,
+        /** false para añadir las filas de otro perfil debajo (sin repetir la cabecera ni el BOM). */
+        withHeader: Boolean = true,
     ): String {
         val byId = categories.associateBy { it.id }
         val tripById = trips.associateBy { it.id }
         val vehicleById = vehicles.associateBy { it.id }
         val methodById = methods.associateBy { it.id }
-        val sb = StringBuilder(BOM)
+        val sb = StringBuilder(if (withHeader) BOM else "")
         val header = if (Lang.english) {
             listOf("Date", "Time", "Type", "Amount", "Merchant", "Category", "Note", "Source", "Original currency", "Original amount", "Trip")
         } else {
             listOf("Fecha", "Hora", "Tipo", "Importe", "Comercio", "Categoría", "Nota", "Origen", "Moneda original", "Importe original", "Viaje")
-        } + extraFields.map { it.header }
-        sb.append(header.joinToString(separator)).append("\r\n")
+        } + extraFields.map { it.header } + listOfNotNull(profile?.let { tr("Perfil", "Profile") })
+        if (withHeader) sb.append(header.joinToString(separator)).append("\r\n")
         expenses.sortedBy { it.timestamp }.forEach { e ->
             val row = listOf(
                 dateOf(e.timestamp).format(dateFormat),
@@ -63,10 +67,20 @@ object CsvExport {
                 e.originalCurrency ?: "",
                 e.originalAmountCents?.takeIf { e.originalCurrency != null }?.let { decimal(it) } ?: "",
                 e.tripId?.let { tripById[it]?.name } ?: "",
-            ) + extras(ExpenseDetails.parse(e.details), e.accountId?.let { methodById[it]?.name }, vehicleById)
+            ) + extras(ExpenseDetails.parse(e.details), e.accountId?.let { methodById[it]?.name }, vehicleById) + listOfNotNull(profile)
             sb.append(row.joinToString(separator) { escape(it) }).append("\r\n")
         }
         return sb.toString()
+    }
+
+    /** Un solo CSV con los movimientos de todos los perfiles de la copia, uno tras otro y con la columna «Perfil». */
+    fun buildAll(data: com.midinero.control.data.BackupData): String {
+        val all = data.allProfiles
+        if (all.size < 2) return build(data.expenses, data.categories, data.trips, data.vehicles, data.accounts)
+        return all.mapIndexed { i, p ->
+            val d = p.data
+            build(d.expenses, d.categories, d.trips, d.vehicles, d.accounts, profile = "${p.profile.emoji} ${p.profile.name}", withHeader = i == 0)
+        }.joinToString("")
     }
 
     private fun extras(d: ExpenseDetails, method: String?, vehicles: Map<Long, com.midinero.control.data.Vehicle>): List<String> {

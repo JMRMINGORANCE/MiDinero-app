@@ -63,6 +63,11 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getInt("alert_threshold", 80)
         set(value) = edit { putInt("alert_threshold", value) }
 
+    /** Orden de la lista de Actividad (0 = más recientes primero; ver ActivitySort). */
+    var activitySort: Int
+        get() = prefs.getInt("activity_sort", 0)
+        set(value) = edit { putInt("activity_sort", value) }
+
     var weeklySummary: Boolean
         get() = prefs.getBoolean("weekly_summary", true)
         set(value) = edit { putBoolean("weekly_summary", value) }

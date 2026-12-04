@@ -7,8 +7,6 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.midinero.control.MiDineroApp
-import com.midinero.control.data.AppDatabase
-import com.midinero.control.data.AppPrefs
 import com.midinero.control.data.ExpenseRepository
 import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
@@ -17,8 +15,6 @@ import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.PaymentApps
 import com.midinero.control.domain.PaymentParser
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.security.MessageDigest
 
 /**
@@ -101,18 +97,9 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     companion object {
         private val recentKeys = LinkedHashSet<String>()
-        private val otherProfileLock = Mutex()
-
-        /** Abre un momento la base de datos y los ajustes de otro perfil para apuntar ahí un pago. */
+        /** Apunta un pago en otro perfil sin abrirlo. */
         suspend fun <T> addToOtherProfile(app: MiDineroApp, profile: Profile, block: suspend (ExpenseRepository) -> T): T =
-            otherProfileLock.withLock {
-                val db = AppDatabase.build(app, Profiles.databaseName(profile.id))
-                try {
-                    block(ExpenseRepository(db, app, AppPrefs(app, Profiles.prefsName(profile.id))))
-                } finally {
-                    db.close()
-                }
-            }
+            com.midinero.control.data.AllProfilesBackup.withProfile(app, profile.id, block)
 
         /** Hora del pago: la que indica el aviso si es razonable, si no la de publicación. */
         fun eventTime(sbn: StatusBarNotification): Long {

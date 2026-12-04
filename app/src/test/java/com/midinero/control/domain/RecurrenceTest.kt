@@ -43,4 +43,26 @@ class RecurrenceTest {
         assertEquals(1000L, Recurrence.monthlyEquivalentCents(3000, Frequency.QUARTERLY))
         assertEquals(100L, Recurrence.monthlyEquivalentCents(1200, Frequency.YEARLY))
     }
+
+    @Test
+    fun cargosHastaUnaFechaDeFin() {
+        val first = LocalDate.of(2026, 12, 7)
+        // Del 7 de diciembre al 7 de marzo: diciembre, enero, febrero y marzo
+        assertEquals(4, Recurrence.chargesUntil(first, LocalDate.of(2027, 3, 7), Frequency.MONTHLY, 7))
+        // Si acaba el 6 de marzo, el de marzo ya no entra
+        assertEquals(3, Recurrence.chargesUntil(first, LocalDate.of(2027, 3, 6), Frequency.MONTHLY, 7))
+        assertEquals(1, Recurrence.chargesUntil(first, first, Frequency.MONTHLY, 7))
+        assertEquals(0, Recurrence.chargesUntil(first, first.minusDays(1), Frequency.MONTHLY, 7))
+        // Día 31 en meses cortos
+        assertEquals(3, Recurrence.chargesUntil(LocalDate.of(2027, 1, 31), LocalDate.of(2027, 3, 31), Frequency.MONTHLY, 31))
+        assertEquals(LocalDate.of(2027, 3, 7), Recurrence.lastCharge(first, 4, Frequency.MONTHLY, 7))
+        assertEquals(LocalDate.of(2027, 2, 28), Recurrence.lastCharge(LocalDate.of(2027, 1, 31), 2, Frequency.MONTHLY, 31))
+        // Semanal lunes y jueves del lunes 7 al domingo 13 de diciembre: 2 cargos
+        val weekdays = Recurrence.bit(java.time.DayOfWeek.MONDAY) or Recurrence.bit(java.time.DayOfWeek.THURSDAY)
+        assertEquals(2, Recurrence.chargesUntil(first, LocalDate.of(2026, 12, 13), Frequency.WEEKLY, 7, weekdays))
+        assertEquals(LocalDate.of(2026, 12, 10), Recurrence.lastCharge(first, 2, Frequency.WEEKLY, 7, weekdays))
+        // Trimestral y anual
+        assertEquals(2, Recurrence.chargesUntil(first, LocalDate.of(2027, 3, 7), Frequency.QUARTERLY, 7))
+        assertEquals(2, Recurrence.chargesUntil(first, LocalDate.of(2027, 12, 7), Frequency.YEARLY, 7))
+    }
 }

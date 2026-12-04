@@ -95,8 +95,10 @@ import kotlinx.coroutines.launch
 
 private enum class ExpenseFilter(private val es: String, private val en: String) {
     ALL("Todos", "All"),
-    UNCATEGORIZED("Sin categoría", "Uncategorised"),
+    EXPENSES("Gastos", "Expenses"),
     INCOME("Ingresos", "Income"),
+    REFUNDS("Devoluciones", "Refunds"),
+    UNCATEGORIZED("Sin categoría", "Uncategorised"),
     GOOGLE_PAY("Detectados", "Detected"),
     RECURRING("Recurrentes", "Recurring"),
     IMPORTED("Banco", "Bank"),
@@ -105,6 +107,25 @@ private enum class ExpenseFilter(private val es: String, private val en: String)
     DUPLICATES("Posibles duplicados", "Possible duplicates");
 
     val label: String get() = tr(es, en)
+}
+
+/** Orden de la lista de Actividad (se recuerda). */
+internal enum class ActivitySort(private val es: String, private val en: String) {
+    NEWEST("Más recientes primero", "Newest first"),
+    OLDEST("Más antiguos primero", "Oldest first"),
+    LARGEST("Mayor importe primero", "Largest amount first"),
+    SMALLEST("Menor importe primero", "Smallest amount first");
+
+    val label: String get() = tr(es, en)
+    val byDate: Boolean get() = this == NEWEST || this == OLDEST
+}
+
+/** Ordena los movimientos: por fecha (con hora) o por importe (las devoluciones, por lo que devuelven). */
+internal fun sortActivity(list: List<Expense>, sort: ActivitySort): List<Expense> = when (sort) {
+    ActivitySort.NEWEST -> list.sortedWith(compareByDescending<Expense> { it.timestamp }.thenByDescending { it.id })
+    ActivitySort.OLDEST -> list.sortedWith(compareBy<Expense> { it.timestamp }.thenBy { it.id })
+    ActivitySort.LARGEST -> list.sortedByDescending { kotlin.math.abs(it.amountCents) }
+    ActivitySort.SMALLEST -> list.sortedBy { kotlin.math.abs(it.amountCents) }
 }
 
 /** Filtros que pueden llegar desde otras pantallas: "uncategorized" o "category:ID". */
@@ -141,7 +162,8 @@ fun ExpensesScreen(
     var categoryFilter by rememberSaveable(initialFilter) { mutableStateOf(initialCategory(initialFilter)) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
-    var sortByAmount by rememberSaveable { mutableStateOf(false) }
+    var sort by remember { mutableStateOf(ActivitySort.entries.getOrElse(vm.prefs.activitySort) { ActivitySort.NEWEST }) }
+    var sortMenu by remember { mutableStateOf(false) }
     var categoryMenu by remember { mutableStateOf(false) }
     var editingId by rememberSaveable(openExpenseId) { mutableStateOf(openExpenseId) }
     var creating by rememberSaveable(openNewExpense) { mutableStateOf(openNewExpense) }
@@ -176,6 +198,8 @@ fun ExpensesScreen(
         expenses.filter {
             when (filter) {
                 ExpenseFilter.ALL -> true
+                ExpenseFilter.EXPENSES -> !it.isIncome && !it.isRefund
+                ExpenseFilter.REFUNDS -> it.isRefund
                 ExpenseFilter.UNCATEGORIZED -> it.categoryId == null && !it.isIncome
                 ExpenseFilter.INCOME -> it.isIncome
                 ExpenseFilter.GOOGLE_PAY -> it.source == ExpenseSource.GOOGLE_PAY
@@ -194,7 +218,8 @@ fun ExpensesScreen(
             }
     }
     val filtered = filter != ExpenseFilter.ALL || categoryFilter != null || normalizedQuery.isNotEmpty()
-    val byDay = remember(visible) { visible.groupBy { dateOf(it.timestamp) } }
+    val sorted = remember(visible, sort) { sortActivity(visible, sort) }
+    val byDay = remember(sorted) { sorted.groupBy { dateOf(it.timestamp) } }
     val selectedCategory = categoryFilter?.let { categoryById[it] }
 
     Box(Modifier.fillMaxSize()) {
@@ -217,12 +242,27 @@ fun ExpensesScreen(
                     tr("Actividad", "Activity"),
                     modifier = Modifier.padding(start = 12.dp, end = 16.dp),
                 ) {
-                    RoundAction(
-                        Icons.AutoMirrored.Filled.Sort,
-                        if (sortByAmount) tr("Ordenar por fecha", "Sort by date") else tr("Ordenar por importe", "Sort by amount"),
-                        { sortByAmount = !sortByAmount },
-                        tint = if (sortByAmount) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
+                    Box {
+                        RoundAction(
+                            Icons.AutoMirrored.Filled.Sort,
+                            tr("Ordenar: ${sort.label}", "Sort: ${sort.label}"),
+                            { sortMenu = true },
+                            tint = if (sort != ActivitySort.NEWEST) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        )
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            ActivitySort.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label, fontWeight = if (option == sort) FontWeight.Bold else FontWeight.Normal) },
+                                    trailingIcon = { if (option == sort) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                                    onClick = {
+                                        sort = option
+                                        vm.prefs.activitySort = option.ordinal
+                                        sortMenu = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.width(8.dp))
                     RoundAction(
                         if (searching) Icons.Filled.Close else Icons.Filled.Search,
@@ -260,6 +300,16 @@ fun ExpensesScreen(
                         com.midinero.control.ui.theme.BudgetColors.ok, Icons.Filled.ArrowDownward, Modifier.weight(1f),
                     )
                 }
+                // Las devoluciones no son ingresos: ya restan de «Gastos»; aquí se ve cuánto te han devuelto
+                val refunded = expenses.filter { it.isRefund }.sumOf { -it.amountCents }
+                if (refunded > 0) {
+                    Text(
+                        tr("Gastos, ya descontadas las devoluciones (${formatCents(refunded)} este mes)", "Spending net of refunds (${formatCents(refunded)} this month)"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -295,6 +345,7 @@ fun ExpensesScreen(
                         when (f) {
                             ExpenseFilter.RECEIPT -> filter == f || expenses.any { it.receipt != null }
                             ExpenseFilter.DUPLICATES -> filter == f || duplicates.isNotEmpty()
+                            ExpenseFilter.REFUNDS -> filter == f || expenses.any { it.isRefund }
                             else -> true
                         }
                     }) { f ->
@@ -397,8 +448,7 @@ fun ExpensesScreen(
                 }
             }
 
-            if (sortByAmount) {
-                val sorted = visible.sortedByDescending { it.amountCents }
+            if (!sort.byDate) {
                 itemsIndexed(sorted, key = { _, e -> e.id }) { i, expense ->
                     SwipeableExpenseRow(
                         first = i == 0,
@@ -706,6 +756,9 @@ private fun ExpenseRow(
                 if (duplicate) {
                     Spacer(Modifier.width(6.dp))
                     Pill(tr("¿Repetido?", "Repeated?"), com.midinero.control.ui.theme.BudgetColors.warning)
+                } else if (expense.isRefund) {
+                    Spacer(Modifier.width(6.dp))
+                    Pill(tr("Devolución", "Refund"), MaterialTheme.colorScheme.tertiary)
                 } else if (badge != null) {
                     Spacer(Modifier.width(6.dp))
                     Pill(badge, if (expense.source == ExpenseSource.RECURRING) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)

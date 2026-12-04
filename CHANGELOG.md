@@ -1,5 +1,12 @@
 # Cambios
 
+## 4.24
+
+- **Copia de todos los perfiles**: la copia de seguridad (manual o automática) y la exportación a CSV llevan ahora todos tus perfiles en un solo fichero. Al restaurarla, cada perfil vuelve a su sitio (si falta alguno, se crea), con sus comercios asignados.
+- **Cargos fijos con fecha de fin**: en «Tiene fin» puedes elegir la fecha del último cargo (por ejemplo, el 7 de marzo) en vez de contar las cuotas; la app calcula cuántas quedan.
+- **Devoluciones, no ingresos**: al apuntar un movimiento eliges Gasto, Ingreso o Devolución. Una devolución resta de lo gastado en su categoría y no cuenta como ingreso. Si un reembolso entró como ingreso, ábrelo y pásalo a Devolución.
+- **Actividad**: nuevos filtros «Gastos» y «Devoluciones», y el orden se elige (más recientes, más antiguos, mayor o menor importe) y se recuerda.
+
 ## 4.23
 
 - **Cambiar de perfil desde Inicio**: arriba, junto a la fecha, sale el perfil abierto («💼 Negocio ▾»). Un toque y eliges otro, sin pasar por Ajustes.

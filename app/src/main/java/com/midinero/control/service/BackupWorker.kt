@@ -86,6 +86,11 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
+        /** La copia del perfil abierto lleva también los demás perfiles; la de uno cerrado, solo la suya. */
+        private suspend fun exportFor(app: MiDineroApp, source: Source): com.midinero.control.data.BackupData =
+            if (source.profileId == Profiles.current) com.midinero.control.data.AllProfilesBackup.export(app, source.repository)
+            else source.repository.exportBackup()
+
         /** Valor de la carpeta de copias que significa «Descargas/MiDinero» (no hace falta elegir nada). */
         const val DOWNLOADS = "downloads"
 
@@ -109,7 +114,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 throw IllegalStateException(tr("Este móvil necesita elegir una carpeta", "This phone needs a folder to be chosen"))
             }
             val resolver = app.contentResolver
-            val json = Backup.toFile(source.repository.exportBackup(), source.prefs.backupPassword)
+            val json = Backup.toFile(exportFor(app, source), source.prefs.backupPassword)
             val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
             val path = android.os.Environment.DIRECTORY_DOWNLOADS + "/MiDinero/"
             val name = "$prefix${LocalDate.now()}.json"
@@ -150,7 +155,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         suspend fun writeBackup(app: MiDineroApp, tree: Uri, source: Source = Source(app.repository, app.prefs, Profiles.current)) {
             val prefix = Profiles.backupPrefix(source.profileId, "auto")
             val resolver = app.contentResolver
-            val json = Backup.toFile(source.repository.exportBackup(), source.prefs.backupPassword)
+            val json = Backup.toFile(exportFor(app, source), source.prefs.backupPassword)
             val dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
             val name = "$prefix${LocalDate.now()}.json"
             // Si ya hay una de hoy, se sustituye, pero solo después de escribir la nueva (si falla, se conserva la anterior)

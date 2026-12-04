@@ -1,1 +1,1 @@
-Cambia de perfil con un toque desde Inicio, muchos más iconos para los perfiles (o cualquier emoji del teclado) y asigna comercios a un perfil: sus pagos detectados se apuntan siempre en él, aunque tengas otro abierto.
+La copia de seguridad y el CSV llevan todos tus perfiles. Cargos fijos con fecha de fin en vez de cuotas. Las devoluciones ya no cuentan como ingreso: elige Gasto, Ingreso o Devolución. En Actividad, filtros de Gastos y Devoluciones, y orden a tu gusto (también del más antiguo al más reciente).

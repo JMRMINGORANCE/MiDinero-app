@@ -319,8 +319,8 @@ fun ExpenseEditorDialog(
     /** Para un gasto nuevo: datos extra con que empieza (el coche ya elegido, por ejemplo). */
     initialDetails: String? = null,
 ) {
-    // Una devolución se edita en positivo y se guarda en negativo
-    val refundMode = expense?.isRefund == true
+    // Una devolución se edita en positivo y se guarda en negativo (resta de lo gastado; no es un ingreso)
+    var refundMode by rememberSaveable { mutableStateOf(expense?.isRefund == true) }
     var isIncome by rememberSaveable { mutableStateOf(expense?.isIncome ?: false) }
     val shownCategories = if (isIncome) incomeCategories else categories
     var currency by rememberSaveable { mutableStateOf(expense?.originalCurrency ?: Currencies.base) }
@@ -463,7 +463,9 @@ fun ExpenseEditorDialog(
 
     EditorSheet(
         title = when {
-            refundMode -> tr("Editar devolución", "Edit refund")
+            refundMode && expense == null -> tr("Nueva devolución", "New refund")
+            refundMode && expense?.isRefund == true -> tr("Editar devolución", "Edit refund")
+            refundMode -> tr("Cambiar a devolución", "Change to refund")
             expense == null && isIncome -> tr("Nuevo ingreso", "New income")
             expense == null -> tr("Nuevo gasto", "New expense")
             isIncome -> tr("Editar ingreso", "Edit income")
@@ -496,22 +498,25 @@ fun ExpenseEditorDialog(
             )
         },
     ) {
-        if (refundMode) {
-            Pill(tr("Devolución: resta de lo gastado en su categoría y su mes", "Refund: subtracted from its category's and month's spending"), MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(8.dp))
-        } else if (incomeCategories.isNotEmpty() && (expense == null || expense.source == ExpenseSource.MANUAL)) {
+        // Gasto, ingreso o devolución. También para lo detectado o importado: un reembolso que llegó como ingreso
+        // se pasa a devolución desde aquí (los cargos fijos no cambian de tipo)
+        if (incomeCategories.isNotEmpty() && expense?.source != ExpenseSource.RECURRING) {
             SegmentedTabs(
-                listOf(tr("Gasto", "Expense"), tr("Ingreso", "Income")),
-                selected = if (isIncome) 1 else 0,
+                listOf(tr("Gasto", "Expense"), tr("Ingreso", "Income"), tr("Devolución", "Refund")),
+                selected = when { refundMode -> 2; isIncome -> 1; else -> 0 },
                 onSelect = { i ->
                     val income = i == 1
-                    if (isIncome != income) {
-                        isIncome = income
-                        categoryId = null
-                    }
+                    // Ingreso ↔ gasto/devolución usan categorías distintas: se vuelve a elegir
+                    if (isIncome != income) categoryId = null
+                    isIncome = income
+                    refundMode = i == 2
                 },
                 track = MaterialTheme.colorScheme.surfaceContainerHigh,
             )
+            Spacer(Modifier.height(8.dp))
+        }
+        if (refundMode) {
+            Pill(tr("Devolución: no es un ingreso, resta de lo gastado en su categoría y su mes", "Refund: not income, it's subtracted from its category's and month's spending"), MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(8.dp))
         }
         if (expense != null && expense.source != ExpenseSource.MANUAL && !refundMode) {

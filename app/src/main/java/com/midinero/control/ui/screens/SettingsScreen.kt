@@ -595,10 +595,18 @@ fun SettingsScreen(
             onDismissRequest = { pendingRestore = null },
             title = { Text(tr("¿Restaurar esta copia?", "Restore this backup?")) },
             text = {
-                Text(
+                val saved = if (data.exportedAt > 0) tr(", guardada el ${dateOf(data.exportedAt).shortLabel()}", ", saved on ${dateOf(data.exportedAt).shortLabel()}") else ""
+                if (data.otherProfiles.isNotEmpty()) {
+                    // Copia de todos los perfiles: cada uno vuelve a su perfil
+                    val all = data.allProfiles
+                    Text(
+                        tr("La copia tiene tus ${all.size} perfiles$saved:\n", "The backup has your ${all.size} profiles$saved:\n") +
+                            all.joinToString("\n") { p -> "${p.profile.emoji} ${p.profile.name}: " + tr("${p.data.expenses.size} movimientos", "${p.data.expenses.size} transactions") } +
+                            tr("\n\nSe sustituirán los datos de esos perfiles (los que no existan se crean).", "\n\nThose profiles' data will be replaced (missing ones are created).")
+                    )
+                } else Text(
                     tr("La copia tiene ${data.expenses.size} movimientos, ${data.categories.size} categorías y ", "The backup has ${data.expenses.size} transactions, ${data.categories.size} categories and ") +
-                        tr("${data.recurring.size} recurrentes", "${data.recurring.size} recurring charges") +
-                        (if (data.exportedAt > 0) tr(", guardada el ${dateOf(data.exportedAt).shortLabel()}", ", saved on ${dateOf(data.exportedAt).shortLabel()}") else "") +
+                        tr("${data.recurring.size} recurrentes", "${data.recurring.size} recurring charges") + saved +
                         tr(".\n\nSe sustituirán todos los datos actuales.", ".\n\nAll current data will be replaced.")
                 )
             },

@@ -37,7 +37,7 @@ class DataViewModel(app: Application) : AndroidViewModel(app) {
     fun exportBackup(uri: Uri, onDone: (String) -> Unit) {
         viewModelScope.launch {
             val result = runCatching {
-                val data = repo.exportBackup()
+                val data = com.midinero.control.data.AllProfilesBackup.export(getApplication(), repo)
                 withContext(Dispatchers.IO) {
                     val text = withContext(Dispatchers.Default) { Backup.toFile(data, prefs.backupPassword) }
                     resolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
@@ -47,7 +47,10 @@ class DataViewModel(app: Application) : AndroidViewModel(app) {
             if (result.isSuccess) prefs.lastBackupAt = System.currentTimeMillis()
             onDone(
                 result.fold(
-                    { tr("Copia guardada: ${it.expenses.size} movimientos, ${it.recurring.size} recurrentes", "Backup saved: ${it.expenses.size} transactions, ${it.recurring.size} recurring") },
+                    {
+                        if (it.otherProfiles.isNotEmpty()) tr("Copia guardada de tus ${it.allProfiles.size} perfiles", "Backup saved with your ${it.allProfiles.size} profiles")
+                        else tr("Copia guardada: ${it.expenses.size} movimientos, ${it.recurring.size} recurrentes", "Backup saved: ${it.expenses.size} transactions, ${it.recurring.size} recurring")
+                    },
                     { tr("No se ha podido guardar la copia", "Couldn't save the backup") },
                 )
             )
@@ -126,19 +129,19 @@ class DataViewModel(app: Application) : AndroidViewModel(app) {
     /** Restaura la copia; si falla (disco lleno, copia dañada…) no se pierde nada y [onDone] recibe false. */
     fun restoreBackup(data: BackupData, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            onDone(runCatching { repo.restoreBackup(data) }.isSuccess)
+            onDone(runCatching { com.midinero.control.data.AllProfilesBackup.restore(getApplication(), repo, data) }.isSuccess)
         }
     }
 
     fun exportCsv(uri: Uri, onDone: (String) -> Unit) {
         viewModelScope.launch {
             val result = runCatching {
-                val data = repo.exportBackup()
-                val csv = withContext(Dispatchers.Default) { CsvExport.build(data.expenses, data.categories, data.trips, data.vehicles, data.accounts) }
+                val data = com.midinero.control.data.AllProfilesBackup.export(getApplication(), repo)
+                val csv = withContext(Dispatchers.Default) { CsvExport.buildAll(data) }
                 withContext(Dispatchers.IO) {
                     resolver.openOutputStream(uri, "wt")!!.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
                 }
-                data.expenses.size
+                data.expenses.size + data.otherProfiles.sumOf { it.data.expenses.size }
             }
             onDone(result.fold({ tr("Exportados $it movimientos", "Exported $it transactions") }, { tr("No se ha podido exportar", "Couldn't export") }))
         }
