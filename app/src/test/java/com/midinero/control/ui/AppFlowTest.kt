@@ -69,7 +69,7 @@ class AppFlowTest {
         }
     }
 
-    private val movementsScreen = hasContentDescription("Ordenar por importe") and hasClickAction()
+    private val movementsScreen = hasContentDescription("Ordenar: Más recientes primero") and hasClickAction()
 
     @Test
     fun recorreTodasLasPantallas() {
