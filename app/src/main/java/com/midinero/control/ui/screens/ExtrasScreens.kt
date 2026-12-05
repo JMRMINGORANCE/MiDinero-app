@@ -1,6 +1,8 @@
 package com.midinero.control.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextAlign
 import com.midinero.control.data.MerchantRoute
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.IconButton
@@ -325,6 +327,7 @@ fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
                     }
                 }
             }
+            if (profiles.size > 1) item { AllProfilesTotalsCard(vm) }
             if (profiles.size > 1) item { MerchantRoutesCard(profiles, routes, onAdd = { addingRoute = true }, onRemove = vm::removeRoute) }
             item {
                 Text(
@@ -471,12 +474,24 @@ fun ProfileSwitcherCard(onManage: () -> Unit, modifier: Modifier = Modifier, vm:
             Text(tr("Cambiar", "Switch"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         }
     }
-    if (choosing) ProfileSwitchDialog(profiles, current.id, onSwitch = { choosing = false; vm.switchTo(it) }, onManage = { choosing = false; onManage() }, onDismiss = { choosing = false })
+    if (choosing) {
+        val totals by vm.profileTotals.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.loadProfileTotals(com.midinero.control.domain.periodOf(java.time.LocalDate.now())) }
+        ProfileSwitchDialog(profiles, current.id, onSwitch = { choosing = false; vm.switchTo(it) }, onManage = { choosing = false; onManage() }, onDismiss = { choosing = false }, totals = totals)
+    }
 }
 
 /** Lista de perfiles para cambiar de uno a otro con un toque (desde Más o desde Inicio). */
 @Composable
-fun ProfileSwitchDialog(profiles: List<Profile>, currentId: Int, onSwitch: (Int) -> Unit, onManage: () -> Unit, onDismiss: () -> Unit) {
+fun ProfileSwitchDialog(
+    profiles: List<Profile>,
+    currentId: Int,
+    onSwitch: (Int) -> Unit,
+    onManage: () -> Unit,
+    onDismiss: () -> Unit,
+    /** Gastado este mes en cada perfil (vacío mientras se calcula). */
+    totals: List<com.midinero.control.data.ProfileTotal> = emptyList(),
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Cambiar de perfil", "Switch profile")) },
@@ -489,10 +504,23 @@ fun ProfileSwitchDialog(profiles: List<Profile>, currentId: Int, onSwitch: (Int)
                     ) {
                         Text(p.emoji, fontSize = 22.sp)
                         Spacer(Modifier.width(12.dp))
-                        Text(p.name, Modifier.weight(1f), fontWeight = if (p.id == currentId) FontWeight.Bold else FontWeight.Normal)
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, fontWeight = if (p.id == currentId) FontWeight.Bold else FontWeight.Normal)
+                            totals.firstOrNull { it.profile.id == p.id }?.let { t ->
+                                Text(tr("Gastado este mes: ${formatCents(t.spentCents)}", "Spent this month: ${formatCents(t.spentCents)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                         if (p.id == currentId) Text("✓", color = MaterialTheme.colorScheme.primary)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                if (totals.size > 1) {
+                    Text(
+                        tr("Todos los perfiles: ${formatCents(totals.sumOf { it.spentCents })} gastado este mes", "All profiles: ${formatCents(totals.sumOf { it.spentCents })} spent this month"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
                 }
                 Text(tr("La app se reinicia con los datos del perfil elegido.", "The app restarts with the chosen profile's data."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
@@ -565,5 +593,50 @@ private fun MerchantRouteEditor(profiles: List<Profile>, frequent: List<String>,
                 FilterChip(selected = profileId == p.id, onClick = { profileId = p.id }, label = { Text("${p.emoji} ${p.name}") }, colors = sheetChipColors(), border = null)
             }
         }
+    }
+}
+
+/** Lo gastado e ingresado en cada perfil y en todos juntos, mes a mes. */
+@Composable
+private fun AllProfilesTotalsCard(vm: ExtrasViewModel) {
+    var month by remember { mutableStateOf(com.midinero.control.domain.periodOf(java.time.LocalDate.now())) }
+    val totals by vm.profileTotals.collectAsStateWithLifecycle()
+    LaunchedEffect(month) { vm.loadProfileTotals(month) }
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(tr("Total de todos los perfiles", "All profiles total"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            MonthSelector(month, onPrevious = { month = month.minusMonths(1) }, onNext = { month = month.plusMonths(1) })
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Spacer(Modifier.weight(1f))
+                Text(tr("Gastos", "Spent"), Modifier.width(96.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+                Text(tr("Ingresos", "Income"), Modifier.width(96.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+            }
+            totals.forEach { t ->
+                TotalsRow("${t.profile.emoji} ${t.profile.name}", t.spentCents, t.incomeCents, bold = false)
+            }
+            if (totals.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                val spent = totals.sumOf { it.spentCents }
+                val income = totals.sumOf { it.incomeCents }
+                TotalsRow(tr("Total", "Total"), spent, income, bold = true)
+                val balance = income - spent
+                Text(
+                    tr("Balance: ${if (balance >= 0) "+" else "−"}${formatCents(kotlin.math.abs(balance))}", "Balance: ${if (balance >= 0) "+" else "−"}${formatCents(kotlin.math.abs(balance))}"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (balance >= 0) com.midinero.control.ui.theme.BudgetColors.ok else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TotalsRow(label: String, spent: Long, income: Long, bold: Boolean) {
+    val weight = if (bold) FontWeight.Bold else FontWeight.Normal
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(formatCents(spent), Modifier.width(96.dp), fontWeight = weight, textAlign = TextAlign.End)
+        Text(formatCents(income), Modifier.width(96.dp), fontWeight = weight, textAlign = TextAlign.End, color = com.midinero.control.ui.theme.BudgetColors.ok)
     }
 }

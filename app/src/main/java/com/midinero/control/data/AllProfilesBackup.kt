@@ -74,3 +74,16 @@ object AllProfilesBackup {
         return result
     }
 }
+
+/** Lo gastado e ingresado en un mes en un perfil, para ver el total de todos. */
+data class ProfileTotal(val profile: Profile, val spentCents: Long, val incomeCents: Long)
+
+object ProfileTotals {
+    /** Totales de [month] en cada perfil (el abierto con [repository]; los demás se abren un momento). */
+    suspend fun forMonth(context: Context, repository: ExpenseRepository, month: java.time.YearMonth): List<ProfileTotal> =
+        Profiles.list(context).map { p ->
+            val (spent, income) = if (p.id == Profiles.current) repository.monthTotals(month)
+            else AllProfilesBackup.withProfile(context, p.id) { it.monthTotals(month) }
+            ProfileTotal(p, spent, income)
+        }
+}

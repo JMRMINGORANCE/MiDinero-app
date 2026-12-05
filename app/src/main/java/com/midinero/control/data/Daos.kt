@@ -108,6 +108,9 @@ interface ExpenseDao {
     @Query("SELECT COALESCE(SUM(amountCents), 0) FROM expenses WHERE isIncome = 0 AND timestamp >= :from AND timestamp < :to")
     suspend fun totalSpent(from: Long, to: Long): Long
 
+    @Query("SELECT COALESCE(SUM(amountCents), 0) FROM expenses WHERE isIncome = 1 AND timestamp >= :from AND timestamp < :to")
+    suspend fun totalIncome(from: Long, to: Long): Long
+
     @Query("SELECT COALESCE(SUM(amountCents), 0) FROM expenses WHERE isIncome = 0 AND timestamp >= :from AND timestamp < :to")
     fun observeTotalSpent(from: Long, to: Long): Flow<Long>
 

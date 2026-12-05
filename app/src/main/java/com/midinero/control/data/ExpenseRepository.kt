@@ -1069,6 +1069,10 @@ class ExpenseRepository(
     /** Gastos entre dos instantes (para el resumen semanal). */
     suspend fun spentBetween(from: Long, to: Long): Long = expenseDao.totalSpent(from, to)
 
+    /** Gastado (ya restadas las devoluciones) e ingresado en [month]. */
+    suspend fun monthTotals(month: YearMonth): Pair<Long, Long> =
+        expenseDao.totalSpent(month.startMillis(), month.endMillis()) to expenseDao.totalIncome(month.startMillis(), month.endMillis())
+
     // ---------- Gastos recurrentes ----------
 
     /** Crea o actualiza un recurrente y apunta los cargos que ya tocaban. */

@@ -207,11 +207,14 @@ fun HomeScreen(
                         }
                         if (switching && profile != null) {
                             val extras: com.midinero.control.ui.ExtrasViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+                            val totals by extras.profileTotals.collectAsStateWithLifecycle()
+                            LaunchedEffect(Unit) { extras.loadProfileTotals(com.midinero.control.domain.periodOf(LocalDate.now())) }
                             ProfileSwitchDialog(
                                 profiles, profile.id,
                                 onSwitch = { switching = false; extras.switchTo(it) },
                                 onManage = { switching = false; onOpenProfiles() },
                                 onDismiss = { switching = false },
+                                totals = totals,
                             )
                         }
                         Text(greeting(), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.asHeading())

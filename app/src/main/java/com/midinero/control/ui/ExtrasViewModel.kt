@@ -76,6 +76,15 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
             .entries.sortedByDescending { it.value }.take(12).map { it.key }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _profileTotals = MutableStateFlow<List<com.midinero.control.data.ProfileTotal>>(emptyList())
+    /** Lo gastado e ingresado en cada perfil en el mes de [loadProfileTotals]. */
+    val profileTotals: StateFlow<List<com.midinero.control.data.ProfileTotal>> = _profileTotals.asStateFlow()
+    fun loadProfileTotals(month: java.time.YearMonth) {
+        viewModelScope.launch {
+            _profileTotals.value = runCatching { com.midinero.control.data.ProfileTotals.forMonth(getApplication(), repo, month) }.getOrDefault(emptyList())
+        }
+    }
+
     /** Abre la app con otro perfil (se reinicia). */
     fun switchTo(id: Int) {
         if (id == Profiles.current) return
