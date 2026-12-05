@@ -1,5 +1,9 @@
 # Cambios
 
+## 4.25
+
+- **Total de todos los perfiles**: en Perfiles, una tarjeta con lo gastado e ingresado en cada perfil y en todos juntos, mes a mes, con el balance. Al cambiar de perfil desde Inicio también ves lo gastado este mes en cada uno y el total.
+
 ## 4.24
 
 - **Copia de todos los perfiles**: la copia de seguridad (manual o automática) y la exportación a CSV llevan ahora todos tus perfiles en un solo fichero. Al restaurarla, cada perfil vuelve a su sitio (si falta alguno, se crea), con sus comercios asignados.

@@ -1,1 +1,1 @@
-Backups and CSV now include all your profiles. Recurring charges with an end date instead of instalments. Refunds no longer count as income: choose Expense, Income or Refund. In Activity, Expenses and Refunds filters, and sort order your way (oldest first too).
+All profiles total: in Profiles see what you spent and earned in each profile and all together, month by month. When switching profile from Home you also see this month's spending in each one.

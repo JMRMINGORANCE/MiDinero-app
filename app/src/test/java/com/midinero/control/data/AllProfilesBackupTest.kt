@@ -71,4 +71,28 @@ class AllProfilesBackupTest {
             mainDb.close()
         }
     }
+
+    @Test
+    fun totalesDeTodosLosPerfiles() = runBlocking {
+        Profiles.setFeatures(context, Features(profiles = true))
+        val mainDb = AppDatabase.build(context, Profiles.databaseName(Profiles.MAIN))
+        val main = ExpenseRepository(mainDb, context, AppPrefs(context))
+        try {
+            val month = java.time.YearMonth.of(2026, 12)
+            val at = java.time.LocalDate.of(2026, 12, 10).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val business = Profiles.create(context, "Negocio", "💼")
+            main.addExpense(Expense(amountCents = 1000, merchant = "Mercadona", timestamp = at))
+            main.addExpense(Expense(amountCents = 200000, merchant = "Nómina", timestamp = at, isIncome = true))
+            AllProfilesBackup.withProfile(context, business.id) { repo ->
+                repo.addExpense(Expense(amountCents = 5000, merchant = "Makro", timestamp = at))
+                repo.addExpense(Expense(amountCents = -1000, merchant = "Makro", timestamp = at))
+            }
+            val totals = ProfileTotals.forMonth(context, main, month)
+            assertEquals(listOf(1000L, 4000L), totals.map { it.spentCents })
+            assertEquals(listOf(200000L, 0L), totals.map { it.incomeCents })
+            assertEquals(5000L, totals.sumOf { it.spentCents })
+        } finally {
+            mainDb.close()
+        }
+    }
 }

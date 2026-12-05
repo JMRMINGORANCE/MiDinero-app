@@ -1,1 +1,1 @@
-La copia de seguridad y el CSV llevan todos tus perfiles. Cargos fijos con fecha de fin en vez de cuotas. Las devoluciones ya no cuentan como ingreso: elige Gasto, Ingreso o Devolución. En Actividad, filtros de Gastos y Devoluciones, y orden a tu gusto (también del más antiguo al más reciente).
+Total de todos los perfiles: en Perfiles ves lo gastado e ingresado en cada perfil y en todos juntos, mes a mes. Al cambiar de perfil desde Inicio también ves lo gastado este mes en cada uno.
