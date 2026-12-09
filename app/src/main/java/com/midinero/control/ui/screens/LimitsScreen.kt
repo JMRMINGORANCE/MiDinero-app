@@ -1,6 +1,8 @@
 package com.midinero.control.ui.screens
 
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Today
+import com.midinero.control.domain.lengthInDays
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.midinero.control.domain.tr
 import android.content.Context
@@ -55,6 +57,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     val prefsVersion by vm.prefs.changes.collectAsStateWithLifecycle()
     val monthlyBudget = remember(prefsVersion) { vm.prefs.monthlyBudgetCents }
     val rolloverOn = remember(prefsVersion) { vm.prefs.rolloverEnabled }
+    val fixedDaily = remember(prefsVersion) { vm.prefs.fixedDailyBudget }
     val rollover by vm.rollover.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = com.midinero.control.ui.LocalSnackbarHostState.current
@@ -131,6 +134,19 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                         tr("Lo que no gastes de un límite este mes se suma al del mes que viene.", "Whatever you don't spend of a limit this month is added to next month's."),
                         onClick = { vm.prefs.rolloverEnabled = !rolloverOn },
                         trailing = { androidx.compose.material3.Switch(checked = rolloverOn, onCheckedChange = { vm.prefs.rolloverEnabled = it }) },
+                    )
+                    MenuRow(
+                        Icons.Filled.Today, SectionColors.limits,
+                        tr("Presupuesto diario fijo", "Fixed daily budget"),
+                        if (monthlyBudget > 0) tr(
+                            "El presupuesto del mes a partes iguales por día (${formatCents(monthlyBudget / month.lengthInDays())} al día). Lo que no gastes un día pasa al siguiente; si te pasas, se resta. Se ve en Inicio, el widget «Hoy puedes gastar» y el reloj.",
+                            "The monthly budget split equally per day (${formatCents(monthlyBudget / month.lengthInDays())} a day). Whatever you don't spend one day goes to the next; overspending is taken off. Shown on Home, the “You can spend today” widget and the watch.",
+                        ) else tr(
+                            "Pon un presupuesto del mes para repartirlo por días: lo que no gastes un día pasa al siguiente.",
+                            "Set a monthly budget to split it per day: whatever you don't spend one day goes to the next.",
+                        ),
+                        onClick = { vm.prefs.fixedDailyBudget = !fixedDaily },
+                        trailing = { androidx.compose.material3.Switch(checked = fixedDaily, onCheckedChange = { vm.prefs.fixedDailyBudget = it }) },
                     )
                 }
             }

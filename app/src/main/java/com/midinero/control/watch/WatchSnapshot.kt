@@ -42,31 +42,14 @@ object WatchSnapshot {
         val budget = if (limit > 0) limit + repo.totalRolloverBonus(limit, month) else 0L
         val spentToday = spending.filter { dateOf(it.timestamp) == today }.sumOf { it.amountCents }
 
-        // «Hoy puedes gastar»: lo que quedaba al empezar el día repartido entre los días que faltan (como el widget)
+        // «Hoy puedes gastar», igual que el widget (con el reparto que elijas en Límites)
         val pace = Budgets.pace(month, spent - spentToday, budget, today)
-        val allowance = pace.dailyAllowanceCents
-        val todayLabel: String
-        val todayValue: String
-        val todayOver: Boolean
-        val todayNote: String
-        if (budget > 0 && allowance != null) {
-            val left = allowance - spentToday
-            todayLabel = tr("Hoy puedes gastar", "You can spend today")
-            todayValue = formatCents(left.coerceAtLeast(0))
-            todayOver = left < 0
-            todayNote = if (left < 0) tr("Te has pasado ${formatCents(-left)}", "${formatCents(-left)} over")
-            else tr("Llevas ${formatCents(spentToday)} hoy", "${formatCents(spentToday)} spent today")
-        } else {
-            todayLabel = tr("Hoy llevas", "Spent today")
-            todayValue = formatCents(spentToday)
-            todayOver = budget in 1..spent
-            val days = pace.daysLeft
-            todayNote = when {
-                budget > 0 -> tr("Presupuesto agotado", "Budget used up")
-                days > 0 -> tr("Quedan $days días del mes", "$days days left this month")
-                else -> ""
-            }
-        }
+        val daily = Budgets.today(month, spent - spentToday, spentToday, budget, prefs.fixedDailyBudget, today)
+        val texts = com.midinero.control.domain.todayTexts(daily, spentToday, budget, spent, pace.daysLeft)
+        val todayLabel = texts.label
+        val todayValue = texts.value
+        val todayOver = texts.over
+        val todayNote = texts.note
 
         // Frente al mes anterior a estas mismas alturas
         val day = month.dayIndex(today)

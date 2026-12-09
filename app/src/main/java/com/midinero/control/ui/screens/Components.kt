@@ -310,6 +310,9 @@ fun ExpenseEditorDialog(
     onOpenHistory: (() -> Unit)? = null,
     initialCategoryId: Long? = null,
     onShare: (() -> Unit)? = null,
+    /** Con varios perfiles: los otros perfiles a los que se puede pasar el movimiento. */
+    moveProfiles: List<com.midinero.control.data.Profile> = emptyList(),
+    onMoveToProfile: ((com.midinero.control.data.Profile) -> Unit)? = null,
     rateFor: (String) -> Double? = { null },
     trips: List<Trip> = emptyList(),
     /** Si se pasa, el selector de categorías ofrece crear una nueva (ver [CategoryPicker]). */
@@ -802,6 +805,20 @@ fun ExpenseEditorDialog(
                 }
                 if (onDuplicate != null) {
                     TextButton(onClick = onDuplicate) { Text(tr("Duplicar", "Duplicate")) }
+                }
+                if (onMoveToProfile != null && moveProfiles.isNotEmpty()) {
+                    var moveMenu by remember { mutableStateOf(false) }
+                    Box {
+                        TextButton(onClick = { moveMenu = true }) { Text(tr("Mover a otro perfil", "Move to another profile")) }
+                        androidx.compose.material3.DropdownMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                            moveProfiles.forEach { p ->
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("${p.emoji} ${p.name}") },
+                                    onClick = { moveMenu = false; onMoveToProfile(p) },
+                                )
+                            }
+                        }
+                    }
                 }
                 if (onRefund != null && expense != null && !expense.isIncome && expense.amountCents > 0) {
                     TextButton(onClick = { askingRefund = true }) { Text(tr("Devolución", "Refund")) }

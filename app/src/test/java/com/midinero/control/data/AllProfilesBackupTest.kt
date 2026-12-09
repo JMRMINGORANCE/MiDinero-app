@@ -2,6 +2,7 @@ package com.midinero.control.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -91,6 +92,35 @@ class AllProfilesBackupTest {
             assertEquals(listOf(1000L, 4000L), totals.map { it.spentCents })
             assertEquals(listOf(200000L, 0L), totals.map { it.incomeCents })
             assertEquals(5000L, totals.sumOf { it.spentCents })
+        } finally {
+            mainDb.close()
+        }
+    }
+
+    @Test
+    fun moverUnMovimientoAOtroPerfil() = runBlocking {
+        Profiles.setFeatures(context, Features(profiles = true))
+        val mainDb = AppDatabase.build(context, Profiles.databaseName(Profiles.MAIN))
+        val main = ExpenseRepository(mainDb, context, AppPrefs(context))
+        try {
+            main.ensureDefaults()
+            val business = Profiles.create(context, "Negocio", "💼")
+            AllProfilesBackup.withProfile(context, business.id) { it.ensureDefaults() }
+            val category = main.categories.first().first { !it.isIncome }
+            val id = main.addExpense(Expense(amountCents = 4321, merchant = "Makro", timestamp = 5_000, categoryId = category.id))
+            val expense = main.exportBackup().expenses.single { it.id == id }
+
+            val moved = main.moveToProfile(expense, business)
+            assertTrue(main.exportBackup().expenses.none { it.id == id })
+            val there = AllProfilesBackup.withProfile(context, business.id) { repo ->
+                val cats = repo.categories.first().associateBy { it.id }
+                repo.exportBackup().expenses.map { it to cats[it.categoryId]?.name }
+            }
+            assertEquals(1, there.size)
+            assertEquals(4321L, there.single().first.amountCents)
+            assertEquals(moved.id, there.single().first.id)
+            // La categoría que se llama igual en el otro perfil
+            assertEquals(category.name, there.single().second)
         } finally {
             mainDb.close()
         }

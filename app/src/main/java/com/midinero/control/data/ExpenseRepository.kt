@@ -26,6 +26,7 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.service.AppNotifications
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import com.midinero.control.domain.CustomMerchants
 import com.midinero.control.domain.TripStats
@@ -64,6 +65,12 @@ class ExpenseRepository(
 
     fun expensesIn(month: YearMonth): Flow<List<Expense>> =
         expenseDao.observeBetween(month.startMillis(), month.endMillis())
+
+    /** Movimientos de [start] a [end], los dos días incluidos. */
+    fun expensesBetweenDates(start: java.time.LocalDate, end: java.time.LocalDate): Flow<List<Expense>> {
+        val zone = java.time.ZoneId.systemDefault()
+        return expenseDao.observeBetween(start.atStartOfDay(zone).toInstant().toEpochMilli(), end.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+    }
 
     fun expensesBetween(from: YearMonth, to: YearMonth): Flow<List<Expense>> =
         expenseDao.observeBetween(from.startMillis(), to.endMillis())
@@ -167,6 +174,31 @@ class ExpenseRepository(
 
     suspend fun setCategory(ids: List<Long>, categoryId: Long) {
         if (ids.isNotEmpty()) expenseDao.setCategory(ids, categoryId)
+    }
+
+    /**
+     * Pasa un movimiento de este perfil (el abierto) a [target]: allí se guarda con la categoría y el método de pago
+     * que se llamen igual (si no hay, sin ellos) y aquí se borra. Devuelve el movimiento tal como quedó allí.
+     */
+    suspend fun moveToProfile(expense: Expense, target: Profile): Expense {
+        val category = expense.categoryId?.let { categoryDao.getById(it) }
+        val account = expense.accountId?.let { id -> paymentMethods.first().firstOrNull { it.id == id } }
+        val moved = AllProfilesBackup.withProfile(context, target.id) { other ->
+            val categoryId = category?.let { c ->
+                other.categories.first().firstOrNull { it.isIncome == c.isIncome && Categorizer.normalize(it.name) == Categorizer.normalize(c.name) }?.id
+            }
+            val accountId = account?.let { a -> other.paymentMethods.first().firstOrNull { Categorizer.normalize(it.name) == Categorizer.normalize(a.name) }?.id }
+            // La foto del ticket se copia a la carpeta del otro perfil
+            val receipt = expense.receipt?.let { name ->
+                ReceiptStore(context).file(name)?.let { src ->
+                    runCatching { src.copyTo(java.io.File(context.filesDir, Profiles.receiptsDir(target.id) + "/" + name).apply { parentFile?.mkdirs() }, overwrite = true) }.getOrNull()?.name
+                }
+            }
+            val copy = expense.copy(id = 0, categoryId = categoryId, accountId = accountId, tripId = null, receipt = receipt)
+            copy.copy(id = other.addExpense(copy))
+        }
+        expenseDao.delete(expense)
+        return moved
     }
 
     /** Vuelve a guardar un gasto borrado (deshacer), con su mismo id. */

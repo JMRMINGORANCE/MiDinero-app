@@ -34,6 +34,11 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getBoolean("rollover_enabled", false)
         set(value) = edit { putBoolean("rollover_enabled", value) }
 
+    /** Presupuesto diario fijo: el del mes a partes iguales por día, y lo que sobra un día pasa al siguiente. */
+    var fixedDailyBudget: Boolean
+        get() = prefs.getBoolean("fixed_daily_budget", false)
+        set(value) = edit { putBoolean("fixed_daily_budget", value) }
+
     /** Gastos marcados como «no es un duplicado». */
     var notDuplicates: Set<Long>
         get() = prefs.getStringSet("not_duplicates", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()

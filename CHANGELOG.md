@@ -1,5 +1,12 @@
 # Cambios
 
+## 4.26
+
+- **Actividad por años o por fechas**: junto al mes, el botón «Mes ▾» deja ver este año, el año pasado, los últimos 3 o 12 meses o las fechas que elijas. Con el filtro de categoría ves, por ejemplo, todo lo gastado en una categoría en el año.
+- **Mover a otro perfil**: al editar un gasto o ingreso, «Mover a otro perfil» lo pasa al perfil que elijas (con su categoría, si allí se llama igual, y la foto del ticket).
+- **Presupuesto diario fijo**: en Límites puedes repartir el presupuesto del mes a partes iguales por día. Lo que no gastas un día pasa al siguiente y, si te pasas, se resta. Se ve en Inicio, en el widget «Hoy puedes gastar» y en el reloj.
+- **Widget «Hoy puedes gastar»**: ya no cambia solo a «Hoy llevas» al pasar el tiempo o al cambiar de mes, y cuenta lo que arrastras del mes pasado como Inicio.
+
 ## 4.25
 
 - **Total de todos los perfiles**: en Perfiles, una tarjeta con lo gastado e ingresado en cada perfil y en todos juntos, mes a mes, con el balance. Al cambiar de perfil desde Inicio también ves lo gastado este mes en cada uno y el total.

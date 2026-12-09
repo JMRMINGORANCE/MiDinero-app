@@ -1,1 +1,1 @@
-All profiles total: in Profiles see what you spent and earned in each profile and all together, month by month. When switching profile from Home you also see this month's spending in each one.
+Activity by year or any dates you choose. Move an expense or income to another profile from its editor. Fixed daily budget: what you don't spend one day goes to the next. The “You can spend today” widget no longer switches by itself to monthly spending.

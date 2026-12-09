@@ -76,4 +76,31 @@ class BudgetsTest {
         assertEquals(13000L, Budgets.roundSuggestion(12001))
         assertEquals(500L, Budgets.roundSuggestion(1))
     }
+
+    @Test
+    fun presupuestoDiarioFijoArrastraLoQueSobra() {
+        val month = YearMonth.of(2026, 12) // 31 días; 310 € = 10 € al día
+        val day5 = LocalDate.of(2026, 12, 5)
+        // Días 1-4 tocaban 40 €; gastados 25 € → sobran 15 €, hoy 10 € + 15 €
+        val d = Budgets.today(month, 2500, 300, 31000, fixedDaily = true, today = day5)!!
+        assertEquals(1500L, d.carriedCents)
+        assertEquals(2500L, d.allowanceCents)
+        assertEquals(2200L, d.availableCents)
+        // Si te pasaste antes, se resta
+        val over = Budgets.today(month, 4500, 0, 31000, fixedDaily = true, today = day5)!!
+        assertEquals(-500L, over.carriedCents)
+        assertEquals(500L, over.availableCents)
+        // El último día cuadra con el presupuesto exacto
+        val last = Budgets.today(month, 30000, 0, 31000, fixedDaily = true, today = LocalDate.of(2026, 12, 31))!!
+        assertEquals(1000L, last.availableCents)
+        // Reparto clásico: lo que queda entre los días que faltan (27 días desde el 5)
+        val spread = Budgets.today(month, 2500, 300, 31000, fixedDaily = false, today = day5)!!
+        assertEquals((31000L - 2500) / 27, spread.allowanceCents)
+        assertEquals(null, spread.carriedCents)
+        // Presupuesto agotado: 0 €, no deja de ser «Hoy puedes gastar»
+        assertEquals(0L, Budgets.today(month, 40000, 0, 31000, fixedDaily = false, today = day5)!!.allowanceCents)
+        // Otro mes o sin presupuesto: nada
+        assertEquals(null, Budgets.today(month.minusMonths(1), 0, 0, 31000, fixedDaily = true, today = day5))
+        assertEquals(null, Budgets.today(month, 0, 0, 0, fixedDaily = true, today = day5))
+    }
 }

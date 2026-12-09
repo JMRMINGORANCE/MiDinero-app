@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,11 +52,12 @@ class SpendingWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as MiDineroApp
-        val month = currentPeriod()
-        val spentFlow = app.repository.observeSpent(month)
-        val initial = app.repository.spentBetween(month.startMillis(), month.endMillis())
+        val initialMonth = currentPeriod()
+        val initial = app.repository.spentBetween(initialMonth.startMillis(), initialMonth.endMillis())
         provideContent {
-            val spent by spentFlow.collectAsState(initial = initial)
+            // El mes, en cada redibujado: al cambiar de mes el widget pasa solo al nuevo
+            val month = currentPeriod()
+            val spent by remember(month) { app.repository.observeSpent(month) }.collectAsState(initial = if (month == initialMonth) initial else 0L)
             // Leer la versión de ajustes hace que el widget se redibuje si cambia el presupuesto u "ocultar importes".
             app.prefs.changes.collectAsState().value
             GlanceTheme(colors = com.midinero.control.ui.theme.WidgetColors) {

@@ -7,6 +7,9 @@ import android.graphics.Canvas
 import android.graphics.RectF
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.midinero.control.domain.todayTexts
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,11 +62,11 @@ private fun open(context: Context, route: String) = Intent(context, MainActivity
 class CurveWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as MiDineroApp
-        val month = currentPeriod()
-        val flow = app.repository.expensesIn(month)
         provideContent {
-            val expenses by flow.collectAsState(initial = emptyList())
             app.prefs.changes.collectAsState().value
+            // El mes, en cada redibujado: al cambiar de mes el widget pasa solo al nuevo
+            val month = currentPeriod()
+            val expenses by remember(month) { app.repository.expensesIn(month) }.collectAsState(initial = emptyList())
             val curve = DailyCurve.cumulative(month, expenses)
             val total = curve.lastOrNull() ?: 0L
             val bitmap = androidx.core.graphics.createBitmap(640, 220).also {
@@ -94,49 +97,41 @@ class CurveWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CurveWidget()
 }
 
-/** Widget «Hoy puedes gastar»: lo que queda del presupuesto repartido entre los días que faltan. */
+/** Widget «Hoy puedes gastar»: lo que puedes gastar hoy según el presupuesto del mes. */
 class TodayWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as MiDineroApp
-        val month = currentPeriod()
-        val flow = app.repository.expensesIn(month)
         provideContent {
-            val expenses by flow.collectAsState(initial = emptyList())
             app.prefs.changes.collectAsState().value
-            val budget = app.prefs.monthlyBudgetCents
+            // El mes y el día se calculan en cada redibujado (el widget se actualiza cada 30 min y con cada
+            // movimiento): si se fijaran al crear el widget, al cambiar de mes se quedaría en «Hoy llevas»
+            val today = LocalDate.now()
+            val month = currentPeriod()
+            val expenses by remember(month) { app.repository.expensesIn(month) }.collectAsState(initial = emptyList())
+            val base = app.prefs.monthlyBudgetCents
+            // Con «arrastrar lo que sobra» entre meses, el presupuesto incluye lo del mes pasado (como en Inicio)
+            val bonus by produceState(0L, month, base) { value = if (base > 0) app.repository.totalRolloverBonus(base, month) else 0L }
+            val budget = if (base > 0) base + bonus else 0L
             val spending = expenses.filter { !it.isIncome }
             val spent = spending.sumOf { it.amountCents }
-            val today = LocalDate.now()
             val spentToday = spending.filter { dateOf(it.timestamp) == today }.sumOf { it.amountCents }
-            // Lo que se puede gastar hoy: lo que quedaba al empezar el día, repartido entre los días que faltan
-            val pace = Budgets.pace(month, spent - spentToday, budget)
-            val allowance = pace.dailyAllowanceCents
+            val daily = Budgets.today(month, spent - spentToday, spentToday, budget, app.prefs.fixedDailyBudget, today)
+            val texts = todayTexts(daily, spentToday, budget, spent, Budgets.pace(month, spent, budget, today).daysLeft)
             Column(
                 GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(Ink).padding(14.dp)
                     .clickable(actionStartActivity(open(context, "home"))),
             ) {
-                if (budget > 0 && allowance != null) {
-                    val left = allowance - spentToday
-                    Text(tr("Hoy puedes gastar", "You can spend today"), style = TextStyle(color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Medium))
-                    Text(
-                        formatCents(left.coerceAtLeast(0)),
-                        style = TextStyle(color = if (left >= 0) LimeText else ColorProvider(Color(0xFFFF7A7F)), fontSize = 26.sp, fontWeight = FontWeight.Bold),
-                    )
-                    Spacer(GlanceModifier.defaultWeight())
-                    Text(
-                        if (left >= 0) tr("Llevas ${formatCents(spentToday)} hoy", "${formatCents(spentToday)} spent today")
-                        else tr("Te has pasado ${formatCents(-left)} hoy", "${formatCents(-left)} over today"),
-                        style = TextStyle(color = White, fontSize = 12.sp),
-                    )
-                } else {
-                    Text(tr("Hoy llevas", "Spent today"), style = TextStyle(color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Medium))
-                    Text(formatCents(spentToday), style = TextStyle(color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold))
-                    Spacer(GlanceModifier.defaultWeight())
-                    Text(
-                        tr("Pon un presupuesto para ver cuánto puedes gastar al día", "Set a budget to see how much you can spend per day"),
-                        style = TextStyle(color = Soft, fontSize = 11.sp),
-                    )
-                }
+                Text(texts.label, style = TextStyle(color = Soft, fontSize = 12.sp, fontWeight = FontWeight.Medium))
+                Text(
+                    texts.value,
+                    style = TextStyle(
+                        color = if (daily == null) ColorProvider(Color.White) else if (!texts.over) LimeText else ColorProvider(Color(0xFFFF7A7F)),
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+                Spacer(GlanceModifier.defaultWeight())
+                Text(texts.note, style = TextStyle(color = if (daily == null) Soft else White, fontSize = if (daily == null) 11.sp else 12.sp))
             }
         }
     }

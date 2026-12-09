@@ -82,6 +82,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { repo.expensesIn(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val _activityRange = MutableStateFlow<com.midinero.control.domain.DateRange?>(null)
+    /** Periodo elegido en Actividad (un año, un rango…); null = el mes de siempre. */
+    val activityRange: StateFlow<com.midinero.control.domain.DateRange?> = _activityRange.asStateFlow()
+    fun setActivityRange(range: com.midinero.control.domain.DateRange?) { _activityRange.value = range }
+
+    /** Movimientos del periodo de [activityRange]. */
+    val rangeExpenses: StateFlow<List<Expense>> = _activityRange
+        .flatMapLatest { r -> if (r == null) kotlinx.coroutines.flow.flowOf(emptyList()) else repo.expensesBetweenDates(r.start, r.end) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val totals: StateFlow<List<CategoryTotal>> = _month
         .flatMapLatest { repo.totalsIn(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -438,6 +448,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteExpense(expense: Expense) {
         viewModelScope.launch { repo.deleteExpense(expense) }
+    }
+
+    /** Pasa el movimiento a otro perfil; [onDone] recibe el perfil, o null si falló. */
+    fun moveToProfile(expense: Expense, target: com.midinero.control.data.Profile, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch { onDone(runCatching { repo.moveToProfile(expense, target) }.isSuccess) }
     }
 
     fun restoreExpense(expense: Expense) {

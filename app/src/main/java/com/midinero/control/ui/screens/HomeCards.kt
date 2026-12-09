@@ -76,7 +76,7 @@ import com.midinero.control.ui.theme.BudgetColors
 
 /** Presupuesto total del mes, en la parte de arriba de Inicio. */
 @Composable
-fun GlobalBudgetCard(pace: BudgetPace, onClick: () -> Unit) {
+fun GlobalBudgetCard(pace: BudgetPace, onClick: () -> Unit, daily: com.midinero.control.domain.DailyBudget? = null) {
     val color = budgetColor(pace.ratio)
     AppCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
@@ -97,6 +97,24 @@ fun GlobalBudgetCard(pace: BudgetPace, onClick: () -> Unit) {
             PaceBar(pace, color)
             Spacer(Modifier.height(8.dp))
             BudgetMessage(pace, color)
+            // Presupuesto diario fijo: lo de hoy, con lo que se arrastra de días anteriores
+            if (daily != null) {
+                val left = daily.availableCents
+                val carried = daily.carriedCents ?: 0L
+                Text(
+                    (if (left >= 0) tr("Hoy puedes gastar ${formatCents(left)}", "You can spend ${formatCents(left)} today")
+                    else tr("Hoy te has pasado ${formatCents(-left)}", "${formatCents(-left)} over today")) +
+                        when {
+                            carried > 0 -> tr(" (incluye ${formatCents(carried)} que te sobraron)", " (includes ${formatCents(carried)} left over)")
+                            carried < 0 -> tr(" (ya restados ${formatCents(-carried)} de días anteriores)", " (${formatCents(-carried)} from earlier days taken off)")
+                            else -> ""
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (left >= 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
     }
 }

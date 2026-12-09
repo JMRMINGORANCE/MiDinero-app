@@ -1,1 +1,1 @@
-Total de todos los perfiles: en Perfiles ves lo gastado e ingresado en cada perfil y en todos juntos, mes a mes. Al cambiar de perfil desde Inicio también ves lo gastado este mes en cada uno.
+Actividad por años o por las fechas que quieras. Mueve un gasto o ingreso a otro perfil desde su edición. Presupuesto diario fijo: lo que no gastas un día pasa al siguiente. El widget «Hoy puedes gastar» ya no cambia solo al gasto del mes.

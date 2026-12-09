@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import com.midinero.control.domain.Budgets
+import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.Split
 import com.midinero.control.domain.Tip
 import androidx.compose.foundation.layout.Arrangement
@@ -304,7 +305,13 @@ fun HomeScreen(
 
             if (monthlyBudget > 0) {
                 item {
-                    GlobalBudgetCard(Budgets.pace(month, monthTotal, monthlyBudget), onClick = onOpenLimits)
+                    val fixedDaily = remember(prefsVersion) { vm.prefs.fixedDailyBudget }
+                    val daily = if (!fixedDaily) null else {
+                        val today = LocalDate.now()
+                        val spentToday = expenses.filter { !it.isIncome && dateOf(it.timestamp) == today }.sumOf { it.amountCents }
+                        Budgets.today(month, monthTotal - spentToday, spentToday, monthlyBudget, fixedDailyBudget = true, today = today)
+                    }
+                    GlobalBudgetCard(Budgets.pace(month, monthTotal, monthlyBudget), onClick = onOpenLimits, daily = daily)
                 }
             }
 

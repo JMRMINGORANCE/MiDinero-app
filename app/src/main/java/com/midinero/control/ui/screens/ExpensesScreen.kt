@@ -61,6 +61,10 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.AssistChip
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -146,7 +150,21 @@ fun ExpensesScreen(
     debtsVm: DebtsViewModel = viewModel(),
 ) {
     val month by vm.month.collectAsStateWithLifecycle()
-    val expenses by vm.expenses.collectAsStateWithLifecycle()
+    val monthExpenses by vm.expenses.collectAsStateWithLifecycle()
+    // Un año, los últimos meses o el rango que elijas en lugar del mes
+    val range by vm.activityRange.collectAsStateWithLifecycle()
+    val rangeExpenses by vm.rangeExpenses.collectAsStateWithLifecycle()
+    val expenses = if (range != null) rangeExpenses else monthExpenses
+    var periodMenu by remember { mutableStateOf(false) }
+    // Con perfiles: a cuáles se puede pasar un movimiento desde su edición
+    val appContext = LocalContext.current.applicationContext
+    val profileFeatures by com.midinero.control.data.Profiles.features.collectAsStateWithLifecycle()
+    val moveProfiles = remember(profileFeatures) {
+        if (!profileFeatures.profiles) emptyList()
+        else com.midinero.control.data.Profiles.list(appContext).filter { it.id != com.midinero.control.data.Profiles.current }
+    }
+    var pickingRange by remember { mutableStateOf(false) }
+    val inPeriod = if (range != null) tr("en este periodo", "in this period") else tr("este mes", "this month")
     val categories by vm.categories.collectAsStateWithLifecycle()
     val pickerCategories by vm.expenseCategories.collectAsStateWithLifecycle()
     val incomeCategories by vm.incomeCategories.collectAsStateWithLifecycle()
@@ -183,6 +201,14 @@ fun ExpensesScreen(
     LaunchedEffect(openExpenseId) {
         // Abierto desde el aviso de un pago: ese aviso ya no hace falta.
         openExpenseId?.let { AppNotifications.cancelPayment(context, it) }
+    }
+
+    if (pickingRange) {
+        DateRangePickerModal(
+            initial = range ?: com.midinero.control.domain.DateRange(month.atDay(1), month.atEndOfMonth()),
+            onDismiss = { pickingRange = false },
+            onPicked = { vm.setActivityRange(it); pickingRange = false },
+        )
     }
 
     fun delete(expense: Expense) {
@@ -289,7 +315,46 @@ fun ExpensesScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
-                MonthSelector(month, vm::previousMonth, vm::nextMonth)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        val r = range
+                        if (r == null) MonthSelector(month, vm::previousMonth, vm::nextMonth)
+                        else Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(periodLabel(r), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { vm.setActivityRange(null) }) {
+                                Icon(Icons.Filled.Close, contentDescription = tr("Volver al mes", "Back to the month"))
+                            }
+                        }
+                    }
+                    Box(Modifier.padding(end = 12.dp)) {
+                        AssistChip(
+                            onClick = { periodMenu = true },
+                            label = { Text(if (range == null) tr("Mes", "Month") else tr("Periodo", "Period")) },
+                            leadingIcon = { Icon(Icons.Filled.DateRange, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            modifier = Modifier.semantics { contentDescription = tr("Elegir el periodo", "Choose the period") },
+                        )
+                        DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
+                            val today = java.time.LocalDate.now()
+                            listOf(
+                                tr("Mes a mes", "Month by month") to null,
+                                tr("Este año", "This year") to com.midinero.control.domain.DateRange.year(today.year),
+                                tr("Año pasado", "Last year") to com.midinero.control.domain.DateRange.year(today.year - 1),
+                                tr("Últimos 3 meses", "Last 3 months") to com.midinero.control.domain.DateRange(today.minusMonths(3).plusDays(1), today),
+                                tr("Últimos 12 meses", "Last 12 months") to com.midinero.control.domain.DateRange(today.minusYears(1).plusDays(1), today),
+                            ).forEach { (label, r) ->
+                                DropdownMenuItem(
+                                    text = { Text(label, fontWeight = if (r == range) FontWeight.Bold else FontWeight.Normal) },
+                                    onClick = { vm.setActivityRange(r); periodMenu = false },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(tr("Elegir fechas…", "Choose dates…")) },
+                                onClick = { periodMenu = false; pickingRange = true },
+                            )
+                        }
+                    }
+                }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MiniStat(
                         tr("Gastos", "Spent"), expenses.filter { !it.isIncome }.sumOf { it.amountCents },
@@ -304,7 +369,7 @@ fun ExpensesScreen(
                 val refunded = expenses.filter { it.isRefund }.sumOf { -it.amountCents }
                 if (refunded > 0) {
                     Text(
-                        tr("Gastos, ya descontadas las devoluciones (${formatCents(refunded)} este mes)", "Spending net of refunds (${formatCents(refunded)} this month)"),
+                        tr("Gastos, ya descontadas las devoluciones (${formatCents(refunded)} $inPeriod)", "Spending net of refunds (${formatCents(refunded)} $inPeriod)"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp),
@@ -415,13 +480,13 @@ fun ExpensesScreen(
                     when {
                         normalizedQuery.isNotEmpty() -> EmptyState(
                             "🔎",
-                            tr("Nada coincide con «${query.trim()}» este mes.", "Nothing matches “${query.trim()}” this month."),
+                            tr("Nada coincide con «${query.trim()}» $inPeriod.", "Nothing matches “${query.trim()}” $inPeriod."),
                             tr("Prueba con otra palabra o busca en todos los meses.", "Try another word or search all months."),
                         )
                         filter == ExpenseFilter.UNCATEGORIZED -> EmptyState(
                             "👌",
                             tr("Todo categorizado", "Everything categorised"),
-                            tr("No te queda ningún gasto sin categoría este mes.", "You have no uncategorised expenses this month."),
+                            tr("No te queda ningún gasto sin categoría $inPeriod.", "You have no uncategorised expenses $inPeriod."),
                         )
                         filtered -> EmptyState(
                             "🧐",
@@ -430,7 +495,7 @@ fun ExpensesScreen(
                         )
                         else -> EmptyState(
                             "🌱",
-                            tr("Aún no hay movimientos este mes", "No transactions this month yet"),
+                            if (range != null) tr("No hay movimientos en este periodo", "No transactions in this period") else tr("Aún no hay movimientos este mes", "No transactions this month yet"),
                             tr("Añade uno con el botón o paga con Google Pay y aparecerá aquí solo.", "Add one with the button or pay with Google Pay and it will show up here by itself."),
                             action = tr("Añadir gasto", "Add expense"),
                             onAction = { creating = true },
@@ -575,6 +640,18 @@ fun ExpensesScreen(
             onShare = {
                 editingId = null
                 sharingId = old.id
+            },
+            moveProfiles = moveProfiles,
+            onMoveToProfile = { target ->
+                editingId = null
+                vm.moveToProfile(old, target) { ok ->
+                    scope.launch {
+                        snackbar.showSnackbar(
+                            if (ok) tr("Movido a ${target.emoji} ${target.name}", "Moved to ${target.emoji} ${target.name}")
+                            else tr("No se ha podido mover", "Couldn't move it")
+                        )
+                    }
+                }
             },
             onOpenHistory = {
                 editingId = null
@@ -813,5 +890,45 @@ private fun SelectionBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Uni
         RoundAction(Icons.Filled.Category, tr("Cambiar categoría", "Change category"), onCategory)
         Spacer(Modifier.width(6.dp))
         RoundAction(Icons.Filled.Delete, tr("Borrar", "Delete"), onDelete, tint = MaterialTheme.colorScheme.error)
+    }
+}
+
+/** «2026», «2025» o «1 ene 2026 – 9 dic 2026». */
+private fun periodLabel(r: com.midinero.control.domain.DateRange): String =
+    if (r.start.dayOfYear == 1 && r.end == r.start.withDayOfYear(r.start.lengthOfYear())) r.start.year.toString() else r.label()
+
+/** Elegir un rango de fechas (de un día a otro, los dos incluidos). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateRangePickerModal(
+    initial: com.midinero.control.domain.DateRange,
+    onDismiss: () -> Unit,
+    onPicked: (com.midinero.control.domain.DateRange) -> Unit,
+) {
+    fun millis(d: java.time.LocalDate) = d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    fun date(m: Long) = java.time.Instant.ofEpochMilli(m).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+    val state = androidx.compose.material3.rememberDateRangePickerState(
+        initialSelectedStartDateMillis = millis(initial.start),
+        initialSelectedEndDateMillis = millis(initial.end),
+    )
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = state.selectedStartDateMillis != null,
+                onClick = {
+                    val start = state.selectedStartDateMillis?.let(::date)
+                    val end = state.selectedEndDateMillis?.let(::date) ?: start
+                    if (start != null && end != null && !end.isBefore(start)) onPicked(com.midinero.control.domain.DateRange(start, end)) else onDismiss()
+                },
+            ) { Text(tr("Aceptar", "OK")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar", "Cancel")) } },
+    ) {
+        androidx.compose.material3.DateRangePicker(
+            state = state,
+            title = { Text(tr("Elige el periodo", "Choose the period"), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
