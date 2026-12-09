@@ -309,7 +309,7 @@ fun HomeScreen(
                     val daily = if (!fixedDaily) null else {
                         val today = LocalDate.now()
                         val spentToday = expenses.filter { !it.isIncome && dateOf(it.timestamp) == today }.sumOf { it.amountCents }
-                        Budgets.today(month, monthTotal - spentToday, spentToday, monthlyBudget, fixedDailyBudget = true, today = today)
+                        Budgets.today(month, monthTotal - spentToday, spentToday, monthlyBudget, fixedDaily = true, today = today)
                     }
                     GlobalBudgetCard(Budgets.pace(month, monthTotal, monthlyBudget), onClick = onOpenLimits, daily = daily)
                 }
