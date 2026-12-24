@@ -246,7 +246,7 @@ internal fun LazyStaggeredGridScope.yearBlocks(
     item(key = "year_categories") { CategoryBreakdown(s.byCategory, s.totalCents, categoryById) }
     if (s.topMerchants.isNotEmpty()) item(key = "year_merchants") {
         Section(tr("Comercios del año", "Merchants of the year"), action = tr("Ver todos", "See all"), onAction = onOpenMerchants) {
-            TileGroup { MerchantRanking(s.topMerchants, onOpenMerchant) }
+            TileGroup { MerchantRanking(s.topMerchants, onOpen = onOpenMerchant) }
         }
     }
 }

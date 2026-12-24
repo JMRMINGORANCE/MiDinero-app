@@ -131,7 +131,7 @@ private fun PersonTiles(balance: PersonBalance, pending: List<Debt>, onSettle: (
             ListTile(
                 title = d.note.ifBlank { tr("Sin concepto", "No description") },
                 detail = dateOf(d.createdAt).shortLabel(),
-                value = (if (d.amountCents > 0) "+" else "") + formatCents(d.amountCents),
+                value = (if (d.amountCents > 0) "+" else "−") + formatCents(abs(d.amountCents)),
                 onClick = { onEdit(d) },
             )
         }

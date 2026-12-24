@@ -279,7 +279,7 @@ private fun WipeDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val word = tr("BORRAR", "DELETE")
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("⚠️ ¿Seguro que quieres borrarlo todo?", "⚠️ Are you sure you want to delete everything?")) },
+        title = { Text(tr("¿Seguro que quieres borrarlo todo?", "Are you sure you want to delete everything?")) },
         text = {
             Column {
                 Text(

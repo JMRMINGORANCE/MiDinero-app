@@ -1,6 +1,6 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.ui.theme.AppIcons
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +28,8 @@ import com.midinero.control.data.Category
 import com.midinero.control.data.CustomMerchant
 import com.midinero.control.data.MerchantPhotos
 import com.midinero.control.domain.tr
+import com.midinero.control.ui.theme.AppIcons
+import com.midinero.control.ui.theme.TileInner
 import kotlinx.coroutines.launch
 
 /**
@@ -61,7 +63,7 @@ fun CustomMerchantEditor(
             val bytes = MerchantPhotos.fromUri(context, uri)
             loading = false
             if (bytes != null) photo = bytes
-            else android.widget.Toast.makeText(context, tr("No se ha podido leer esa imagen", "That image couldn't be read"), android.widget.Toast.LENGTH_SHORT).show()
+            else Toast.makeText(context, tr("No se ha podido leer esa imagen", "That image couldn't be read"), Toast.LENGTH_SHORT).show()
         }
     }
     val preview = CustomMerchant(id = existing?.id ?: 0, name = name.ifBlank { "?" }, photo = photo)
@@ -84,7 +86,7 @@ fun CustomMerchantEditor(
                 TonalButton(
                     onClick = {
                         runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                            .onFailure { android.widget.Toast.makeText(context, tr("Este móvil no deja abrir la galería desde aquí", "This phone can't open the gallery from here"), android.widget.Toast.LENGTH_LONG).show() }
+                            .onFailure { Toast.makeText(context, tr("Este móvil no deja abrir la galería desde aquí", "This phone can't open the gallery from here"), Toast.LENGTH_LONG).show() }
                     },
                     enabled = !loading,
                 ) {
@@ -101,61 +103,46 @@ fun CustomMerchantEditor(
                 if (photo != null) QuietButton(onClick = { photo = null }) { Text(tr("Quitar foto", "Remove photo")) }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        AppField(
-            value = name,
-            onValueChange = { name = it.take(60); nameTaken = false },
-            label = { Text(tr("Nombre", "Name")) },
-            isError = nameTaken,
-            supportingText = if (nameTaken) { { Text(tr("Ya tienes un comercio con ese nombre", "You already have a merchant with that name")) } } else null,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+        Spacer(Modifier.height(14.dp))
+        TileGroup {
+            AppField(
+                value = name,
+                onValueChange = { name = it.take(60); nameTaken = false },
+                label = { Text(tr("Nombre", "Name")) },
+                isError = nameTaken,
+                singleLine = true,
+                shape = RoundedCornerShape(TileInner),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            AppField(
+                value = aliases,
+                onValueChange = { aliases = it.take(200) },
+                label = { Text(tr("Cómo aparece en el banco (opcional)", "How it shows at your bank (optional)")) },
+                shape = RoundedCornerShape(TileInner),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (nameTaken) FieldHint(tr("Ya tienes un comercio con ese nombre", "You already have a merchant with that name"), error = true)
+        FieldHint(
+            tr(
+                "Otros textos de sus pagos, separados por comas. Ej.: «BAR PACO SL, PACO TAPAS». Con el nombre ya basta si aparece tal cual.",
+                "Other texts from its payments, separated by commas. E.g. “BAR PACO SL, PACO TAPAS”. The name is enough if it shows as is.",
+            ),
         )
-        Spacer(Modifier.height(8.dp))
-        AppField(
-            value = aliases,
-            onValueChange = { aliases = it.take(200) },
-            label = { Text(tr("Cómo aparece en el banco (opcional)", "How it shows at your bank (optional)")) },
-            supportingText = {
-                Text(
-                    tr(
-                        "Otros textos de sus pagos, separados por comas. Ej.: «BAR PACO SL, PACO TAPAS». Con el nombre ya basta si aparece tal cual.",
-                        "Other texts from its payments, separated by commas. E.g. “BAR PACO SL, PACO TAPAS”. The name is enough if it shows as is.",
-                    )
-                )
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
         FieldLabel(tr("Categoría (opcional)", "Category (optional)"))
         CategoryPicker(categories = categories.filter { !it.isIncome }, selectedId = categoryId, onSelect = { categoryId = it })
-        Text(
+        FieldHint(
             tr(
                 "Con categoría, sus pagos se clasifican solos, también los que tenías sin categoría.",
                 "With a category, its payments are sorted automatically, including the ones you had without a category.",
             ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (onDelete != null) {
-            Spacer(Modifier.height(8.dp))
-            QuietButton(onClick = { confirmDelete = true }) {
-                Text(tr("Eliminar comercio", "Delete merchant"), color = MaterialTheme.colorScheme.error)
-            }
-        }
+        if (onDelete != null) SheetActions(listOf(SheetAction(AppIcons.Delete, tr("Eliminar comercio", "Delete merchant"), danger = true) { confirmDelete = true }))
     }
 
-    if (confirmDelete && onDelete != null) {
-        AppDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(tr("¿Eliminar «${existing?.name}»?", "Delete “${existing?.name}”?")) },
-            text = { Text(tr("Sus gastos no se borran: solo dejan de mostrar su foto.", "Its expenses aren't deleted: they just stop showing its photo.")) },
-            confirmButton = {
-                QuietButton(onClick = { confirmDelete = false; onDelete(); onDismiss() }) {
-                    Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
-        )
-    }
+    if (confirmDelete && onDelete != null) ConfirmDialog(
+        title = tr("¿Eliminar «${existing?.name}»?", "Delete “${existing?.name}”?"),
+        text = tr("Sus gastos no se borran: solo dejan de mostrar su foto.", "Its expenses aren't deleted: they just stop showing its photo."),
+        onDismiss = { confirmDelete = false },
+    ) { onDelete(); onDismiss() }
 }

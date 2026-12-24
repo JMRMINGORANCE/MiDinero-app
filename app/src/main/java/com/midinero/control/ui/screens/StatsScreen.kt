@@ -217,7 +217,7 @@ private fun LazyStaggeredGridScope.monthBlocks(
         item(key = "merchants") {
             Section(tr("Dónde más gastas", "Where you spend the most"), action = tr("Ver todos", "See all"), onAction = onOpenMerchants) {
                 TileGroup {
-                    MerchantRanking(s.topMerchants, onOpenMerchant)
+                    MerchantRanking(s.topMerchants, onOpen = onOpenMerchant)
                     s.biggest?.let { b ->
                         ListTile(
                             title = tr("Gasto más alto", "Biggest expense"),
@@ -349,10 +349,10 @@ private const val COLLAPSED = 7
 
 /** Comercios de más a menos gasto, cada uno en su fila. */
 @Composable
-internal fun MerchantRanking(merchants: List<Pair<String, Long>>, onOpen: (String) -> Unit) {
+internal fun MerchantRanking(merchants: List<Pair<String, Long>>, color: Color = MaterialTheme.colorScheme.primary, onOpen: (String) -> Unit) {
     val top = merchants.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1L
     merchants.forEach { (name, cents) ->
-        RankRow(cents.toFloat() / top, MaterialTheme.colorScheme.primary, onClick = { onOpen(Categorizer.merchantKey(name)) }) {
+        RankRow(cents.toFloat() / top, color, onClick = { onOpen(Categorizer.merchantKey(name)) }) {
             MerchantBadge(name, null, size = 36)
             Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(formatCents(cents), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle))

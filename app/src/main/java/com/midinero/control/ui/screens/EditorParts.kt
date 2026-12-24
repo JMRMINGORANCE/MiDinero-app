@@ -1,5 +1,7 @@
 package com.midinero.control.ui.screens
 
+import androidx.compose.runtime.remember
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +88,18 @@ fun PickerField(
             IconButton(onClick = onClear) { Icon(AppIcons.Close, contentDescription = tr("Quitar: $label", "Remove: $label"), tint = quiet, modifier = Modifier.size(18.dp)) }
         } else {
             Icon(icon, contentDescription = null, tint = quiet, modifier = Modifier.padding(horizontal = 14.dp).size(20.dp))
+        }
+    }
+}
+
+/** Campo que se elige de una lista corta: una columna, una categoría… */
+@Composable
+fun <T> MenuField(label: String, value: String?, options: List<T>, name: (T) -> String, modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.medium, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        PickerField(label, value, AppIcons.Down, { open = true }, shape = shape)
+        AppMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { o -> DropdownMenuItem(text = { Text(name(o)) }, onClick = { open = false; onPick(o) }) }
         }
     }
 }

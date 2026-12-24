@@ -90,12 +90,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                 TileGroup {
                     BudgetTile(month, totals.sumOf { it.totalCents }, monthlyBudget, rollover[null] ?: 0L) { editingBudget = true }
                     if (monthlyBudget in 1 until limitsSum) {
-                        PlainTile(color = MaterialTheme.app.warningWash) {
-                            Text(
-                                tr("La suma de tus límites (${formatCents(limitsSum)}) supera el presupuesto total.", "The sum of your limits (${formatCents(limitsSum)}) is more than the total budget."),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
+                        NoticeTile(tr("La suma de tus límites (${formatCents(limitsSum)}) supera el presupuesto total.", "The sum of your limits (${formatCents(limitsSum)}) is more than the total budget."))
                     }
                     SwitchRow(
                         tr("Presupuesto diario fijo", "Fixed daily budget"),

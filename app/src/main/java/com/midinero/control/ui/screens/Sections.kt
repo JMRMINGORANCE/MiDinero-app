@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,9 +40,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.midinero.control.ui.theme.HeroMoneyStyle
+import com.midinero.control.ui.theme.MoneyStyle
 import com.midinero.control.ui.theme.Motif
 import com.midinero.control.ui.theme.TileInner
 import com.midinero.control.ui.theme.Tone
+import com.midinero.control.ui.theme.motifFor
 import com.midinero.control.ui.theme.tileMotif
 import com.midinero.control.ui.theme.toneOf
 
@@ -66,6 +71,11 @@ object SectionColors {
     val insurance = Color(0xFF3BA55A)
     val homes = Color(0xFFB04AD0)
     val compare = Color(0xFF6A5AE8)
+
+    /** Tramos de la luz: punta, llano y valle. */
+    val peak = Color(0xFFE8590C)
+    val flat = Color(0xFFF2B705)
+    val valley = Color(0xFF2B7BC4)
 }
 
 /** Tesela grande de una sección: su color y su dibujo de azulejo, el icono arriba y el nombre con su estado abajo. */
@@ -176,6 +186,52 @@ internal fun FillTile(
     ) {
         CompositionLocalProvider(LocalContentColor provides tone.content, LocalOnTile provides true) { content(tone) }
     }
+}
+
+/** Tesela protagonista de una pantalla con color propio (un viaje, una categoría, un coche…): su distintivo y su cifra. */
+@Composable
+internal fun LeadTile(
+    color: Color,
+    motif: Motif,
+    label: String,
+    cents: Long,
+    fraction: Float? = null,
+    badge: @Composable () -> Unit,
+    note: @Composable ColumnScope.() -> Unit = {},
+) = FillTile(color, motif, fraction, shape = RoundedCornerShape(TileInner)) {
+    badge()
+    Spacer(Modifier.height(24.dp))
+    Text(label, style = MaterialTheme.typography.labelLarge)
+    AnimatedMoney(cents, MaterialTheme.typography.displaySmall.merge(HeroMoneyStyle))
+    note()
+}
+
+/** Un viaje, un coche, una vivienda… como una postal: su emoji, su nombre y lo que lleva gastado. */
+@Composable
+internal fun PostcardTile(
+    color: Color,
+    emoji: String,
+    title: String,
+    detail: String?,
+    amount: String,
+    amountDetail: String?,
+    onClick: () -> Unit,
+    fraction: Float? = null,
+    note: String? = null,
+) = FillTile(color, motifFor(emoji), fraction, onClick = onClick) {
+    Text(emoji, fontSize = 32.sp)
+    Spacer(Modifier.height(30.dp))
+    Row(verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.labelMedium)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(amount, style = MaterialTheme.typography.titleLarge.merge(MoneyStyle), maxLines = 1)
+            if (amountDetail != null) Text(amountDetail, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+    if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
 }
 
 /** Botón dentro de una tesela de color: de la tinta de la propia tesela. */

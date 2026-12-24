@@ -1,26 +1,19 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.ui.theme.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midinero.control.domain.EmojiCatalog
@@ -45,54 +37,35 @@ import com.midinero.control.domain.tr
 fun EmojiPickerSheet(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(query) { EmojiCatalog.search(query) }
-    AppSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding()) {
-            Text(
-                tr("Elige un icono", "Choose an icon"),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp).asHeading(),
-            )
-            AppField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(tr("Buscar: perro, gym, luz, regalo…", "Search: dog, gym, light, gift…")) },
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(52.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                if (query.isNotBlank()) {
-                    if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+    TallSheet(tr("Elige un icono", "Choose an icon"), onDismiss) {
+        SheetSearch(query, tr("Buscar: perro, gym, luz, regalo…", "Search: dog, gym, light, gift…")) { query = it }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(52.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            if (query.isNotBlank()) {
+                if (results.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        tr(
+                            "No hay ninguno con ese nombre. Puedes escribir cualquier emoji con el teclado en el campo «Icono».",
+                            "None with that name. You can type any emoji with the keyboard in the “Icon” field.",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(8.dp),
+                    )
+                }
+                items(results, key = { "r_${it.emoji}" }) { EmojiCell(it) { onPick(it.emoji) } }
+            } else {
+                EmojiCatalog.groups.forEach { group ->
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "h_${group.es}") {
                         Text(
-                            tr(
-                                "No hay ninguno con ese nombre. Puedes escribir cualquier emoji con el teclado en el campo «Icono».",
-                                "None with that name. You can type any emoji with the keyboard in the “Icon” field.",
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(8.dp),
+                            group.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 6.dp, top = 16.dp, bottom = 6.dp).asHeading(),
                         )
                     }
-                    items(results, key = { "r_${it.emoji}" }) { EmojiCell(it) { onPick(it.emoji) } }
-                } else {
-                    EmojiCatalog.groups.forEach { group ->
-                        item(span = { GridItemSpan(maxLineSpan) }, key = "h_${group.es}") {
-                            Text(
-                                group.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp).asHeading(),
-                            )
-                        }
-                        items(group.entries, key = { "${group.es}_${it.emoji}" }) { EmojiCell(it) { onPick(it.emoji) } }
-                    }
+                    items(group.entries, key = { "${group.es}_${it.emoji}" }) { EmojiCell(it) { onPick(it.emoji) } }
                 }
             }
         }
@@ -104,7 +77,7 @@ private fun EmojiCell(entry: EmojiEntry, onClick: () -> Unit) {
     Box(
         Modifier
             .size(52.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .semantics { contentDescription = entry.keywords.substringBefore(' ') },
         contentAlignment = Alignment.Center,

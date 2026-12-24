@@ -265,7 +265,7 @@ fun YearSwitcher(year: Int, onPrevious: () -> Unit, onNext: () -> Unit) {
 
 /** Tres teselas unidas: el periodo que se está viendo entre las dos flechas. */
 @Composable
-private fun PeriodStepper(
+internal fun PeriodStepper(
     title: String,
     previousLabel: String,
     nextLabel: String,

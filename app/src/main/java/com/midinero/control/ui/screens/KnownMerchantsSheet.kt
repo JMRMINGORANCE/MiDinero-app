@@ -1,43 +1,29 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.ui.theme.AppIcons
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.domain.Categorizer
 import com.midinero.control.domain.CategoryNames
 import com.midinero.control.domain.CustomMerchants
 import com.midinero.control.domain.MerchantCatalog
-import com.midinero.control.ui.MainViewModel
-import androidx.compose.foundation.clickable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.domain.tr
+import com.midinero.control.ui.MainViewModel
+import com.midinero.control.ui.theme.AppIcons
 
-/** Los comercios que MiDinero reconoce desde el primer día, por categoría y con buscador. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Los comercios que MiDinero reconoce desde el primer día, por categoría y con buscador; los tuyos, delante. */
 @Composable
 fun KnownMerchantsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -54,104 +40,52 @@ fun KnownMerchantsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
             .groupBy { it.category }
             .toSortedMap(compareBy { CategoryNames.localized(it) })
     }
-    AppSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).navigationBarsPadding()) {
-            Text(
-                tr("Comercios que ya conoce", "Merchants it already knows"),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp).asHeading(),
-            )
-            Text(
+    ListSheet(
+        tr("Comercios que ya conoce", "Merchants it already knows"), onDismiss,
+        top = {
+            SheetText(
                 tr(
                     "${MerchantCatalog.all.size} comercios habituales: sus pagos se clasifican solos y se muestran con su nombre limpio. Si cambias la categoría de uno, manda la tuya.",
                     "${MerchantCatalog.all.size} common merchants: their payments are sorted automatically and shown with a clean name. If you change one's category, yours wins.",
                 ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
-            AppField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(tr("Buscar comercio o categoría", "Search merchant or category")) },
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            SheetSearch(query, tr("Buscar comercio o categoría", "Search merchant or category")) { query = it }
+        },
+    ) {
+        item(key = "mine_header") {
+            SheetGroupTitle(tr("Tus comercios", "Your merchants") + if (mine.isNotEmpty()) " · ${mine.size}" else "") {
+                QuietButton(onClick = { editing = query.trim() }) {
+                    Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr("Añadir", "Add"))
+                }
+            }
+        }
+        if (mine.isEmpty()) item(key = "mine_empty") {
+            SheetText(
+                tr(
+                    "Añade el bar de tu barrio o cualquier comercio con una foto de tu móvil. También puedes tocar uno de la lista para ponerle tu foto.",
+                    "Add your local bar or any merchant with a photo from your phone. You can also tap one on the list to give it your photo.",
+                ),
             )
-            LazyColumn(Modifier.weight(1f)) {
-                item(key = "mine_header") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            tr("Tus comercios", "Your merchants") + if (mine.isNotEmpty()) " · ${mine.size}" else "",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f).asHeading(),
-                        )
-                        QuietButton(onClick = { editing = query.trim() }) {
-                            Icon(AppIcons.Add, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(tr("Añadir", "Add"))
-                        }
-                    }
-                    if (mine.isEmpty()) Text(
-                        tr(
-                            "Añade el bar de tu barrio o cualquier comercio con una foto de tu móvil. También puedes tocar uno de la lista para ponerle tu foto.",
-                            "Add your local bar or any merchant with a photo from your phone. You can also tap one on the list to give it your photo.",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
-                }
-                items(shownMine, key = { "mine_${it.id}" }) { m ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { editing = m.name }.padding(horizontal = 24.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CustomMerchantBadge(m, categories.firstOrNull { it.id == m.categoryId }, size = 36)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(m.name, fontWeight = FontWeight.Medium)
-                            val category = categories.firstOrNull { it.id == m.categoryId }
-                            val detail = listOfNotNull(category?.let { "${it.emoji} ${it.name}" }, m.aliases.takeIf { it.isNotBlank() }).joinToString(" · ")
-                            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                    }
-                }
-                if (groups.isEmpty()) item {
-                    Text(
-                        tr("No está en la lista. Añádelo arriba en «Tus comercios» o crea una regla.", "Not on the list. Add it above under “Your merchants” or create a rule."),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp),
-                    )
-                }
-                groups.forEach { (category, merchants) ->
-                    item(key = "h_$category") {
-                        Text(
-                            "${CategoryNames.localized(category)} · ${merchants.size}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).asHeading(),
-                        )
-                    }
-                    items(merchants, key = { it.name }) { m ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { editing = m.name }.padding(horizontal = 24.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Start,
-                        ) {
-                            MerchantBadge(m.name, null, size = 36)
-                            Spacer(Modifier.width(12.dp))
-                            Text(m.name, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
+        }
+        itemsIndexed(shownMine, key = { _, m -> "mine_${m.id}" }) { i, m ->
+            val category = categories.firstOrNull { it.id == m.categoryId }
+            ListTile(
+                title = m.name,
+                detail = listOfNotNull(category?.name, m.aliases.takeIf { it.isNotBlank() }).joinToString(" · ").ifEmpty { null },
+                modifier = Modifier.grouped(i, shownMine.size),
+                onClick = { editing = m.name },
+                chevron = true,
+            ) { CustomMerchantBadge(m, category, size = 42) }
+        }
+        if (groups.isEmpty()) item(key = "none") {
+            SheetText(tr("No está en la lista. Añádelo arriba en «Tus comercios» o crea una regla.", "Not on the list. Add it above under “Your merchants” or create a rule."))
+        }
+        groups.forEach { (category, merchants) ->
+            item(key = "h_$category") { SheetGroupTitle("${CategoryNames.localized(category)} · ${merchants.size}") }
+            itemsIndexed(merchants, key = { _, m -> m.name }) { i, m ->
+                ListTile(title = m.name, detail = null, modifier = Modifier.grouped(i, merchants.size), onClick = { editing = m.name }) { MerchantBadge(m.name, null) }
             }
         }
     }

@@ -127,16 +127,7 @@ internal fun HomeHeader(hideAmounts: (Boolean) -> Unit, onOpenSearch: () -> Unit
         }
     }
     if (switching && profile != null) {
-        val extras: ExtrasViewModel = viewModel()
-        val totals by extras.profileTotals.collectAsStateWithLifecycle()
-        LaunchedEffect(Unit) { extras.loadProfileTotals(periodOf(LocalDate.now())) }
-        ProfileSwitchDialog(
-            profiles, profile.id,
-            onSwitch = { switching = false; extras.switchTo(it) },
-            onManage = { switching = false; onOpenProfiles() },
-            onDismiss = { switching = false },
-            totals = totals,
-        )
+        ProfileSwitchSheet(viewModel(), onManage = { switching = false; onOpenProfiles() }, onDismiss = { switching = false })
     }
 }
 

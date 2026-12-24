@@ -1,22 +1,17 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.ui.theme.AppIcons
-import com.midinero.control.domain.signedAmount
-import com.midinero.control.domain.tr
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,9 +30,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.domain.dateOf
@@ -45,10 +38,11 @@ import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.label
 import com.midinero.control.domain.monthOf
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.tr
 import com.midinero.control.ui.MainViewModel
+import com.midinero.control.ui.theme.AppIcons
 
 /** Buscar en todos los meses por comercio, nota, categoría o importe. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
     val text by vm.search.collectAsStateWithLifecycle()
@@ -65,44 +59,30 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    LazyColumn(contentPadding = screenPadding()) {
-        item {
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = tr("Volver", "Back")) }
-                AppField(
-                    value = text,
-                    onValueChange = vm::setSearch,
-                    placeholder = { Text(tr("Comercio, importe o fecha", "Merchant, amount or date")) },
-                    leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (text.isNotEmpty()) IconButton(onClick = { vm.setSearch("") }) { Icon(AppIcons.Close, contentDescription = tr("Borrar búsqueda", "Clear search")) }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { vm.rememberSearch(text) }),
-                    modifier = Modifier.weight(1f).focusRequester(focus),
-                )
-            }
+    // El campo se queda arriba al desplazar los resultados
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionCluster { RoundAction(AppIcons.Back, tr("Volver", "Back"), onBack) }
+            AppField(
+                value = text,
+                onValueChange = vm::setSearch,
+                placeholder = { Text(tr("Comercio, importe o fecha", "Merchant, amount or date")) },
+                leadingIcon = { Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(21.dp)) },
+                trailingIcon = if (text.isEmpty()) null else ({
+                    IconButton(onClick = { vm.setSearch("") }) { Icon(AppIcons.Close, contentDescription = tr("Borrar búsqueda", "Clear search"), modifier = Modifier.size(18.dp)) }
+                }),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { vm.rememberSearch(text) }),
+                modifier = Modifier.weight(1f).focusRequester(focus),
+            )
         }
-        if (text.isBlank()) {
-            item {
-                Column(Modifier.padding(vertical = 16.dp)) {
-                    Text(
-                        tr("Busca en todos tus meses. Puedes usar importes: «12,50», «>50», «<10» o «20-40», ", "Search across all your months. You can use amounts: “12.50”, “>50”, “<10” or “20-40”, ") +
-                            tr("y fechas: «ayer», «septiembre», «12/09», «mes pasado»; todo se combina: «amazon >30 septiembre».", "and dates: “yesterday”, “september”, “12/09”, “last month”; everything combines: “amazon >30 september”."),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (recent.isNotEmpty()) {
-                        Text(tr("Recientes", "Recent"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            recent.forEach { r -> HintChip(onClick = { vm.setSearch(r) }, label = { Text(r) }) }
-                        }
-                    }
-                }
+        ScreenGrid(modifier = Modifier.weight(1f)) {
+            if (text.isBlank()) {
+                fullLine("tips") { SearchTips(recent, vm::setSearch) }
+                return@ScreenGrid
             }
-        } else {
-            item {
+            fullLine("count") {
                 val spent = results.filter { !it.isIncome }.sumOf { it.amountCents }
                 Text(
                     if (results.isEmpty()) tr("Nada coincide con «${text.trim()}».", "Nothing matches “${text.trim()}”.")
@@ -110,51 +90,20 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
                         if (spent > 0) tr(" · ${formatCents(spent)} en gastos", " · ${formatCents(spent)} in expenses") else "",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            val byMonth = results.groupBy { monthOf(it.timestamp) }
-            byMonth.forEach { (month, list) ->
+            results.groupBy { monthOf(it.timestamp) }.forEach { (month, list) ->
                 item(key = "m_$month") {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
-                        Text(month.label(), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).asHeading())
-                        val monthSpent = list.filter { !it.isIncome }.sumOf { it.amountCents }
-                        if (monthSpent > 0) Text(formatCents(monthSpent), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                items(list, key = { it.id }) { e ->
-                    val cat = e.categoryId?.let { byId[it] }
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
+                    Section(month.label(), hint = list.filter { !it.isIncome }.sumOf { it.amountCents }.takeIf { it > 0 }?.let { formatCents(it) }) {
+                        PagedTiles(list) { e ->
+                            val category = e.categoryId?.let { byId[it] }
+                            MovementTile(e, category, listOfNotNull(dateOf(e.timestamp).shortLabel(), category?.name, e.note.takeIf { it.isNotBlank() }).joinToString(" · ")) {
                                 vm.rememberSearch(text)
                                 editingId = e.id
                             }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                listOfNotNull(cat?.emoji, if (e.receipt != null) "📎" else null, e.merchant).joinToString(" "),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                listOfNotNull(dateOf(e.timestamp).shortLabel(), cat?.name, e.note.takeIf { it.isNotBlank() }).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
-                        Text(
-                            signedAmount(e),
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (e.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        )
                     }
-                    HorizontalDivider()
                 }
             }
         }
@@ -179,5 +128,44 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
                 vm.deleteExpense(old)
             },
         )
+    }
+}
+
+/** Antes de escribir: lo que se puede buscar, con ejemplos que se tocan, y las últimas búsquedas. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SearchTips(recent: List<String>, onPick: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (recent.isNotEmpty()) Section(tr("Recientes", "Recent")) {
+            TileGroup {
+                recent.forEach { r ->
+                    Tile(Modifier.fillMaxWidth(), onClick = { onPick(r) }) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(AppIcons.Clock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            Text(r, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 14.dp))
+                        }
+                    }
+                }
+            }
+        }
+        TileGroup {
+            PlainTile {
+                Text(tr("Busca en todos tus meses", "Search across all your months"), style = MaterialTheme.typography.titleMedium)
+                SettingText(
+                    tr("Por comercio, nota o categoría, y también por importe y por fecha. Todo se combina: «amazon >30 septiembre».", "By merchant, note or category, and also by amount and date. Everything combines: “amazon >30 september”."),
+                )
+                SearchExamples(tr("Importes", "Amounts"), listOf("12,50", ">50", "<10", "20-40"), onPick)
+                SearchExamples(tr("Fechas", "Dates"), listOf(tr("ayer", "yesterday"), tr("septiembre", "september"), "12/09", tr("mes pasado", "last month")), onPick)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SearchExamples(title: String, examples: List<String>, onPick: (String) -> Unit) {
+    Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        examples.forEach { e -> HintChip(onClick = { onPick(e) }, label = { Text(e) }) }
     }
 }

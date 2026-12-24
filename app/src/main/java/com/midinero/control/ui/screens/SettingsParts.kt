@@ -7,19 +7,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,7 +28,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.domain.tr
@@ -103,6 +97,21 @@ internal fun StatusTile(
             Spacer(Modifier.height(12.dp))
             // Si ya funciona, revisar el permiso es una acción menor
             if (ok) TonalButton(onClick = onAction) { Text(action) } else AppButton(onClick = onAction) { Text(action) }
+        }
+    }
+}
+
+/** Algo que conviene saber: la tesela en el tono del aviso, con su icono. Va dentro de un [TileGroup]. */
+@Composable
+internal fun NoticeTile(title: String, text: String? = null, icon: ImageVector = AppIcons.Warning, ok: Boolean = false, extra: @Composable ColumnScope.() -> Unit = {}) {
+    Tile(Modifier.fillMaxWidth(), color = if (ok) MaterialTheme.app.okWash else MaterialTheme.app.warningWash) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Icon(icon, contentDescription = null, tint = if (ok) MaterialTheme.app.ok else MaterialTheme.app.warning, modifier = Modifier.padding(top = 1.dp).size(20.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                extra()
+            }
         }
     }
 }
@@ -209,33 +218,21 @@ internal fun PeriodSheet(current: Int, onDismiss: () -> Unit, onSave: (Int) -> U
 }
 
 /** Los comercios aprendidos y su categoría, para olvidar los que no convengan. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LearnedRulesSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     val rules by vm.rules.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val byId = categories.associateBy { it.id }
-    AppSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Text(tr("Comercios aprendidos", "Learned merchants"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 22.dp).padding(bottom = 14.dp).asHeading())
-        if (rules.isEmpty()) {
-            Text(tr("No hay comercios aprendidos.", "No learned merchants."), modifier = Modifier.padding(horizontal = 22.dp).padding(bottom = 24.dp).navigationBarsPadding())
-        } else {
-            LazyColumn(Modifier.navigationBarsPadding(), contentPadding = screenPadding(bottom = 20.dp, sides = 0.dp)) {
-                itemsIndexed(rules, key = { _, r -> r.merchantKey }) { i, rule ->
-                    val cat = byId[rule.categoryId]
-                    Row(Modifier.fillMaxWidth().grouped(i, rules.size).padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CategoryBadge(cat, size = 38)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(rule.merchantKey, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(cat?.name ?: "—", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = { vm.deleteRule(rule) }) {
-                            Icon(AppIcons.Delete, contentDescription = tr("Olvidar ${rule.merchantKey}", "Forget ${rule.merchantKey}"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
+    ListSheet(tr("Comercios aprendidos", "Learned merchants"), onDismiss) {
+        if (rules.isEmpty()) item { SheetText(tr("No hay comercios aprendidos.", "No learned merchants.")) }
+        itemsIndexed(rules, key = { _, r -> r.merchantKey }) { i, rule ->
+            val category = byId[rule.categoryId]
+            ListTile(
+                title = rule.merchantKey,
+                detail = category?.name ?: "—",
+                modifier = Modifier.grouped(i, rules.size),
+                trailing = { RoundAction(AppIcons.Delete, tr("Olvidar ${rule.merchantKey}", "Forget ${rule.merchantKey}"), { vm.deleteRule(rule) }) },
+            ) { CategoryBadge(category) }
         }
     }
 }

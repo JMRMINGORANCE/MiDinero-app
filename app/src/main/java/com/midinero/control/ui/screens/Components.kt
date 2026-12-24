@@ -2,7 +2,6 @@ package com.midinero.control.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,14 +76,6 @@ fun Modifier.asHeading(): Modifier = this.semantics { heading() }
 /** Fecha propuesta para un gasto nuevo: hoy, o el último día del mes que se está viendo. */
 fun defaultDateFor(month: YearMonth): LocalDate =
     if (month == currentPeriod()) LocalDate.now() else month.endDateExclusive().minusDays(1)
-
-/** Selector de mes centrado. */
-@Composable
-fun MonthSelector(month: YearMonth, onPrevious: () -> Unit, onNext: () -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-        MonthSwitcher(month, onPrevious, onNext)
-    }
-}
 
 /** Selector de fecha. Trabaja en UTC internamente, como pide el DatePicker de Material. */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -81,7 +81,15 @@ fun TripsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTrip: (Long) -> Uni
                 if (list.isNotEmpty()) item(key = "$status") {
                     Section(title) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            list.forEach { trip -> TripTile(trip, totals[trip.id] ?: 0L) { onOpenTrip(trip.id) } }
+                            list.forEach { trip ->
+                                val spent = totals[trip.id] ?: 0L
+                                val budget = trip.budgetCents?.takeIf { it > 0 }
+                                PostcardTile(
+                                    itemColor(trip.id), trip.emoji, trip.name, TripStats.dateLabel(trip),
+                                    formatCents(spent), budget?.let { tr("de ${formatCents(it)}", "of ${formatCents(it)}") },
+                                    onClick = { onOpenTrip(trip.id) }, fraction = budget?.let { spent.toFloat() / it },
+                                )
+                            }
                         }
                     }
                 }
@@ -123,26 +131,6 @@ fun TripsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTrip: (Long) -> Uni
                 }
             },
         )
-    }
-}
-
-/** Un viaje como una postal: su color, su dibujo y lo gastado, que llena la tesela si tiene presupuesto. */
-@Composable
-private fun TripTile(trip: Trip, spentCents: Long, onClick: () -> Unit) {
-    val budget = trip.budgetCents?.takeIf { it > 0 }
-    FillTile(itemColor(trip.id), motifFor(trip.emoji), budget?.let { spentCents.toFloat() / it }, onClick = onClick) {
-        Text(trip.emoji, fontSize = 32.sp)
-        Spacer(Modifier.height(30.dp))
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(trip.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(TripStats.dateLabel(trip), style = MaterialTheme.typography.labelMedium)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(formatCents(spentCents), style = MaterialTheme.typography.titleLarge.merge(MoneyStyle), maxLines = 1)
-                if (budget != null) Text(tr("de ${formatCents(budget)}", "of ${formatCents(budget)}"), style = MaterialTheme.typography.labelMedium)
-            }
-        }
     }
 }
 
@@ -227,35 +215,32 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
 @Composable
 private fun TripFigures(trip: Trip, s: TripSummary) {
     val budget = trip.budgetCents?.takeIf { it > 0 }
-    Column(verticalArrangement = Arrangement.spacedBy(Grout)) {
-        TileGroup {
-            FillTile(itemColor(trip.id), motifFor(trip.emoji), budget?.let { s.totalCents.toFloat() / it }, shape = RoundedCornerShape(TileInner)) {
-                Text(trip.emoji, fontSize = 34.sp)
-                Spacer(Modifier.height(24.dp))
-                Text(tr("Gastado", "Spent"), style = MaterialTheme.typography.labelLarge)
-                AnimatedMoney(s.totalCents, MaterialTheme.typography.displaySmall.merge(HeroMoneyStyle))
-                if (budget != null) {
-                    val left = s.remainingCents ?: 0L
-                    Text(
-                        tr("de ${formatCents(budget)}", "of ${formatCents(budget)}") + " · " +
-                            if (left >= 0) tr("quedan ${formatCents(left)}", "${formatCents(left)} left") else tr("te has pasado ${formatCents(-left)}", "${formatCents(-left)} over"),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                }
-                s.projectedCents?.let { p ->
-                    Text(
-                        tr("A este ritmo acabarás gastando unos ${formatCents(p)}", "At this pace you'll spend about ${formatCents(p)}") + if (budget != null && p > budget) tr(", más de lo previsto.", ", more than planned.") else ".",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
+    TileGroup {
+        LeadTile(
+            itemColor(trip.id), motifFor(trip.emoji), tr("Gastado", "Spent"), s.totalCents, budget?.let { s.totalCents.toFloat() / it },
+            badge = { Text(trip.emoji, fontSize = 34.sp) },
+        ) {
+            if (budget != null) {
+                val left = s.remainingCents ?: 0L
+                Text(
+                    tr("de ${formatCents(budget)}", "of ${formatCents(budget)}") + " · " +
+                        if (left >= 0) tr("quedan ${formatCents(left)}", "${formatCents(left)} left") else tr("te has pasado ${formatCents(-left)}", "${formatCents(-left)} over"),
+                    style = MaterialTheme.typography.titleSmall,
+                )
             }
-            TileRows(3, columns = 3) { i, modifier ->
-                when (i) {
-                    0 -> StatTile(tr("Por día", "Per day"), formatCents(s.perDayCents), null, modifier)
-                    1 -> StatTile(tr("Días", "Days"), "${s.days}", null, modifier)
-                    else -> StatTile(tr("Gastos", "Expenses"), "${s.count}", null, modifier)
-                }
+            s.projectedCents?.let { p ->
+                Text(
+                    tr("A este ritmo acabarás gastando unos ${formatCents(p)}", "At this pace you'll spend about ${formatCents(p)}") + if (budget != null && p > budget) tr(", más de lo previsto.", ", more than planned.") else ".",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        TileRows(3, columns = 3) { i, modifier ->
+            when (i) {
+                0 -> StatTile(tr("Por día", "Per day"), formatCents(s.perDayCents), null, modifier)
+                1 -> StatTile(tr("Días", "Days"), "${s.days}", null, modifier)
+                else -> StatTile(tr("Gastos", "Expenses"), "${s.count}", null, modifier)
             }
         }
     }
@@ -312,13 +297,7 @@ private fun TripDialog(trip: Trip?, onDismiss: () -> Unit, onSave: (Trip, collec
         EmojiTiles(tripEmojis, emoji, itemColor(trip?.id ?: 1L), columns = 5) { emoji = it }
 
         FieldLabel(tr("Fechas", "Dates"))
-        TileGroup {
-            Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
-                val inner = RoundedCornerShape(TileInner)
-                DateField(tr("Desde", "From"), start, { picked -> start = picked; end?.let { e -> if (e.isBefore(picked)) end = picked } }, Modifier.weight(1f), shape = inner)
-                DateField(tr("Hasta", "To"), end, { end = it }, Modifier.weight(1f), placeholder = tr("Sin fin", "No end"), initial = end ?: start, onClear = { end = null }, shape = inner)
-            }
-        }
+        DateRangeFields(start, end, { picked -> start = picked; end?.let { e -> if (e.isBefore(picked)) end = picked } }, { end = it }, onClearEnd = { end = null })
         if (!validDates) FieldHint(tr("La fecha de fin es anterior a la de inicio", "The end date is before the start date"), error = true)
         else FieldHint(tr("Quita la fecha de fin si aún no la sabes (una reforma, un bebé…).", "Remove the end date if you don't know it yet (a renovation, a baby…)."))
 

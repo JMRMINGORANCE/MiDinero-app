@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,12 +77,15 @@ private fun MerchantRankRow(m: MerchantStat, share: Float, category: Category?, 
         Column(Modifier.weight(1f)) {
             Text(m.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(times, if (m.count > 1) tr("media ${formatCents(m.averageCents)}", "avg ${formatCents(m.averageCents)}") else null, last).joinToString(" · "),
+                "$times · $last",
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(formatCents(m.totalCents), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(formatCents(m.totalCents), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle))
+            if (m.count > 1) Text(tr("media ${formatCents(m.averageCents)}", "avg ${formatCents(m.averageCents)}"), style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

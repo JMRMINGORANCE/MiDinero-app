@@ -126,7 +126,7 @@ fun MoreScreen(
         ) {
             item(key = "header", span = StaggeredGridItemSpan.FullLine) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ScreenHeader(tr("Más", "More"), subtitle = tr("Planifica, organiza y ajusta MiDinero", "Plan, organise and tune MiDinero"))
+                    ScreenHeader(tr("Más", "More"))
                     if (features.profiles) ProfileSwitcherCard(onManage = onOpenProfiles)
                     // Buscador de acceso rápido
                     Row(
@@ -338,22 +338,22 @@ private fun HouseholdTiles(
         val today = LocalDate.now()
         val next = Garage.reminders(vehicles, car, emptyList()).firstOrNull { it.isActive(today) }
         when {
-            next != null -> "🔔 " + next.title + ": " + next.message(today)
+            next != null -> (vehicles.firstOrNull { it.id == next.refId }?.name ?: next.title) + ": " + next.message(today)
             vehicles.isEmpty() -> null
-            vehicles.size == 1 -> "${vehicles[0].emoji} ${vehicles[0].name}"
+            vehicles.size == 1 -> vehicles[0].name
             else -> tr("${vehicles.size} coches", "${vehicles.size} cars")
         }
     }
     val policyLine = remember(policies) { nextPolicyLabel(policies.filter { !it.archived }) }
     val sections = listOf(
-        Household(AppIcons.GasPump, SectionColors.fuel, tr("Combustible", "Fuel"), fuelLine ?: tr("Litros, consumo y precio", "Litres, consumption and price")) { onOpenPanel(TrackerKind.FUEL) },
+        Household(TrackerKind.FUEL.icon, TrackerKind.FUEL.color, tr("Combustible", "Fuel"), fuelLine ?: tr("Litros, consumo y precio", "Litres, consumption and price")) { onOpenPanel(TrackerKind.FUEL) },
         Household(AppIcons.Car, SectionColors.cars, tr("Coches", "Cars"), carLine ?: tr("ITV, aceite y lo que te cuesta", "MOT, oil and what it costs"), onOpenVehicles),
-        Household(AppIcons.Bulb, SectionColors.electricity, tr("Luz", "Electricity"), lightLine ?: tr("kWh por tramos y excedentes", "kWh by period and exports")) { onOpenPanel(TrackerKind.ELECTRICITY) },
-        Household(AppIcons.Fire, SectionColors.gas, tr("Gas", "Gas"), gasLine ?: tr("kWh y precio del kWh", "kWh and price per kWh")) { onOpenPanel(TrackerKind.GAS) },
-        Household(AppIcons.Drop, SectionColors.water, tr("Agua", "Water"), waterLine ?: tr("m³ de cada recibo", "m³ on each bill")) { onOpenPanel(TrackerKind.WATER) },
+        Household(TrackerKind.ELECTRICITY.icon, TrackerKind.ELECTRICITY.color, tr("Luz", "Electricity"), lightLine ?: tr("kWh por tramos y excedentes", "kWh by period and exports")) { onOpenPanel(TrackerKind.ELECTRICITY) },
+        Household(TrackerKind.GAS.icon, TrackerKind.GAS.color, tr("Gas", "Gas"), gasLine ?: tr("kWh y precio del kWh", "kWh and price per kWh")) { onOpenPanel(TrackerKind.GAS) },
+        Household(TrackerKind.WATER.icon, TrackerKind.WATER.color, tr("Agua", "Water"), waterLine ?: tr("m³ de cada recibo", "m³ on each bill")) { onOpenPanel(TrackerKind.WATER) },
         Household(
             AppIcons.Home, SectionColors.homes, tr("Viviendas", "Homes"),
-            homes.takeIf { it.isNotEmpty() }?.let { h -> if (h.size == 1) "${h[0].emoji} ${h[0].name}" else tr("${h.size} viviendas", "${h.size} homes") }
+            homes.takeIf { it.isNotEmpty() }?.let { h -> if (h.size == 1) h[0].name else tr("${h.size} viviendas", "${h.size} homes") }
                 ?: tr("Gastos de cada casa", "Each home's costs"),
             onOpenHomes,
         ),

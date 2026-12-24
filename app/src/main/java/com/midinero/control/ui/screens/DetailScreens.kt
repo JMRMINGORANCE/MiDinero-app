@@ -1,91 +1,39 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.ui.theme.AppIcons
-import com.midinero.control.domain.MerchantCatalog
-import com.midinero.control.domain.KnownMerchant
-import com.midinero.control.domain.tr
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.data.Category
-import com.midinero.control.data.Expense
 import com.midinero.control.domain.Categorizer
+import com.midinero.control.domain.CategoryInsight
+import com.midinero.control.domain.CustomMerchants
+import com.midinero.control.domain.MerchantInsight
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.tr
+import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
+import com.midinero.control.ui.theme.AppIcons
+import com.midinero.control.ui.theme.motifFor
+import java.time.YearMonth
 import kotlin.math.abs
 
-@Composable
-private fun DetailHeader(title: String, onBack: () -> Unit, logo: KnownMerchant? = null, actions: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(
-            onClick = onBack,
-            colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        ) { Icon(AppIcons.Back, contentDescription = tr("Volver", "Back")) }
-        Spacer(Modifier.width(10.dp))
-        if (logo != null) {
-            MerchantLogo(logo, size = 36)
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).asHeading(),
-        )
-        actions()
-    }
-}
-
-@Composable
-private fun ExpenseLine(expense: Expense, subtitle: String, onClick: (() -> Unit)?) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(expense.merchant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(formatCents(expense.amountCents), fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/** Detalle de una categoría: evolución, media, comercios y gastos del mes. */
+/** Detalle de una categoría: lo que lleva en el mes, su evolución, los comercios y los gastos. */
 @Composable
 fun CategoryDetailScreen(
     vm: MainViewModel,
@@ -101,84 +49,32 @@ fun CategoryDetailScreen(
     val insight by flow.collectAsState(initial = null)
     val category = categories.firstOrNull { it.id == categoryId }
     var editing by rememberSaveable { mutableStateOf(false) }
-    val snackbar = com.midinero.control.ui.LocalSnackbarHostState.current
+    val snackbar = LocalSnackbarHostState.current
+    val context = LocalContext.current
 
-
-    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            DetailHeader(category?.let { "${it.emoji} ${it.name}" } ?: tr("Categoría", "Category"), onBack) {
-                if (category != null) {
-                    IconButton(onClick = { editing = true }) { Icon(AppIcons.Edit, contentDescription = tr("Editar categoría", "Edit category")) }
+    ScreenGrid {
+        fullLine("header") {
+            ScreenHeader(category?.name ?: tr("Categoría", "Category"), onBack = onBack) {
+                if (category != null) RoundAction(AppIcons.Edit, tr("Editar categoría", "Edit category"), { editing = true })
+            }
+        }
+        fullLine("month") { MonthSwitcher(month, vm::previousMonth, vm::nextMonth) }
+        val c = insight ?: return@ScreenGrid
+        item(key = "figures") { CategoryFigures(c, category) }
+        item(key = "trend") {
+            Section(tr("Evolución", "Trend")) {
+                TrendChart(c.trend, c.trend.indexOfFirst { it.first == month }, category, average = c.averageCents) { vm.setMonth(c.trend[it].first) }
+            }
+        }
+        if (c.topMerchants.isNotEmpty()) item(key = "merchants") {
+            Section(tr("Dónde", "Where")) { TileGroup { MerchantRanking(c.topMerchants, categoryColor(category), onOpenMerchant) } }
+        }
+        if (c.monthExpenses.isNotEmpty()) item(key = "expenses") {
+            Section(tr("Gastos del mes", "This month's expenses"), action = tr("Ver en Actividad", "View in Activity"), onAction = { onOpenMovements(categoryId) }) {
+                PagedTiles(c.monthExpenses) { e ->
+                    MovementTile(e, category, dateOf(e.timestamp).shortLabel()) { onOpenMerchant(Categorizer.merchantKey(e.merchant)) }
                 }
             }
-            MonthSelector(month, vm::previousMonth, vm::nextMonth)
-        }
-        val c = insight ?: return@LazyColumn
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val change = if (c.previousCents > 0) ((c.totalCents - c.previousCents) * 100 / c.previousCents).toInt() else null
-                StatTile(
-                    tr("Este mes", "This month"),
-                    formatCents(c.totalCents),
-                    change?.let { if (it >= 0) tr("▲ $it % vs mes anterior", "▲ $it % vs previous month") else tr("▼ ${abs(it)} % vs mes anterior", "▼ ${abs(it)} % vs previous month") },
-                    Modifier.weight(1f),
-                )
-                StatTile(
-                    tr("Sueles gastar", "You usually spend"),
-                    formatCents(c.averageCents),
-                    category?.monthlyLimitCents?.let { tr("Límite: ${formatCents(it)}", "Limit: ${formatCents(it)}") } ?: tr("al mes", "a month"),
-                    Modifier.weight(1f),
-                )
-            }
-        }
-        item {
-            AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(tr("Evolución", "Trend"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    BarChart(
-                        values = c.trend.map { it.second },
-                        labels = c.trend.map { it.first.shortName() },
-                        selected = c.trend.indexOfFirst { it.first == month },
-                        valueLabel = { formatCents(it) },
-                        onSelect = { vm.setMonth(c.trend[it].first) },
-                    )
-                }
-            }
-        }
-        if (c.topMerchants.isNotEmpty()) {
-            item {
-                AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(tr("Dónde", "Where"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        val top = c.topMerchants.first().second.coerceAtLeast(1)
-                        c.topMerchants.forEach { (name, cents) ->
-                            Column(Modifier.fillMaxWidth().clickable { onOpenMerchant(Categorizer.merchantKey(name)) }.padding(top = 10.dp)) {
-                                Row {
-                                    Text(name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(formatCents(cents), fontWeight = FontWeight.SemiBold)
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                RankBar(cents.toFloat() / top, MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    tr("Gastos del mes (${c.monthExpenses.size})", "This month's expenses (${c.monthExpenses.size})"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                QuietButton(onClick = { onOpenMovements(categoryId) }) { Text(tr("Ver en Movimientos", "View in Transactions")) }
-            }
-        }
-        items(c.monthExpenses.take(50), key = { it.id }) { e ->
-            ExpenseLine(e, dateOf(e.timestamp).shortLabel()) { onOpenMerchant(Categorizer.merchantKey(e.merchant)) }
         }
     }
 
@@ -186,7 +82,7 @@ fun CategoryDetailScreen(
         CategoryDialog(
             category = category,
             onDismiss = { editing = false },
-            onSave = { vm.saveCategory(it) { ok -> if (ok) editing = false } },
+            onSave = { vm.saveCategory(it) { ok -> if (ok) editing = false else duplicateName(context) } },
             onDelete = { to -> vm.deleteCategory(category, to, snackbar); editing = false; onBack() },
             suggestionCents = suggestions[category.id],
             moveTargets = categories,
@@ -194,8 +90,60 @@ fun CategoryDetailScreen(
     }
 }
 
+/** Lo gastado este mes (llena la tesela si hay límite), frente al mes anterior y a lo habitual. */
+@Composable
+private fun CategoryFigures(c: CategoryInsight, category: Category?) {
+    val limit = category?.monthlyLimitCents?.takeIf { it > 0 }
+    TileGroup {
+        LeadTile(
+            categoryColor(category), motifFor(category), tr("Este mes", "This month"), c.totalCents, limit?.let { c.totalCents.toFloat() / it },
+            badge = { Text(category?.emoji ?: "❔", fontSize = 34.sp) },
+        ) {
+            if (limit != null) {
+                val left = limit - c.totalCents
+                Text(
+                    tr("de ${formatCents(limit)}", "of ${formatCents(limit)}") + " · " +
+                        if (left >= 0) tr("quedan ${formatCents(left)}", "${formatCents(left)} left") else tr("te has pasado ${formatCents(-left)}", "${formatCents(-left)} over"),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            if (c.previousCents > 0) {
+                val change = ((c.totalCents - c.previousCents) * 100 / c.previousCents).toInt()
+                Text(
+                    when {
+                        change > 0 -> tr("$change % más que el mes anterior", "$change % more than the previous month")
+                        change < 0 -> tr("${abs(change)} % menos que el mes anterior", "${abs(change)} % less than the previous month")
+                        else -> tr("Igual que el mes anterior", "Same as the previous month")
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        TileRows(2, columns = 2) { i, tile ->
+            if (i == 0) StatTile(tr("Sueles gastar", "You usually spend"), formatCents(c.averageCents), tr("al mes", "a month"), tile)
+            else StatTile(tr("Mes anterior", "Previous month"), formatCents(c.previousCents), null, tile)
+        }
+    }
+}
+
+/** Lo gastado mes a mes, del color de su categoría. */
+@Composable
+private fun TrendChart(trend: List<Pair<YearMonth, Long>>, selected: Int, category: Category?, average: Long? = null, onSelect: (Int) -> Unit) {
+    ChartCard {
+        BarChart(
+            values = trend.map { it.second },
+            labels = trend.map { it.first.shortName() },
+            selected = selected,
+            valueLabel = { formatCents(it) },
+            onSelect = onSelect,
+            names = trend.map { it.first.longName() },
+            average = average?.takeIf { it > 0 },
+            color = categoryColor(category),
+        )
+    }
+}
+
 /** Historial de un comercio: cuánto, cuántas veces, ticket medio y categoría. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MerchantDetailScreen(
     vm: MainViewModel,
@@ -208,119 +156,105 @@ fun MerchantDetailScreen(
     val flow = remember(merchantKey) { vm.merchantInsight(merchantKey) }
     val insight by flow.collectAsState(initial = null)
     var changing by rememberSaveable { mutableStateOf(false) }
+    var editingPhoto by rememberSaveable { mutableStateOf(false) }
+    val mine by vm.customMerchants.collectAsStateWithLifecycle()
     val m = insight
-    val category: Category? = m?.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
+    val category = m?.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
+    val custom = remember(m?.displayName, mine) {
+        m?.displayName?.let { name -> mine.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: CustomMerchants.find(mine, name) }
+    }
 
-    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            val logo = remember(m?.displayName) { m?.displayName?.let { MerchantCatalog.find(it) } }
-            DetailHeader(m?.displayName ?: tr("Comercio", "Merchant"), onBack, logo) {
-                if (m != null && m.count > 0) QuietButton(onClick = { onCreateRule(m.displayName) }) { Text(tr("Crear regla", "Create rule")) }
-            }
-        }
-        if (m == null) return@LazyColumn
+    ScreenGrid {
+        fullLine("header") { ScreenHeader(m?.displayName ?: tr("Comercio", "Merchant"), onBack = onBack) }
+        if (m == null) return@ScreenGrid
         if (m.count == 0) {
-            item { Text(tr("No hay gastos de este comercio.", "No expenses at this merchant."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            return@LazyColumn
+            fullLine("empty") { EmptyState("🏪", tr("Sin gastos en este comercio", "No expenses at this merchant"), tr("Cuando apuntes uno, aquí verás su historial.", "When you log one, you'll see its history here.")) }
+            return@ScreenGrid
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile(tr("En total", "In total"), formatCents(m.totalCents), "${m.count} ${if (m.count == 1) "vez" else "veces"}", Modifier.weight(1f))
-                StatTile(tr("Ticket medio", "Average ticket"), formatCents(m.averageTicketCents), m.first?.let { tr("Desde ${it.shortLabel()}", "Since ${it.shortLabel()}") }, Modifier.weight(1f))
+        item(key = "figures") { MerchantFigures(m, category) }
+        item(key = "about") {
+            TileGroup {
+                ListTile(
+                    title = category?.name ?: tr("Sin categoría", "Uncategorised"),
+                    detail = tr("Su categoría", "Its category"),
+                    onClick = category?.let { { onOpenCategory(it.id) } },
+                    trailing = { TonalButton(onClick = { changing = true }) { Text(tr("Cambiar", "Change")) } },
+                ) { CategoryBadge(category) }
+                ListTile(
+                    title = if (custom?.photo != null) tr("Con tu foto", "With your photo") else tr("Ponle una foto", "Give it a photo"),
+                    detail = tr("Para reconocerlo de un vistazo", "To spot it at a glance"),
+                    trailing = { TonalButton(onClick = { editingPhoto = true }) { Text(if (custom?.photo != null) tr("Cambiar", "Change") else tr("Elegir", "Choose")) } },
+                ) { MerchantBadge(m.displayName, category) }
+                ListTile(
+                    title = tr("Crear una regla", "Create a rule"),
+                    detail = tr("Clasificarlo o llamarlo siempre igual", "Always categorise or name it the same way"),
+                    onClick = { onCreateRule(m.displayName) },
+                    chevron = true,
+                ) { IconBadge(AppIcons.Rule, SectionColors.rules, 44.dp) }
             }
         }
-        item {
-            AppCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CategoryBadge(category)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f).clickable(enabled = category != null) { category?.let { onOpenCategory(it.id) } }) {
-                        Text(tr("Categoría", "Category"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(category?.name ?: tr("Sin categoría", "Uncategorised"), fontWeight = FontWeight.SemiBold)
-                    }
-                    TonalButton(onClick = { changing = true }) { Text(tr("Cambiar", "Change")) }
-                }
-            }
+        item(key = "trend") {
+            var selected by rememberSaveable(m.trend.size) { mutableIntStateOf(m.trend.lastIndex) }
+            Section(tr("Últimos 6 meses", "Last 6 months")) { TrendChart(m.trend, selected, category) { selected = it } }
         }
-        item {
-            val mine by vm.customMerchants.collectAsStateWithLifecycle()
-            val custom = remember(m.displayName, mine) {
-                mine.firstOrNull { it.name.equals(m.displayName, ignoreCase = true) } ?: com.midinero.control.domain.CustomMerchants.find(mine, m.displayName)
-            }
-            var editingMerchant by rememberSaveable { mutableStateOf(false) }
-            AppCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MerchantBadge(m.displayName, category)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Foto del comercio", "Merchant photo"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            if (custom?.photo != null) tr("La tuya", "Yours") else tr("Pon una foto de tu móvil", "Use a photo from your phone"),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    TonalButton(onClick = { editingMerchant = true }) { Text(if (custom?.photo != null) tr("Cambiar", "Change") else tr("Elegir", "Choose")) }
-                }
-            }
-            if (editingMerchant) CustomMerchantEditor(
-                existing = custom,
-                initialName = m.displayName,
-                categories = categories,
-                onDismiss = { editingMerchant = false },
-                onSave = { merchant, done -> vm.saveCustomMerchant(merchant, done) },
-                onDelete = custom?.let { { vm.deleteCustomMerchant(it) } },
-            )
-        }
-        item {
-            AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(tr("Últimos 6 meses", "Last 6 months"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    var selected by remember { mutableStateOf<Int?>(null) }
-                    BarChart(
-                        values = m.trend.map { it.second },
-                        labels = m.trend.map { it.first.shortName() },
-                        selected = selected ?: (m.trend.size - 1),
-                        valueLabel = { formatCents(it) },
-                        onSelect = { selected = it },
-                        barAreaHeight = 90,
+        item(key = "history") {
+            Section(tr("Historial", "History")) {
+                PagedTiles(m.recent) { e ->
+                    ListTile(
+                        title = dateOf(e.timestamp).shortLabel(),
+                        detail = e.note.ifBlank { null },
+                        value = formatCents(e.amountCents),
                     )
                 }
             }
-        }
-        item { Text(tr("Historial", "History"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-        items(m.recent, key = { it.id }) { e ->
-            ExpenseLine(e, dateOf(e.timestamp).shortLabel() + if (e.note.isNotBlank()) " · ${e.note}" else "", null)
         }
     }
 
     if (changing && m != null) {
-        AppDialog(
-            onDismissRequest = { changing = false },
-            title = { Text(tr("Categoría de «${m.displayName}»", "Category for “${m.displayName}”")) },
-            text = {
-                Column {
-                    Text(
-                        tr("Se cambiará en sus ${m.count} gastos y en los próximos pagos de este comercio.", "It will change in its ${m.count} expenses and in future payments at this merchant."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        categories.forEach { cat ->
-                            AppChip(
-                                selected = cat.id == m.categoryId,
-                                onClick = {
-                                    vm.recategorizeMerchant(merchantKey, cat.id)
-                                    changing = false
-                                },
-                                label = { Text("${cat.emoji} ${cat.name}") },
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = { QuietButton(onClick = { changing = false }) { Text(tr("Cerrar", "Close")) } },
-        )
+        var picked by rememberSaveable { mutableStateOf(m.categoryId) }
+        EditorSheet(
+            title = tr("Categoría de «${m.displayName}»", "Category for “${m.displayName}”"),
+            onDismiss = { changing = false },
+            primaryText = tr("Cambiar", "Change"),
+            primaryEnabled = picked != null && picked != m.categoryId,
+            onPrimary = { picked?.let { vm.recategorizeMerchant(merchantKey, it) } },
+        ) {
+            SheetNote(
+                if (m.count == 1) tr("Se cambiará en su gasto y en los próximos pagos de este comercio.", "It will change in its expense and in future payments at this merchant.")
+                else tr("Se cambiará en sus ${m.count} gastos y en los próximos pagos de este comercio.", "It will change in its ${m.count} expenses and in future payments at this merchant."),
+            )
+            Spacer(Modifier.height(12.dp))
+            CategoryPicker(categories, picked) { if (it != null) picked = it }
+        }
+    }
+    if (editingPhoto && m != null) CustomMerchantEditor(
+        existing = custom,
+        initialName = m.displayName,
+        categories = categories,
+        onDismiss = { editingPhoto = false },
+        onSave = { merchant, done -> vm.saveCustomMerchant(merchant, done) },
+        onDelete = custom?.let { { vm.deleteCustomMerchant(it) } },
+    )
+}
+
+@Composable
+private fun MerchantFigures(m: MerchantInsight, category: Category?) {
+    TileGroup {
+        LeadTile(
+            categoryColor(category), motifFor(category), tr("En total", "In total"), m.totalCents,
+            badge = { MerchantBadge(m.displayName, category, size = 56) },
+        ) {
+            Text(
+                listOfNotNull(
+                    if (m.count == 1) tr("1 vez", "once") else tr("${m.count} veces", "${m.count} times"),
+                    m.first?.let { tr("desde el ${it.shortLabel()}", "since ${it.shortLabel()}") },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+        TileRows(2, columns = 2) { i, tile ->
+            if (i == 0) StatTile(tr("Ticket medio", "Average ticket"), formatCents(m.averageTicketCents), null, tile)
+            else StatTile(tr("Última vez", "Last time"), m.last?.shortLabel() ?: "—", null, tile)
+        }
     }
 }

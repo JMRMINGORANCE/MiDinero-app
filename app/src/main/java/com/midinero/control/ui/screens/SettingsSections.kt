@@ -32,12 +32,15 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.midinero.control.data.Profiles
 import com.midinero.control.data.UnrecognizedNotification
 import com.midinero.control.domain.Currencies
 import com.midinero.control.domain.PaymentApps
 import com.midinero.control.domain.tr
 import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.ui.AppLock
+import com.midinero.control.ui.ExtrasViewModel
 import com.midinero.control.ui.Language
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.AppIcons
@@ -324,5 +327,44 @@ internal fun PrivacySection() {
         ActionRow(tr("Política de privacidad completa", "Full privacy policy"), icon = AppIcons.ArrowUpRight) {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, PRIVACY_URL.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
+    }
+}
+
+/** Ajustes → «Activar más funciones»: métodos de pago y perfiles (apagados al principio). */
+@Composable
+internal fun ExtraFeaturesSection(onOpenPaymentMethods: () -> Unit, onOpenProfiles: () -> Unit, vm: ExtrasViewModel = viewModel()) {
+    val features by vm.features.collectAsStateWithLifecycle()
+    var leavingProfiles by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup(AppIcons.Puzzle, SectionColors.trips, tr("Activar más funciones", "Turn on more features")) {
+        PlainTile { SettingText(tr("Están apagadas para que la app sea sencilla. Al apagarlas no se borra nada.", "They're off to keep the app simple. Turning them off deletes nothing.")) }
+        SwitchRow(
+            tr("Métodos de pago", "Payment methods"),
+            tr("Elige con qué pagas cada gasto: «Crédito BBVA», «Efectivo», «Transferencia HSBC»…", "Choose what you paid each expense with: “BBVA credit card”, “Cash”, “HSBC transfer”…"),
+            features.paymentMethods,
+        ) { vm.setFeatures(features.copy(paymentMethods = it)) }
+        if (features.paymentMethods) {
+            ActionRow(tr("Tus métodos de pago", "Your payment methods"), tr("Crear, cambiar y ver lo gastado con cada uno", "Create, edit and see what you spent with each"), onClick = onOpenPaymentMethods)
+        }
+        SwitchRow(
+            tr("Perfiles", "Profiles"),
+            tr("Lleva aparte otras cuentas (tu negocio, la casa…), cada una con sus gastos, categorías y ajustes", "Keep other books apart (your business, the house…), each with its own expenses, categories and settings"),
+            features.profiles,
+        ) { on ->
+            if (!on && Profiles.current != Profiles.MAIN) leavingProfiles = true
+            else vm.setFeatures(features.copy(profiles = on))
+        }
+        if (features.profiles) {
+            ActionRow(tr("Tus perfiles", "Your profiles"), tr("Crear, cambiar de perfil o borrarlos", "Create, switch or delete profiles"), onClick = onOpenProfiles)
+        }
+    }
+    if (leavingProfiles) ConfirmDialog(
+        title = tr("Apagar los perfiles", "Turn off profiles"),
+        text = tr("Volverás a tu perfil principal. Los demás perfiles y sus datos se guardan por si los vuelves a activar.", "You'll go back to your main profile. Other profiles and their data are kept in case you turn them on again."),
+        onDismiss = { leavingProfiles = false },
+        confirm = tr("Apagar y volver", "Turn off and go back"),
+        danger = false,
+    ) {
+        vm.setFeatures(features.copy(profiles = false))
+        vm.switchTo(Profiles.MAIN)
     }
 }
