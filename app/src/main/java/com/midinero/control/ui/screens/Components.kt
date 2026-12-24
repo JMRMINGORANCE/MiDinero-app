@@ -2,6 +2,7 @@ package com.midinero.control.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,22 +52,27 @@ fun HintCard(vm: MainViewModel, id: String, text: String, modifier: Modifier = M
     val version by vm.prefs.changes.collectAsStateWithLifecycle()
     val dismissed = remember(version) { id in vm.prefs.dismissedHints }
     if (dismissed) return
-    Row(
+    val stacked = largeText()
+    val close = @Composable { QuietButton(onClick = { vm.prefs.dismissHint(id) }) { Text(tr("Entendido", "Got it")) } }
+    Column(
         modifier
             .fillMaxWidth()
             .background(MaterialTheme.app.wash, MaterialTheme.shapes.medium)
             .padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.End,
     ) {
-        Icon(AppIcons.Bulb, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-        )
-        QuietButton(onClick = { vm.prefs.dismissHint(id) }) { Text(tr("Entendido", "Got it")) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.Bulb, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            )
+            if (!stacked) close()
+        }
+        if (stacked) close()
     }
 }
 

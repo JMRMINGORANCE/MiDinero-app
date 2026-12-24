@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -144,14 +143,13 @@ fun CompareScreen(onBack: () -> Unit, onOpenCategory: (Long) -> Unit, hvm: House
 @Composable
 private fun CompareTotals(a: DateRange, totalA: Long, b: DateRange?, totalB: Long) {
     TileGroup {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Grout)) {
-            HeroTile(a.label(), totalA, Modifier.weight(1.25f)) {
-                Text(tr("${a.days} días", "${a.days} days"), style = MaterialTheme.typography.bodySmall)
-            }
-            if (b != null) Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Grout)) {
-                StatTile(b.label(), formatCents(totalB), null, Modifier.fillMaxWidth().weight(1f))
-                StatTile(tr("Cambio", "Change"), changeLabel(totalA, totalB), if (totalA != totalB) signedDifference(totalA - totalB) else null, Modifier.fillMaxWidth().weight(1f))
-            }
+        val hero = @Composable { modifier: Modifier ->
+            HeroTile(a.label(), totalA, modifier) { Text(tr("${a.days} días", "${a.days} days"), style = MaterialTheme.typography.bodySmall) }
+        }
+        if (b == null) hero(Modifier.fillMaxWidth().height(IntrinsicSize.Min))
+        else HeroWithFigures(hero, share = 1.25f) { side ->
+            StatTile(b.label(), formatCents(totalB), null, side)
+            StatTile(tr("Cambio", "Change"), changeLabel(totalA, totalB), if (totalA != totalB) signedDifference(totalA - totalB) else null, side)
         }
     }
 }

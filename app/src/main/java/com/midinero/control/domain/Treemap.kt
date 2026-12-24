@@ -57,33 +57,38 @@ object Treemap {
     }
 
     /**
-     * Mosaico de un mes: [values] sin ordenar. Las piezas que saldrían demasiado pequeñas para tocarlas
-     * (menos de [minSide] de lado) se juntan en «el resto», que va siempre al final.
+     * Mosaico de un mes: [values] sin ordenar. Todas las piezas se pueden tocar (al menos [minSide] de lado): las muy
+     * pequeñas se dibujan un poco más grandes de lo que les toca, aunque su cifra es la real, y las que ni así caben
+     * se juntan en «el resto», que va siempre al final.
      */
     fun mosaic(values: List<Long>, width: Float, height: Float, minSide: Float, maxPieces: Int = 9): List<MosaicPiece> {
         val sorted = values.withIndex().filter { it.value > 0 }.sortedByDescending { it.value }
-        if (sorted.isEmpty()) return emptyList()
         val total = sorted.sumOf { it.value }
-        var keep = minOf(sorted.size, maxPieces)
-        while (true) {
-            val rest = sorted.drop(keep)
-            val restValue = rest.sumOf { it.value }
-            // Ninguna pieza baja del 3,5 % del dibujo, para que se pueda tocar; las cifras escritas son las reales
-            val floor = total * 0.035
-            val shown = sorted.take(keep).map { maxOf(it.value.toDouble(), floor) } + if (restValue > 0) listOf(maxOf(restValue.toDouble(), floor)) else emptyList()
-            val rects = squarify(shown, width, height)
-            val tooSmall = rects.any { it.width < minSide || it.height < minSide }
-            if (tooSmall && keep > 1) { keep--; continue }
-            return rects.mapIndexed { i, r ->
-                when {
-                    i < keep -> MosaicPiece(sorted[i].index, sorted[i].value, r)
-                    // Una sola categoría suelta no necesita llamarse «resto»
-                    rest.size == 1 -> MosaicPiece(rest[0].index, restValue, r)
-                    else -> MosaicPiece(null, restValue, r)
-                }
+        var pieces = emptyList<MosaicPiece>()
+        for (keep in minOf(sorted.size, maxPieces) downTo 1) for (floor in FLOORS) {
+            pieces = layOut(sorted, keep, total * floor, width, height)
+            if (pieces.none { it.rect.width < minSide || it.rect.height < minSide }) return pieces
+        }
+        return pieces
+    }
+
+    /** Las [keep] mayores, cada una en su pieza y ninguna con menos área de la que daría [floor], y el resto en otra. */
+    private fun layOut(sorted: List<IndexedValue<Long>>, keep: Int, floor: Double, width: Float, height: Float): List<MosaicPiece> {
+        val rest = sorted.drop(keep)
+        val restValue = rest.sumOf { it.value }
+        val shown = sorted.take(keep).map { it.value } + listOfNotNull(restValue.takeIf { it > 0 })
+        return squarify(shown.map { maxOf(it.toDouble(), floor) }, width, height).mapIndexed { i, r ->
+            when {
+                i < keep -> MosaicPiece(sorted[i].index, sorted[i].value, r)
+                // Una sola categoría suelta no necesita llamarse «resto»
+                rest.size == 1 -> MosaicPiece(rest[0].index, restValue, r)
+                else -> MosaicPiece(null, restValue, r)
             }
         }
     }
+
+    /** Parte del dibujo que ocupa, como poco, una pieza: primero se prueba con la menor. */
+    private val FLOORS = doubleArrayOf(0.035, 0.05, 0.065, 0.08)
 }
 
 /** Escala de los gráficos de teselas: cuánto vale cada una ([unit], en céntimos) y cuántas caben ([tiles]). */

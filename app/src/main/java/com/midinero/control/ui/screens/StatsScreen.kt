@@ -3,6 +3,7 @@ package com.midinero.control.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -242,42 +243,54 @@ internal fun ChartCard(modifier: Modifier = Modifier, content: @Composable () ->
 @Composable
 private fun MonthFigures(s: MonthStats) {
     TileGroup {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Grout)) {
-            HeroTile(tr("Total del mes", "Month total"), s.totalCents, Modifier.weight(1.45f)) {
-                val change = s.changeVsPrevious
-                if (change != null) {
-                    val previous = s.month.minusMonths(1).longName()
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        if (change != 0) Icon(if (change > 0) AppIcons.ArrowUp else AppIcons.ArrowDown, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Text(
-                            when {
-                                change > 0 -> tr("$change % más que en $previous", "$change % more than in $previous")
-                                change < 0 -> tr("${-change} % menos que en $previous", "${-change} % less than in $previous")
-                                else -> tr("Igual que en $previous", "Same as in $previous")
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+        HeroWithFigures(
+            hero = { modifier ->
+                HeroTile(tr("Total del mes", "Month total"), s.totalCents, modifier) {
+                    val change = s.changeVsPrevious
+                    if (change != null) {
+                        val previous = s.month.minusMonths(1).longName()
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            if (change != 0) Icon(if (change > 0) AppIcons.ArrowUp else AppIcons.ArrowDown, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Text(
+                                when {
+                                    change > 0 -> tr("$change % más que en $previous", "$change % more than in $previous")
+                                    change < 0 -> tr("${-change} % menos que en $previous", "${-change} % less than in $previous")
+                                    else -> tr("Igual que en $previous", "Same as in $previous")
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                 }
-            }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Grout)) {
-                val side = Modifier.fillMaxWidth().weight(1f)
-                StatTile(
-                    tr("Media al día", "Daily average"), formatCents(s.dailyAverageCents),
-                    if (s.count == 1) tr("1 movimiento", "1 transaction") else tr("${s.count} movimientos", "${s.count} transactions"),
-                    side,
-                )
-                val fixed = if (s.totalCents > 0) s.recurringCents * 100 / s.totalCents else 0
-                StatTile(
-                    tr("Gastos fijos", "Recurring costs"), formatCents(s.recurringCents),
-                    if (s.pendingRecurringCents > 0) tr("Faltan ${formatCents(s.pendingRecurringCents)}", "${formatCents(s.pendingRecurringCents)} to come")
-                    else tr("$fixed % del total", "$fixed % of the total"),
-                    side,
-                )
-            }
+            },
+        ) { side ->
+            StatTile(
+                tr("Media al día", "Daily average"), formatCents(s.dailyAverageCents),
+                if (s.count == 1) tr("1 movimiento", "1 transaction") else tr("${s.count} movimientos", "${s.count} transactions"),
+                side,
+            )
+            val fixed = if (s.totalCents > 0) s.recurringCents * 100 / s.totalCents else 0
+            StatTile(
+                tr("Gastos fijos", "Recurring costs"), formatCents(s.recurringCents),
+                if (s.pendingRecurringCents > 0) tr("Faltan ${formatCents(s.pendingRecurringCents)}", "${formatCents(s.pendingRecurringCents)} to come")
+                else tr("$fixed % del total", "$fixed % of the total"),
+                side,
+            )
         }
         if (s.projectionCents != null) FigureTile(tr("Previsión a fin de mes", "Month-end forecast"), tr("Al ritmo actual", "At the current pace"), formatCents(s.projectionCents))
         else FigureTile(tr("Mes anterior", "Previous month"), s.month.minusMonths(1).longName().replaceFirstChar { it.uppercase() }, formatCents(s.previousTotalCents))
+    }
+}
+
+/** La cifra grande y, a su lado, otras apiladas; con la letra del sistema muy grande, unas debajo de otras. */
+@Composable
+internal fun HeroWithFigures(hero: @Composable (Modifier) -> Unit, share: Float = 1.45f, figures: @Composable ColumnScope.(Modifier) -> Unit) {
+    if (largeText()) {
+        hero(Modifier.fillMaxWidth().height(IntrinsicSize.Min))
+        Column(verticalArrangement = Arrangement.spacedBy(Grout)) { figures(Modifier.fillMaxWidth()) }
+    } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Grout)) {
+        hero(Modifier.weight(share))
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Grout)) { figures(Modifier.fillMaxWidth().weight(1f)) }
     }
 }
 

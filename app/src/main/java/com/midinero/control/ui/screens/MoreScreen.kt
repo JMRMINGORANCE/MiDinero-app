@@ -137,7 +137,7 @@ fun MoreScreen(
                             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                             .clickable(role = Role.Button, onClick = onOpenSearch)
                             .heightIn(min = 54.dp)
-                            .padding(horizontal = 18.dp),
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(AppIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp))

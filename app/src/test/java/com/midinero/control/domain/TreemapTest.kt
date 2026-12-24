@@ -28,13 +28,21 @@ class TreemapTest {
     }
 
     @Test
-    fun `lo que no se podria tocar se junta en el resto`() {
-        val values = listOf(100_00L, 50_00L, 0L, 1_00L, 90L, 80L, 70L, 60L, 50L)
+    fun `lo que no cabe se junta en el resto y se puede tocar todo`() {
+        val values = listOf(100_00L, 50_00L, 0L) + List(10) { 2_00L - it }
         val pieces = Treemap.mosaic(values, 360f, 280f, minSide = 48f)
         assertTrue(pieces.all { it.rect.width >= 48f && it.rect.height >= 48f })
         assertEquals("Solo hay un resto y va el último", 1, pieces.count { it.index == null })
         assertEquals(null, pieces.last().index)
         assertEquals("No se pierde ni un céntimo", values.sum(), pieces.sumOf { it.value })
+    }
+
+    @Test
+    fun `una categoria diminuta se dibuja mas grande pero dice su cifra`() {
+        val pieces = Treemap.mosaic(listOf(300_00L, 200_00L, 100_00L, 1_00L), 360f, 280f, minSide = 48f)
+        val tiny = pieces.single { it.index == 3 }
+        assertEquals(1_00L, tiny.value)
+        assertTrue(tiny.rect.width >= 48f && tiny.rect.height >= 48f)
     }
 
     @Test
@@ -48,7 +56,7 @@ class TreemapTest {
 
     @Test
     fun `una sola categoria suelta conserva su nombre`() {
-        val pieces = Treemap.mosaic(listOf(500_00L, 300_00L, 1_00L), 360f, 280f, minSide = 48f, maxPieces = 2)
+        val pieces = Treemap.mosaic(listOf(500_00L, 300_00L, 100_00L), 360f, 280f, minSide = 48f, maxPieces = 2)
         assertEquals(setOf(0, 1, 2), pieces.map { it.index }.toSet())
     }
 }

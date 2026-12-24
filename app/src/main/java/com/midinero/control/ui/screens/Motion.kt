@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
@@ -94,7 +95,10 @@ fun animatedRatio(target: Float, delayMillis: Int = 0): Float {
     return value.value
 }
 
-/** Texto de una línea que encoge la letra lo justo para caber, en vez de cortarse (cifras largas, letra grande). */
+/**
+ * Texto de una línea que encoge la letra lo justo para caber a lo ancho, en vez de cortarse (cifras largas, letra
+ * grande). El alto no se limita: la línea mide siempre lo mismo y, si faltara un píxel, se encogería al mínimo.
+ */
 @Composable
 fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     val resolved = if (color != Color.Unspecified) color
@@ -103,7 +107,7 @@ fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifier, color
     val max = if (style.fontSize.isSp) style.fontSize else MaterialTheme.typography.bodyLarge.fontSize
     BasicText(
         text,
-        modifier = modifier,
+        modifier = modifier.wrapContentHeight(unbounded = true),
         style = style.copy(color = resolved),
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = max),

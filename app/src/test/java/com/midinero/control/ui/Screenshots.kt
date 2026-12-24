@@ -180,7 +180,7 @@ abstract class Screenshots {
     /** Entra con los datos de ejemplo de la app y, con [full], con algo en todas las pantallas. */
     protected fun enter(full: Boolean = true) {
         if (full) runBlocking { seed() }
-        if (!tap("Probar con datos de ejemplo")) tap("Try it with sample data")
+        if (!tap("Probar con datos de ejemplo")) tap("Try with sample data")
         // Se espera a la cabecera de Inicio y a que termine de guardarse lo de ejemplo
         compose.waitUntilAtLeastOneExists(hasContentDescription("Ajustes") or hasContentDescription("Settings"), 15_000)
         Thread.sleep(2_000)

@@ -117,22 +117,23 @@ fun OnboardingScreen(onFinish: () -> Unit, onTryDemo: (() -> Unit)? = null) {
 /** Presentación: qué es MiDinero y qué hace, antes de pedir nada. */
 @Composable
 private fun Landing(onStart: () -> Unit, onSkip: () -> Unit, onTryDemo: (() -> Unit)?) {
+    val canvas = MaterialTheme.colorScheme.background
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height = maxHeight
         if (maxWidth >= WIDE) {
             Row(Modifier.fillMaxSize()) {
                 Mural(columns = 5, height = height, Modifier.weight(0.8f), fade = false)
                 Column(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
+                    Column(Modifier.weight(1f).fadeBottom(canvas).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
                         Spacer(Modifier.height(72.dp))
                         Pitch()
                     }
-                    LandingActions(onStart, onTryDemo)
+                    LandingActions(onStart, onTryDemo, sides = 28.dp)
                 }
             }
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fadeBottom(canvas).verticalScroll(rememberScrollState())) {
                     // El mural llega hasta el borde de arriba y se funde con el lienzo por abajo
                     Mural(columns = 6, height = (height * 0.36f).coerceIn(200.dp, 340.dp), Modifier.fillMaxWidth(), fade = true)
                     Column(Modifier.padding(horizontal = 20.dp)) { Pitch() }
@@ -206,7 +207,7 @@ private fun ColumnScope.Pitch() {
             "No accounts, no ads and no Internet permission. Nothing leaves your phone (except to your watch, if you use its app).",
         ))
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(32.dp))
 }
 
 /** Una de las cosas que hace la app: su color, su dibujo de azulejo y su explicación. */
@@ -230,9 +231,9 @@ private fun Feature(icon: ImageVector, color: Color, motif: Motif, title: String
 }
 
 @Composable
-private fun LandingActions(onStart: () -> Unit, onTryDemo: (() -> Unit)?) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        AppButton(onClick = onStart, modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(min = 58.dp)) {
+private fun LandingActions(onStart: () -> Unit, onTryDemo: (() -> Unit)?, sides: Dp = 20.dp) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = sides, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        AppButton(onClick = onStart, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)) {
             Text(tr("Empezar la configuración", "Start setup"), textAlign = TextAlign.Center)
         }
         Text(
@@ -267,7 +268,10 @@ private fun SetupStep(step: Int, onBack: () -> Unit, onNext: () -> Unit, onTryDe
                 }
             }
         }
-        Column(column.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Column(
+            column.weight(1f).fadeBottom(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 28.dp),
+        ) {
             when (step) {
                 STEP_DETECTION -> DetectionStep()
                 STEP_APPS -> AppsStep(prefs)

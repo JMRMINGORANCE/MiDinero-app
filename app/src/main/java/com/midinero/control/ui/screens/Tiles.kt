@@ -30,16 +30,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Dp
@@ -50,6 +55,11 @@ import com.midinero.control.ui.theme.TileInner
 import com.midinero.control.ui.theme.TileOuter
 
 // Las teselas: grupos, rejillas y filas unidas por la junta, y las listas de pantalla completa.
+
+/** Con la letra del sistema muy grande, lo que iba en columnas se apila. */
+@Composable
+@ReadOnlyComposable
+fun largeText(): Boolean = LocalDensity.current.fontScale >= 1.5f
 
 /** Lo que tapan por abajo la barra flotante o la del sistema: las listas llegan hasta el borde y dejan este margen. */
 val LocalBottomInset = compositionLocalOf { 0.dp }
@@ -80,6 +90,13 @@ fun ScreenGrid(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) { content(wide) }
     }
+}
+
+/** Lo que se desplaza por encima de unos botones fijos se funde con el fondo ([color]) en vez de cortarse a pico. */
+fun Modifier.fadeBottom(color: Color, height: Dp = 28.dp): Modifier = drawWithContent {
+    drawContent()
+    val top = size.height - height.toPx()
+    drawRect(Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), startY = top, endY = size.height), topLeft = Offset(0f, top))
 }
 
 /** Un bloque de una [ScreenGrid] que ocupa todo el ancho: la cabecera, un aviso… */
@@ -131,10 +148,14 @@ fun TileGrid(count: Int, columns: Int, modifier: Modifier = Modifier, tile: @Com
     TileGroup(modifier) { TileRows(count, columns, tile) }
 }
 
-/** Las filas de una [TileGrid], para juntarlas con otras teselas en un mismo [TileGroup]. */
+/**
+ * Las filas de una [TileGrid], para juntarlas con otras teselas en un mismo [TileGroup]. Con la letra muy grande, lo
+ * que iba a dos o tres por fila va a una o dos, para no partir palabras.
+ */
 @Composable
 fun TileRows(count: Int, columns: Int, tile: @Composable RowScope.(Int, Modifier) -> Unit) {
-    (0 until count).chunked(columns).forEach { row ->
+    val perRow = if (columns <= 3 && largeText()) (columns + 1) / 2 else columns
+    (0 until count).chunked(perRow).forEach { row ->
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Grout)) {
             row.forEach { i -> tile(i, Modifier.weight(1f).fillMaxHeight()) }
         }

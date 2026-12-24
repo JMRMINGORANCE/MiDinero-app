@@ -102,13 +102,13 @@ data class TileTones(val container: Int, val motif: Int, val content: Int, val v
                 motif = tone(0.685, 0.14, 0.05, 0.02, dim = 1.0),
                 content = tone(0.18, 0.055),
                 vivid = tone(0.745, 0.14, 0.03, dim = 0.5),
-                soft = tone(0.365, 0.08, 0.01, dim = 0.5),
+                soft = tone(0.363, 0.08, 0.005, dim = 0.5),
             ) else TileTones(
                 container = tone(0.862, 0.092, 0.035, 0.045, dim = 1.0),
                 motif = tone(0.785, 0.13, 0.045, 0.03, dim = 1.0),
                 content = tone(0.27, 0.085),
                 vivid = tone(0.585, 0.18, 0.02, dim = 0.5),
-                soft = tone(0.905, 0.06, 0.02, 0.025, dim = 0.5),
+                soft = tone(0.907, 0.06, 0.02, 0.025, dim = 0.15),
             )
         }
     }

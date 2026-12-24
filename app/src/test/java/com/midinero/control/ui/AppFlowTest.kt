@@ -100,7 +100,7 @@ class AppFlowTest {
         openTab("Inicio", hasContentDescription("Ajustes"))
         compose.onNodeWithContentDescription("Ajustes").performClick()
         see(hasText("Detección automática de pagos"), 5_000)
-        compose.onNodeWithText("Ayuda").performClick()
+        compose.onNodeWithContentDescription("Ayuda").performClick()
         see(hasText("No se detectan mis pagos con el móvil"), 5_000)
     }
 

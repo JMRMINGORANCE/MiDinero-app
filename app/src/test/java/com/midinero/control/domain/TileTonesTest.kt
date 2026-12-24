@@ -50,7 +50,7 @@ class TileTonesTest {
             val name = "${Integer.toHexString(c)} oscuro=$isDark"
             assertTrue("marca $name", contrast(t.vivid, theme.first) >= 3)
             assertTrue("texto sobre tenue $name", contrast(theme.second, t.soft) >= 7)
-            assertTrue("secundario sobre tenue $name ${contrast(theme.third, t.soft)}", contrast(theme.third, t.soft) >= 4.4)
+            assertTrue("secundario sobre tenue $name ${contrast(theme.third, t.soft)}", contrast(theme.third, t.soft) >= 4.5)
         }
     }
 

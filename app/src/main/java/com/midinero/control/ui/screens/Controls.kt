@@ -167,7 +167,7 @@ fun AppChip(
     // La zona táctil mide 48 dp aunque la píldora sea más baja
     Box(
         modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minWidth = 44.dp, minHeight = 48.dp)
             .selectable(selected = selected, interactionSource = source, indication = null, role = Role.Checkbox, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
