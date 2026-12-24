@@ -1,5 +1,6 @@
 """Genera la identidad de MiDinero: los iconos vectoriales de Android (móvil y reloj), el icono de la ficha de Google
-Play (512×512), el gráfico de funciones (1024×500) y una hoja para revisarlos.
+Play (512×512), el gráfico de funciones (1024×500) y una hoja para revisarlos. Si se han pintado las vistas previas de
+los widgets (`SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*OutsideAppTest'`), las lleva a los recursos.
 
 La marca es una moneda hecha de cuatro teselas, con la última girada, como recién colocada. En la app la dibuja
 `drawBrandMark` (ui/theme/Motifs.kt) y el mural, `BrandWall`: si se cambia algo aquí, hay que cambiarlo allí.
@@ -310,8 +311,18 @@ def review(folder):
     save(im, folder / "revision.png")
 
 
+def widget_previews():
+    """Vistas previas del selector de widgets: de día y de noche, en español y en inglés."""
+    for image in sorted((ROOT / "app/build/widget_previews").glob("*/*.png")):
+        target = APP / image.parent.name / f"{image.stem}.webp"
+        target.parent.mkdir(exist_ok=True)
+        Image.open(image).save(target, lossless=True, quality=100, method=6)
+        print("→", target.relative_to(ROOT))
+
+
 if __name__ == "__main__":
     android()
+    widget_previews()
     play_icon()
     feature("es-ES", "MiDinero", "Tus gastos se apuntan solos.", "Sin cuentas. Sin anuncios. Sin Internet.")
     feature("en-US", "MiDinero", "Your spending logs itself.", "No account. No ads. No Internet.")

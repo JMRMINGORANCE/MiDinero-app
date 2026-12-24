@@ -4,21 +4,44 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.Typeface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.FileProvider
-import androidx.core.content.res.ResourcesCompat
-import com.midinero.control.R
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
+import com.midinero.control.domain.Lang
+import com.midinero.control.domain.Treemap
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.roundMoney
 import com.midinero.control.domain.tr
+import com.midinero.control.ui.theme.Cobalt
+import com.midinero.control.ui.theme.LightAppColors
+import com.midinero.control.ui.theme.LightColors
+import com.midinero.control.ui.theme.Motif
+import com.midinero.control.ui.theme.NoCategory
+import com.midinero.control.ui.theme.TypeCanvas
+import com.midinero.control.ui.theme.drawBrandMark
+import com.midinero.control.ui.theme.motifFor
+import com.midinero.control.ui.theme.motifPath
+import com.midinero.control.ui.theme.toneOf
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.abs
+
+/** Una categoría en las imágenes para compartir. */
+data class ReportCategory(val name: String, val emoji: String?, val color: Color, val cents: Long)
 
 /** Lo que sale en la imagen del resumen del mes. */
 data class MonthReportImage(
@@ -28,10 +51,11 @@ data class MonthReportImage(
     val previousMonthName: String,
     val incomeCents: Long,
     val dailyAverageCents: Long,
-    /** Gasto acumulado de cada día del mes (hasta hoy en el mes en curso). */
+    /** Gasto acumulado de cada día del mes (hasta hoy en el mes en curso) y los días que tiene el mes. */
     val cumulative: List<Long>,
-    /** Categorías de más a menos gasto: nombre con emoji, color ARGB e importe. */
-    val categories: List<Triple<String, Int, Long>>,
+    val days: Int,
+    /** Todas las categorías: las que no caben en el mosaico se juntan en una tesela. */
+    val categories: List<ReportCategory>,
 )
 
 /** Lo que sale en la imagen del resumen del año. */
@@ -47,217 +71,249 @@ data class YearReportImage(
     val byMonth: List<Long>,
     val maxMonthName: String,
     val topMerchant: Pair<String, Long>?,
-    val categories: List<Triple<String, Int, Long>>,
+    val categories: List<ReportCategory>,
 )
 
-/** Dibuja el resumen del mes como una imagen para compartir, con el estilo de la app (tinta y lima). */
+/** Dibuja el resumen del mes o del año como una imagen para compartir: el mosaico de la app, en un cartel. */
 object ReportImage {
     private const val W = 1080
     private const val H = 1350
-    private const val INK = 0xFF141318.toInt()
-    private const val LIME = 0xFFD4F54A.toInt()
-    private const val WHITE = 0xFFFFFFFF.toInt()
-    private const val SOFT = 0x9EFFFFFF.toInt()
-    private const val RED = 0xFFE5484D.toInt()
 
-    private fun font(context: Context, id: Int): Typeface =
-        runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: Typeface.DEFAULT_BOLD
-
-    fun render(context: Context, r: MonthReportImage): Bitmap {
-        val bitmap = androidx.core.graphics.createBitmap(W, H)
-        val c = Canvas(bitmap)
-        val bold = font(context, R.font.gabarito_extrabold)
-        val semi = font(context, R.font.figtree_semibold)
-        val regular = font(context, R.font.figtree_medium)
-        fun text(size: Float, color: Int, face: Typeface) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size; this.color = color; typeface = face
+    fun render(context: Context, r: MonthReportImage): Bitmap = poster(context, r.monthLabel) {
+        val trend = trend(r.totalCents, r.previousTotalCents, r.previousMonthName)
+        hero(tr("Gastado", "Spent"), r.totalCents, trend, height = 420f) { area ->
+            canvas.drawLine(area.left, area.bottom, area.right, area.bottom, paint(0x4DFFFFFF).apply { strokeWidth = 3f })
+            drawCurve(canvas, area, r.cumulative, r.days, WHITE, strokeWidth = 9f, ring = Cobalt.toArgb())
         }
-
-        // Fondo de tinta con resplandor lima
-        val bg = Paint().apply { shader = LinearGradient(0f, 0f, W.toFloat(), H.toFloat(), 0xFF23222A.toInt(), INK, Shader.TileMode.CLAMP) }
-        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), bg)
-        val glow = Paint().apply { shader = RadialGradient(W * 0.95f, 0f, W * 0.8f, 0x47D4F54A, 0x00D4F54A, Shader.TileMode.CLAMP) }
-        c.drawCircle(W * 0.95f, 0f, W * 0.8f, glow)
-
-        val left = 80f
-        // Cabecera
-        c.drawText("MiDinero", left, 130f, text(40f, LIME, bold))
-        c.drawText(r.monthLabel, left, 190f, text(44f, SOFT, semi))
-        c.drawText(tr("Gastado", "Spent"), left, 300f, text(40f, SOFT, semi))
-        c.drawText(formatCents(r.totalCents), left - 4f, 420f, text(128f, WHITE, bold))
-
-        // Comparación con el mes anterior en una píldora
-        var y = 500f
-        if (r.previousTotalCents > 0) {
-            val diff = r.totalCents - r.previousTotalCents
-            val pct = (abs(diff) * 100 / r.previousTotalCents).toInt()
-            val up = diff > 0
-            val label = (if (up) "▲ " else "▼ ") + tr("$pct % vs ${r.previousMonthName}", "$pct % vs ${r.previousMonthName}")
-            val p = text(38f, if (up) WHITE else INK, bold)
-            val w = p.measureText(label)
-            c.drawRoundRect(RectF(left, y - 48f, left + w + 56f, y + 20f), 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (up) RED else LIME })
-            c.drawText(label, left + 28f, y, p)
-        }
-
-        // Curva del gasto acumulado
-        y = 560f
-        drawCurve(c, RectF(left, y, W - left, y + 250f), r.cumulative, LIME, strokeWidth = 8f)
-
-        // Ingresos, ahorro y media diaria
-        y = 900f
-        val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14FFFFFF }
-        c.drawRoundRect(RectF(left, y, W - left, y + 150f), 36f, 36f, boxPaint)
-        val cols = listOf(
+        figures(
             tr("Ingresos", "Income") to if (r.incomeCents > 0) "+" + formatCents(r.incomeCents) else "—",
-            tr("Ahorro", "Saved") to if (r.incomeCents > 0) formatCents(r.incomeCents - r.totalCents) else "—",
+            saved(r.incomeCents, r.totalCents),
             tr("Media al día", "Daily average") to formatCents(r.dailyAverageCents),
         )
-        val colW = (W - 2 * left) / 3
-        cols.forEachIndexed { i, (label, value) ->
-            val x = left + 36f + i * colW
-            c.drawText(label, x, y + 58f, text(30f, SOFT, semi))
-            val vp = text(40f, WHITE, bold)
-            while (vp.measureText(value) > colW - 44f && vp.textSize > 22f) vp.textSize -= 2f
-            c.drawText(value, x, y + 112f, vp)
-        }
-
-        // Categorías principales con su barra
-        y = 1110f
-        c.drawText(tr("En qué se ha ido", "Where it went"), left, y, text(36f, SOFT, semi))
-        val top = r.categories.take(3)
-        val max = top.maxOfOrNull { it.third }?.coerceAtLeast(1) ?: 1
-        top.forEachIndexed { i, (name, color, cents) ->
-            val rowY = y + 60f + i * 62f
-            c.drawText(name, left, rowY, text(34f, WHITE, semi))
-            val amount = formatCents(cents)
-            val ap = text(34f, WHITE, bold)
-            c.drawText(amount, W - left - ap.measureText(amount), rowY, ap)
-            val barLeft = left + 380f
-            val barRight = W - left - 230f
-            c.drawRoundRect(RectF(barLeft, rowY - 22f, barRight, rowY - 6f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x1FFFFFFF })
-            c.drawRoundRect(RectF(barLeft, rowY - 22f, barLeft + (barRight - barLeft) * cents / max, rowY - 6f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-        }
-        c.drawText(tr("Hecho con MiDinero · tus datos solo en tu móvil", "Made with MiDinero · your data only on your phone"), left, H - 50f, text(26f, 0x66FFFFFF, regular))
-        return bitmap
+        mosaic(r.categories)
+        footer(tr("Hecho con MiDinero · tus datos, solo en tu móvil", "Made with MiDinero · your data stays on your phone"))
     }
 
-    /** Resumen del año: total, comparación, barras de los 12 meses y en qué se fue. */
-    fun renderYear(context: Context, r: YearReportImage): Bitmap {
-        val bitmap = androidx.core.graphics.createBitmap(W, H)
-        val c = Canvas(bitmap)
-        val bold = font(context, R.font.gabarito_extrabold)
-        val semi = font(context, R.font.figtree_semibold)
-        val regular = font(context, R.font.figtree_medium)
-        fun text(size: Float, color: Int, face: Typeface) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size; this.color = color; typeface = face
-        }
-        c.drawRect(0f, 0f, W.toFloat(), H.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, W.toFloat(), H.toFloat(), 0xFF23222A.toInt(), INK, Shader.TileMode.CLAMP) })
-        c.drawCircle(W * 0.95f, 0f, W * 0.8f, Paint().apply { shader = RadialGradient(W * 0.95f, 0f, W * 0.8f, 0x47D4F54A, 0x00D4F54A, Shader.TileMode.CLAMP) })
-        val left = 80f
-        c.drawText("MiDinero", left, 130f, text(40f, LIME, bold))
-        c.drawText(tr("Mi año ${r.year}", "My ${r.year}"), left, 190f, text(44f, SOFT, semi))
-        c.drawText(tr("Gastado", "Spent"), left, 300f, text(40f, SOFT, semi))
-        val totalPaint = text(128f, WHITE, bold)
-        val totalText = formatCents(r.totalCents)
-        while (totalPaint.measureText(totalText) > W - 2 * left && totalPaint.textSize > 70f) totalPaint.textSize -= 4f
-        c.drawText(totalText, left - 4f, 420f, totalPaint)
-
-        var y = 500f
-        if (r.previousCents > 0) {
-            val diff = r.totalCents - r.previousCents
-            val pct = (abs(diff) * 100 / r.previousCents).toInt()
-            val up = diff > 0
-            val label = (if (up) "▲ " else "▼ ") + tr("$pct % vs ${r.year - 1}", "$pct % vs ${r.year - 1}") + if (r.partial) tr(" a estas alturas", " so far") else ""
-            val p = text(36f, if (up) WHITE else INK, bold)
-            val w = p.measureText(label)
-            c.drawRoundRect(RectF(left, y - 48f, left + w + 56f, y + 20f), 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (up) RED else LIME })
-            c.drawText(label, left + 28f, y, p)
-        }
-
-        // Barras de los 12 meses
-        y = 580f
-        val area = RectF(left, y, W - left, y + 240f)
-        val max = r.byMonth.maxOrNull()?.coerceAtLeast(1) ?: 1
-        val slot = area.width() / 12
-        val initials = if (com.midinero.control.domain.Lang.english) "JFMAMJJASOND" else "EFMAMJJASOND"
-        val maxIndex = r.byMonth.indexOf(r.byMonth.maxOrNull() ?: -1)
-        r.byMonth.forEachIndexed { i, v ->
-            val h = (area.height() - 40f) * v / max
-            val x0 = area.left + i * slot + slot * 0.18f
-            val x1 = area.left + (i + 1) * slot - slot * 0.18f
-            c.drawRoundRect(RectF(x0, area.bottom - 40f - h.coerceAtLeast(6f), x1, area.bottom - 40f), 12f, 12f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (i == maxIndex) LIME else 0x33FFFFFF })
-            val ip = text(28f, SOFT, semi)
-            val ch = initials[i].toString()
-            c.drawText(ch, (x0 + x1) / 2 - ip.measureText(ch) / 2, area.bottom, ip)
-        }
-
-        y = 900f
-        c.drawRoundRect(RectF(left, y, W - left, y + 150f), 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14FFFFFF })
-        val cols = listOf(
-            tr("Media al mes", "Monthly avg") to formatCents(r.monthlyAverageCents),
+    fun renderYear(context: Context, r: YearReportImage): Bitmap = poster(context, tr("Mi año ${r.year}", "My ${r.year}")) {
+        val before = "${r.year - 1}" + if (r.partial) tr(" a estas alturas", " so far") else ""
+        hero(tr("Gastado", "Spent"), r.totalCents, trend(r.totalCents, r.previousCents, before), height = 500f) { area -> months(area, r.byMonth) }
+        figures(
+            tr("Media al mes", "Monthly average") to formatCents(r.monthlyAverageCents),
             tr("Mes más caro", "Priciest month") to r.maxMonthName.replaceFirstChar { it.uppercase() }.ifBlank { "—" },
-            tr("Ahorro", "Saved") to if (r.incomeCents > 0) formatCents(r.incomeCents - r.totalCents) else "—",
+            saved(r.incomeCents, r.totalCents),
         )
-        val colW = (W - 2 * left) / 3
-        cols.forEachIndexed { i, (label, value) ->
-            val x = left + 36f + i * colW
-            c.drawText(label, x, y + 58f, text(30f, SOFT, semi))
-            val vp = text(40f, WHITE, bold)
-            while (vp.measureText(value) > colW - 44f && vp.textSize > 22f) vp.textSize -= 2f
-            c.drawText(value, x, y + 112f, vp)
-        }
+        mosaic(r.categories)
+        footer(
+            r.topMerchant?.let { (name, cents) -> tr("Donde más: $name, ${formatCents(cents)} · Hecho con MiDinero", "Top merchant: $name, ${formatCents(cents)} · Made with MiDinero") }
+                ?: tr("Hecho con MiDinero · tus datos, solo en tu móvil", "Made with MiDinero · your data stays on your phone"),
+        )
+    }
 
-        y = 1110f
-        c.drawText(tr("En qué se ha ido", "Where it went"), left, y, text(36f, SOFT, semi))
-        val top = r.categories.take(3)
-        val maxCat = top.maxOfOrNull { it.third }?.coerceAtLeast(1) ?: 1
-        top.forEachIndexed { i, (name, color, cents) ->
-            val rowY = y + 60f + i * 62f
-            c.drawText(name, left, rowY, text(34f, WHITE, semi))
-            val amount = formatCents(cents)
-            val ap = text(34f, WHITE, bold)
-            c.drawText(amount, W - left - ap.measureText(amount), rowY, ap)
-            val barLeft = left + 380f
-            val barRight = W - left - 230f
-            c.drawRoundRect(RectF(barLeft, rowY - 22f, barRight, rowY - 6f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0x1FFFFFFF })
-            c.drawRoundRect(RectF(barLeft, rowY - 22f, barLeft + (barRight - barLeft) * cents / maxCat, rowY - 6f), 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+    private fun saved(incomeCents: Long, totalCents: Long): Pair<String, String> {
+        val balance = incomeCents - totalCents
+        val label = if (incomeCents > 0 && balance < 0) tr("Déficit", "Deficit") else tr("Ahorro", "Saved")
+        return label to if (incomeCents > 0) formatCents(balance) else "—"
+    }
+
+    /** «▲ 12 % vs noviembre» y si es a más, o null si no hay con qué comparar. */
+    private fun trend(total: Long, previous: Long, name: String): Pair<String, Boolean>? {
+        if (previous <= 0) return null
+        val pct = abs(total - previous) * 100 / previous
+        val up = total > previous
+        return (if (up) "▲ " else "▼ ") + tr("$pct % vs $name", "$pct% vs $name") to up
+    }
+
+    private fun poster(context: Context, title: String, content: Poster.() -> Unit): Bitmap {
+        val bitmap = createBitmap(W, H)
+        Poster(Canvas(bitmap), TypeCanvas(context)).apply {
+            canvas.drawColor(LightColors.background.toArgb())
+            header(title)
+            content()
         }
-        val foot = r.topMerchant?.let { (n, cents) -> tr("Donde más: $n (${formatCents(cents)})", "Top merchant: $n (${formatCents(cents)})") }
-            ?: tr("Hecho con MiDinero", "Made with MiDinero")
-        c.drawText(foot, left, H - 50f, text(26f, 0x99FFFFFF.toInt(), regular))
         return bitmap
     }
 
-    /** Curva de gasto acumulado (también la usa el widget). */
-    fun drawCurve(c: Canvas, area: RectF, cumulative: List<Long>, color: Int, strokeWidth: Float) {
+    private const val WHITE = 0xFFFFFFFF.toInt()
+    private val INK = LightColors.onSurface.toArgb()
+    private val QUIET = LightColors.onSurfaceVariant.toArgb()
+    private val ON_COBALT = Color(0xFFD5DEFF).toArgb()
+
+    private fun paint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+
+    /** El cartel, de arriba abajo: cada parte ocupa el ancho entero y deja la junta antes de la siguiente. */
+    private class Poster(val canvas: Canvas, private val type: TypeCanvas) {
+        private val left = 44f
+        private val right = W - 44f
+        private val end = H - 88f
+        private val grout = 9f
+        private var top = 164f
+
+        fun header(title: String) {
+            val mark = 84f
+            type.text(canvas, title, left + 4f, 118f, 70f, INK, type.display, maxWidth = right - left - mark - 40f)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(canvas), Size(W.toFloat(), H.toFloat())) {
+                drawBrandMark(Offset(right - mark, 48f), mark)
+            }
+        }
+
+        /** Tesela de cobalto con la cifra protagonista y, debajo, su gráfico. */
+        fun hero(label: String, cents: Long, trend: Pair<String, Boolean>?, height: Float, chart: Poster.(RectF) -> Unit) {
+            val tile = RectF(left, top, right, top + height)
+            tile(tile, Cobalt.toArgb(), isTop = true)
+            motif(tile, Motif.FLOWER, 0x21FFFFFF, 250f)
+            val pad = 46f
+            type.text(canvas, label, tile.left + pad, tile.top + 80f, 40f, ON_COBALT, type.body)
+            if (trend != null) {
+                val (text, up) = trend
+                val size = 35f
+                val width = type.measure(text, size, type.title)
+                val pill = RectF(tile.right - pad + 10f - width - 56f, tile.top + 34f, tile.right - pad + 10f, tile.top + 100f)
+                canvas.drawRoundRect(pill, 30f, 30f, paint(WHITE))
+                type.text(canvas, text, pill.left + 28f, pill.top + 45f, size, (if (up) LightAppColors.over else LightAppColors.ok).toArgb(), type.title)
+            }
+            type.money(canvas, formatCents(cents), tile.left + pad - 6f, tile.top + 222f, 160f, WHITE, maxWidth = tile.width() - 2 * pad)
+            chart(RectF(tile.left + pad, tile.top + 262f, tile.right - pad, tile.bottom - 36f))
+            top = tile.bottom + grout
+        }
+
+        /** Tres cifras en una fila. */
+        fun figures(vararg items: Pair<String, String>) {
+            val width = (right - left - grout * (items.size - 1)) / items.size
+            items.forEachIndexed { i, (label, value) ->
+                val x = left + i * (width + grout)
+                tile(RectF(x, top, x + width, top + 134f), LightColors.surfaceContainerLowest.toArgb())
+                type.text(canvas, label, x + 30f, top + 52f, 31f, QUIET, type.body, maxWidth = width - 50f)
+                type.text(canvas, value, x + 30f, top + 102f, 44f, INK, type.title, maxWidth = width - 50f)
+            }
+            top += 134f + grout
+        }
+
+        /** En qué se ha ido: cada categoría, con un área proporcional a lo gastado. */
+        fun mosaic(categories: List<ReportCategory>) {
+            val spent = categories.filter { it.cents > 0 }
+            val area = RectF(left, top, right, end)
+            if (spent.isEmpty()) {
+                tile(area, LightColors.surfaceContainerLowest.toArgb(), isBottom = true)
+                type.text(canvas, tr("Sin gastos", "No spending"), left + 40f, area.centerY() + 14f, 42f, QUIET, type.title)
+                return
+            }
+            val pieces = Treemap.mosaic(spent.map { it.cents }, area.width() + grout, area.height() + grout, minSide = 150f, maxPieces = 8)
+            pieces.forEach { piece ->
+                val r = piece.rect
+                val tile = RectF(area.left + r.x, area.top + r.y, area.left + r.right - grout, area.top + r.bottom - grout)
+                val atBottom = tile.bottom > area.bottom - 1f
+                tile(tile, piece.index?.let { spent[it] }, piece.value, spent.size - pieces.count { it.index != null }, bottomLeft = atBottom && tile.left < area.left + 1f, bottomRight = atBottom && tile.right > area.right - 1f)
+            }
+        }
+
+        private fun tile(area: RectF, category: ReportCategory?, cents: Long, restCount: Int, bottomLeft: Boolean, bottomRight: Boolean) {
+            val tone = toneOf(category?.color ?: NoCategory, dark = false)
+            val ink = tone.content.toArgb()
+            val emoji = category?.emoji
+            val name = category?.name ?: tr("y $restCount más", "and $restCount more")
+            tile(area, tone.container.toArgb(), bottomLeft = bottomLeft, bottomRight = bottomRight)
+            motif(area, if (emoji == null) Motif.RING else motifFor(emoji), tone.motif.toArgb(), minOf(area.width(), area.height()) * 0.74f)
+            val w = area.width()
+            val h = area.height()
+            when {
+                w >= 360 && h >= 330 -> {
+                    emoji?.let { type.text(canvas, it, area.left + 38f, area.top + 104f, 76f, ink, type.body) }
+                    type.text(canvas, name, area.left + 40f, area.bottom - 104f, 42f, ink, type.body, maxWidth = w - 76f)
+                    type.money(canvas, formatCents(cents), area.left + 37f, area.bottom - 40f, 74f, ink, maxWidth = w - 76f)
+                }
+                w >= 220 && h >= 200 -> {
+                    emoji?.let { type.text(canvas, it, area.left + 28f, area.top + 74f, 54f, ink, type.body) }
+                    type.text(canvas, name, area.left + 30f, area.bottom - 76f, 34f, ink, type.body, maxWidth = w - 56f)
+                    type.text(canvas, formatCents(cents), area.left + 29f, area.bottom - 30f, 48f, ink, type.title, maxWidth = w - 56f)
+                }
+                w >= 330 -> {
+                    val y = area.centerY()
+                    emoji?.let { type.text(canvas, it, area.left + 28f, y + 20f, 54f, ink, type.body) }
+                    val x = area.left + if (emoji == null) 30f else 112f
+                    type.text(canvas, name, x, y - 8f, 34f, ink, type.body, maxWidth = area.right - x - 24f)
+                    type.text(canvas, formatCents(cents), x, y + 40f, 46f, ink, type.title, maxWidth = area.right - x - 24f)
+                }
+                else -> {
+                    val head = emoji ?: "+$restCount"
+                    type.text(canvas, head, area.centerX() - type.measure(head, 46f, type.title) / 2, area.centerY() - 4f, 46f, ink, type.title)
+                    val amount = roundMoney(cents)
+                    val size = minOf(38f, 38f * (w - 24f) / type.measure(amount, 38f, type.title))
+                    type.text(canvas, amount, area.centerX() - type.measure(amount, size, type.title) / 2, area.centerY() + 46f, size, ink, type.title)
+                }
+            }
+        }
+
+        /** Los doce meses en columnas; el más caro, en amarillo. */
+        fun months(area: RectF, byMonth: List<Long>) {
+            val max = byMonth.maxOrNull()?.coerceAtLeast(1) ?: 1
+            val initials = if (Lang.english) "JFMAMJJASOND" else "EFMAMJJASOND"
+            val base = area.bottom - 44f
+            val gap = 12f
+            val width = (area.width() - gap * 11) / 12
+            byMonth.forEachIndexed { i, cents ->
+                val x = area.left + i * (width + gap)
+                val h = ((base - area.top) * cents / max).coerceAtLeast(if (cents > 0) 10f else 4f)
+                val bar = RectF(x, base - h, x + width, base)
+                canvas.drawRoundRect(bar, minOf(16f, h / 2), minOf(16f, h / 2), paint(if (cents == max) 0xFFFFC94A.toInt() else if (cents > 0) WHITE else 0x66FFFFFF))
+                val letter = initials[i].toString()
+                type.text(canvas, letter, x + width / 2 - type.measure(letter, 31f, type.body) / 2, area.bottom, 31f, ON_COBALT, type.body)
+            }
+        }
+
+        fun footer(text: String) = type.text(canvas, text, left + 4f, H - 34f, 29f, QUIET, type.body, maxWidth = right - left)
+
+        private fun tile(area: RectF, color: Int, isTop: Boolean = false, isBottom: Boolean = false, bottomLeft: Boolean = isBottom, bottomRight: Boolean = isBottom) {
+            fun r(outer: Boolean) = if (outer) 66f else 21f
+            val corners = floatArrayOf(r(isTop), r(isTop), r(isTop), r(isTop), r(bottomRight), r(bottomRight), r(bottomLeft), r(bottomLeft))
+            shape = Path().apply { addRoundRect(area, corners, Path.Direction.CW) }
+            canvas.drawPath(shape, paint(color))
+        }
+
+        /** La forma de la última tesela pintada, para que su dibujo no se salga. */
+        private var shape = Path()
+
+        /** Dibujo de la última tesela, pegado a su esquina superior derecha. */
+        private fun motif(area: RectF, motif: Motif, color: Int, side: Float) = canvas.withClip(shape) {
+            withTranslation(area.right - side, area.top) {
+                withClip(0f, 0f, side, side) { drawPath(motifPath(motif, side).asAndroidPath(), paint(color)) }
+            }
+        }
+    }
+
+    /**
+     * Curva de gasto acumulado (también la usa el widget): [days] son los del mes, así que en el mes en curso se queda
+     * donde va hoy. El punto final lleva un cerco [ring]; sin él, el cerco queda transparente.
+     */
+    fun drawCurve(c: Canvas, area: RectF, cumulative: List<Long>, days: Int, color: Int, strokeWidth: Float, ring: Int? = null) {
         if (cumulative.isEmpty()) return
-        val max = cumulative.maxOrNull()?.coerceAtLeast(1) ?: 1
-        val steps = (cumulative.size - 1).coerceAtLeast(1)
-        fun x(i: Int) = area.left + area.width() * i / steps
-        fun y(v: Long) = area.bottom - area.height() * 0.92f * v / max
+        val dot = strokeWidth * 1.7f
+        val max = cumulative.max().coerceAtLeast(1)
+        val steps = (maxOf(days, cumulative.size) - 1).coerceAtLeast(1)
+        fun x(i: Int) = area.left + (area.width() - dot) * i / steps
+        fun y(v: Long) = area.bottom - strokeWidth / 2 - (area.height() - dot * 2) * v / max
+        val last = cumulative.lastIndex
         val line = Path().apply {
             moveTo(x(0), y(cumulative[0]))
-            for (i in 1 until cumulative.size) lineTo(x(i), y(cumulative[i]))
+            for (i in 1..last) lineTo(x(i), y(cumulative[i]))
         }
         val fill = Path(line).apply {
-            lineTo(x(cumulative.size - 1), area.bottom)
+            lineTo(x(last), area.bottom)
             lineTo(area.left, area.bottom)
             close()
         }
-        val alphaColor = (color and 0x00FFFFFF) or 0x59000000
-        c.drawPath(fill, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, area.top, 0f, area.bottom, alphaColor, color and 0x00FFFFFF, Shader.TileMode.CLAMP)
-        })
-        c.drawPath(line, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color
-            style = Paint.Style.STROKE
-            this.strokeWidth = strokeWidth
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        })
-        val last = cumulative.size - 1
-        c.drawCircle(x(last), y(cumulative[last]), strokeWidth * 1.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
+        c.drawPath(fill, paint((color and 0x00FFFFFF) or 0x29000000))
+        c.drawPath(
+            line,
+            paint(color).apply {
+                style = Paint.Style.STROKE
+                this.strokeWidth = strokeWidth
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            },
+        )
+        val cut = paint(ring ?: 0).apply { if (ring == null) xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+        c.drawCircle(x(last), y(cumulative[last]), dot + strokeWidth * 0.6f, cut)
+        c.drawCircle(x(last), y(cumulative[last]), dot, paint(color))
     }
 
     /** Guarda la imagen y abre el menú de compartir del móvil. */
@@ -270,6 +326,6 @@ object ReportImage {
             .setType("image/png")
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(send, tr("Compartir resumen del mes", "Share month summary")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, tr("Compartir resumen", "Share summary")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

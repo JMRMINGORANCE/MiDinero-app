@@ -72,12 +72,14 @@ import com.midinero.control.domain.dayIndex
 import com.midinero.control.domain.endDateExclusive
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.lengthInDays
+import com.midinero.control.domain.moneyParts
 import com.midinero.control.domain.shortMoney
 import com.midinero.control.domain.startDate
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.PrivacyState
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Figtree
+import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.HeroMoneyStyle
 import com.midinero.control.ui.theme.MoneyStyle
 import com.midinero.control.ui.theme.app
@@ -190,19 +192,13 @@ fun TotalMoney(cents: Long, style: TextStyle, modifier: Modifier = Modifier, col
 
 /** «1.284,50 €» con los decimales y la moneda al 58 % del tamaño, y la moneda en [accent]. */
 internal fun styledMoney(money: String, accent: Color): AnnotatedString {
-    val first = money.indexOfFirst { it.isDigit() }
-    val last = money.indexOfLast { it.isDigit() }
-    if (first < 0) return AnnotatedString(money)
+    val parts = moneyParts(money)
     val small = SpanStyle(fontSize = 0.58.em, letterSpacing = (-0.01).em)
     return buildAnnotatedString {
-        withStyle(small.copy(color = accent)) { append(money.substring(0, first)) }
-        val number = money.substring(first, last + 1)
-        val cut = number.length - 3
-        if (cut > 0 && !number[cut].isDigit()) {
-            append(number.substring(0, cut))
-            withStyle(small) { append(number.substring(cut)) }
-        } else append(number)
-        withStyle(small.copy(color = accent)) { append(money.substring(last + 1)) }
+        withStyle(small.copy(color = accent)) { append(parts.before) }
+        append(parts.whole)
+        withStyle(small) { append(parts.decimals) }
+        withStyle(small.copy(color = accent)) { append(parts.after) }
     }
 }
 
@@ -319,7 +315,7 @@ internal fun MonthRhythm(month: YearMonth, expenses: List<Expense>, budget: Long
             }
         }
         if (stats != null) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(com.midinero.control.ui.theme.Grout)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Grout)) {
                 val tile = Modifier.weight(1f).fillMaxHeight()
                 Figure(tr("Ingresos", "Income"), if (stats.incomeCents > 0) "+${formatCents(stats.incomeCents)}" else "—", tile)
                 Figure(

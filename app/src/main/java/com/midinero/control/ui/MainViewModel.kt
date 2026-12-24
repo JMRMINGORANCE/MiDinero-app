@@ -1,15 +1,19 @@
 package com.midinero.control.ui
 
-import androidx.compose.ui.graphics.toArgb
 import com.midinero.control.domain.monthOf
 import com.midinero.control.domain.Rollover
 import com.midinero.control.domain.tr
 import kotlinx.coroutines.flow.first
+import com.midinero.control.domain.DailyCurve
+import com.midinero.control.domain.Lang
 import com.midinero.control.domain.label
+import com.midinero.control.domain.lengthInDays
 import com.midinero.control.domain.rangeLabel
 import com.midinero.control.domain.MonthReport
 import com.midinero.control.domain.SearchQuery
 import com.midinero.control.ui.screens.ExpenseDraft
+import com.midinero.control.ui.theme.NoCategory
+import com.midinero.control.ui.theme.parseHexColor
 import com.midinero.control.domain.currentPeriod
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -478,41 +482,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun monthReportData(): MonthReportImage? {
         val m = _month.value
         val s = stats.value?.takeIf { it.month == m } ?: return null
-        val cats = categories.value.associateBy { it.id }
         return MonthReportImage(
             monthLabel = m.label(),
             totalCents = s.totalCents,
             previousTotalCents = s.previousTotalCents,
-            previousMonthName = m.minusMonths(1).format(com.midinero.control.domain.Lang.dateFormat("LLLL")),
+            previousMonthName = m.minusMonths(1).format(Lang.dateFormat("LLLL")),
             incomeCents = s.incomeCents,
             dailyAverageCents = s.dailyAverageCents,
-            cumulative = com.midinero.control.domain.DailyCurve.cumulative(m, expenses.value),
-            categories = s.byCategory.take(5).map { (id, cents) ->
-                val c = id?.let { cats[it] }
-                Triple("${c?.emoji ?: "❔"} ${c?.name ?: tr("Sin categoría", "Uncategorised")}", c?.let { com.midinero.control.ui.theme.parseHexColor(it.colorHex).toArgb() } ?: 0xFFE5484D.toInt(), cents)
-            },
+            cumulative = DailyCurve.cumulative(m, expenses.value),
+            days = m.lengthInDays(),
+            categories = reportCategories(s.byCategory),
         )
     }
 
     /** Datos de la imagen del resumen del año que se está viendo en Análisis. */
     fun yearReportData(): YearReportImage? {
         val s = yearSummary.value?.takeIf { it.count > 0 } ?: return null
-        val cats = categories.value.associateBy { it.id }
         return YearReportImage(
             year = s.year,
             totalCents = s.totalCents,
             previousCents = s.previousCents,
-            partial = s.year == java.time.LocalDate.now().year,
+            partial = s.year == LocalDate.now().year,
             incomeCents = s.incomeCents,
             monthlyAverageCents = s.monthlyAverageCents,
             byMonth = s.byMonth.map { it.second },
-            maxMonthName = s.maxMonth?.format(com.midinero.control.domain.Lang.dateFormat("LLLL")).orEmpty(),
+            maxMonthName = s.maxMonth?.format(Lang.dateFormat("LLLL")).orEmpty(),
             topMerchant = s.topMerchants.firstOrNull(),
-            categories = s.byCategory.take(3).map { (id, cents) ->
-                val c = id?.let { cats[it] }
-                Triple("${c?.emoji ?: "❔"} ${c?.name ?: tr("Sin categoría", "Uncategorised")}", c?.let { com.midinero.control.ui.theme.parseHexColor(it.colorHex).toArgb() } ?: 0xFFE5484D.toInt(), cents)
-            },
+            categories = reportCategories(s.byCategory),
         )
+    }
+
+    private fun reportCategories(byCategory: List<Pair<Long?, Long>>): List<ReportCategory> {
+        val known = categories.value.associateBy { it.id }
+        return byCategory.map { (id, cents) ->
+            val c = id?.let { known[it] }
+            ReportCategory(c?.name ?: tr("Sin categoría", "Uncategorised"), c?.emoji ?: "❔", c?.let { parseHexColor(it.colorHex) } ?: NoCategory, cents)
+        }
     }
 
     /** Selección múltiple: borra varios movimientos de una vez. */

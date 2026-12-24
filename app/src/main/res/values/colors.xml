@@ -1,4 +1,8 @@
 <resources>
-    <color name="ic_launcher_background">#141318</color>
-    <color name="window_background">#FFF4F2EE</color>
+    <!-- Cobalto de la marca: fondo de la pantalla de arranque -->
+    <color name="brand">#2B3BF0</color>
+    <!-- El lienzo de la app (Theme.kt), para que no haya un destello al abrirla -->
+    <color name="window_background">#FFFCFCFF</color>
+    <!-- Accesos directos del icono: tesela aguada y dibujo en cobalto -->
+    <color name="shortcut_tile">#FFDDE2FF</color>
 </resources>

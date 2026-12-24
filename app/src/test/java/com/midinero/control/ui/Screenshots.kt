@@ -29,13 +29,9 @@ import com.midinero.control.domain.ExpenseDetails
 import com.midinero.control.domain.ServiceType
 import com.midinero.control.domain.TrackerKind
 import com.midinero.control.service.AppNotifications
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.zip.CRC32
-import java.util.zip.DeflaterOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -54,8 +50,6 @@ abstract class Screenshots {
 
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
-
-    private val dir = File("build/screenshots").apply { mkdirs() }
 
     protected val app: MiDineroApp get() = compose.activity.application as MiDineroApp
 
@@ -85,46 +79,8 @@ abstract class Screenshots {
                     canvas.restore()
                 }
             }
-            val pixels = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            File(dir, "$name.png").writeBytes(png(bitmap.width, bitmap.height, pixels))
-        }.onFailure { File(dir, "errores.txt").appendText("$name: ${it.stackTraceToString().take(3000)}\n\n") }
-    }
-
-    /** PNG mínimo (RGB de 8 bits) a partir de píxeles ARGB. */
-    private fun png(width: Int, height: Int, argb: IntArray): ByteArray {
-        val raw = ByteArrayOutputStream()
-        DeflaterOutputStream(raw).use { z ->
-            val row = ByteArray(1 + width * 3)
-            for (y in 0 until height) {
-                row[0] = 0
-                for (x in 0 until width) {
-                    val c = argb[y * width + x]
-                    row[1 + x * 3] = (c shr 16).toByte()
-                    row[2 + x * 3] = (c shr 8).toByte()
-                    row[3 + x * 3] = c.toByte()
-                }
-                z.write(row)
-            }
-        }
-        val out = ByteArrayOutputStream()
-        val data = DataOutputStream(out)
-        data.write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10))
-        fun chunk(type: String, body: ByteArray) {
-            data.writeInt(body.size)
-            val typeBytes = type.toByteArray(Charsets.US_ASCII)
-            data.write(typeBytes)
-            data.write(body)
-            val crc = CRC32().apply { update(typeBytes); update(body) }
-            data.writeInt(crc.value.toInt())
-        }
-        val header = ByteArrayOutputStream().also { h ->
-            DataOutputStream(h).apply { writeInt(width); writeInt(height); write(byteArrayOf(8, 2, 0, 0, 0)) }
-        }.toByteArray()
-        chunk("IHDR", header)
-        chunk("IDAT", raw.toByteArray())
-        chunk("IEND", ByteArray(0))
-        return out.toByteArray()
+            bitmap.savePng(name)
+        }.onFailure { File(screenshotDir, "errores.txt").appendText("$name: ${it.stackTraceToString().take(3000)}\n\n") }
     }
 
     /**
