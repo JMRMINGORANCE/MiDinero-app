@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +39,6 @@ import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
-import com.midinero.control.ui.theme.TileInner
 import com.midinero.control.ui.theme.app
 import com.midinero.control.ui.theme.motifFor
 import java.time.LocalDate
@@ -138,7 +136,7 @@ internal fun DateRangeFields(
     /** Si puede no tener fin: aparece una cruz para quitarlo. */
     onClearEnd: (() -> Unit)? = null,
 ) {
-    val inner = RoundedCornerShape(TileInner)
+    val inner = tileShape()
     TileGroup {
         Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
             DateField(tr("Desde", "From"), start, onStart, Modifier.weight(1f), shape = inner)

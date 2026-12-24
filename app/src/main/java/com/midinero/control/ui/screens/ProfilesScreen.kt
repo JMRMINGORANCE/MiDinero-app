@@ -52,7 +52,6 @@ import com.midinero.control.ui.ExtrasViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.TileInner
-import com.midinero.control.ui.theme.TileOuter
 import com.midinero.control.ui.theme.app
 import com.midinero.control.ui.theme.motifFor
 import kotlin.math.abs
@@ -165,7 +164,10 @@ private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (Str
         primaryEnabled = name.isNotBlank(),
         onPrimary = { onSave(name, emoji.trim().ifEmpty { "👤" }) },
     ) {
-        if (profile == null) SheetNote(tr("Empieza vacío, con las categorías de serie. Se lleva tu idioma, tema, moneda y bloqueo.", "It starts empty, with the default categories. It keeps your language, theme, currency and lock."))
+        if (profile == null) {
+            SheetNote(tr("Empieza vacío, con las categorías de serie. Se lleva tu idioma, tema, moneda y bloqueo.", "It starts empty, with the default categories. It keeps your language, theme, currency and lock."))
+            Spacer(Modifier.height(12.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
             AppField(
                 value = emoji,
@@ -173,7 +175,7 @@ private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (Str
                 onValueChange = { if (it.length <= 16) emoji = it },
                 label = { Text(tr("Icono", "Icon")) },
                 singleLine = true,
-                shape = RoundedCornerShape(topStart = TileOuter, bottomStart = TileOuter, topEnd = TileInner, bottomEnd = TileInner),
+                shape = tileShape(top = true, bottom = true, end = false),
                 modifier = Modifier.width(92.dp),
             )
             AppField(
@@ -181,7 +183,7 @@ private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (Str
                 label = { Text(tr("Nombre", "Name")) },
                 placeholder = { Text(tr("Ej.: Negocio, Casa…", "E.g. Business, Home…")) },
                 singleLine = true,
-                shape = RoundedCornerShape(topStart = TileInner, bottomStart = TileInner, topEnd = TileOuter, bottomEnd = TileOuter),
+                shape = tileShape(top = true, bottom = true, start = false),
                 modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
@@ -259,7 +261,8 @@ fun ProfileSwitchSheet(vm: ExtrasViewModel, onManage: () -> Unit, onDismiss: () 
                         value = totals.firstOrNull { it.profile.id == p.id }?.let { formatCents(it.spentCents) },
                         valueDetail = if (totals.isEmpty()) null else tr("este mes", "this month"),
                         onClick = { onDismiss(); vm.switchTo(p.id) },
-                        color = if (open) MaterialTheme.app.wash else MaterialTheme.controlSurface,
+                        color = MaterialTheme.controlSurface,
+                        trailing = if (open) ({ Icon(AppIcons.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp)) }) else null,
                     ) { EmojiBadge(p.emoji, color = p.color()) }
                 }
                 if (totals.size > 1) ListTile(title = tr("Todos los perfiles", "All profiles"), detail = null, value = formatCents(totals.sumOf { it.spentCents }), valueDetail = tr("este mes", "this month"), color = MaterialTheme.controlSurface)

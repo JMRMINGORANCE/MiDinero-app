@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +47,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -92,15 +91,13 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.domain.zone
 import com.midinero.control.ui.theme.AppIcons
-import com.midinero.control.ui.theme.TileInner
-import com.midinero.control.ui.theme.TileOuter
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Lo que devuelve el editor al guardar. [amountCents] siempre en euros; si se pagó en otra moneda, el original va aparte. */
 data class ExpenseDraft(
@@ -444,7 +441,7 @@ fun ExpenseEditorDialog(
                     }
                 } else null,
                 singleLine = true,
-                shape = RoundedCornerShape(topStart = TileOuter, topEnd = TileOuter, bottomStart = TileInner, bottomEnd = TileInner),
+                shape = tileShape(top = true),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Done,

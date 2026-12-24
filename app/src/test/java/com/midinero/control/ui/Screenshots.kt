@@ -1,13 +1,16 @@
 package com.midinero.control.ui
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import com.midinero.control.MiDineroApp
 import com.midinero.control.TestApp
@@ -124,13 +127,29 @@ abstract class Screenshots {
         return out.toByteArray()
     }
 
-    /** Pulsa lo primero que tenga ese texto (o esa descripción), si existe. Con [prefix] basta con que empiece así. */
+    /**
+     * Pulsa lo primero que tenga ese texto (o esa descripción), si existe; si no se ve, desplaza la lista hasta que se vea.
+     * Con [prefix] basta con que lo contenga, aunque se prefiere el que coincida entero.
+     */
     protected fun tap(label: String, prefix: Boolean = false): Boolean {
-        val matcher = (hasText(label, substring = prefix) or hasContentDescription(label, substring = prefix)) and hasClickAction()
-        if (runCatching { compose.waitUntilAtLeastOneExists(matcher, 3_000) }.isFailure) return false
-        compose.onAllNodes(matcher).onFirst().performClick()
+        fun matching(substring: Boolean) = (hasText(label, substring = substring) or hasContentDescription(label, substring = substring)) and hasClickAction()
+        val options = if (prefix) listOf(matching(false), matching(true)) else listOf(matching(false))
+        runCatching { compose.waitUntilAtLeastOneExists(options.last(), 1_500) }
+        fun press(): Boolean = options.any { matcher ->
+            val visible = compose.onAllNodes(matcher).fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.height > 1f }
+            // La acción y no un toque: tras desplazar, el botón puede quedar bajo la barra de pestañas
+            if (visible >= 0) compose.onAllNodes(matcher)[visible].performSemanticsAction(SemanticsActions.OnClick)
+            visible >= 0
+        }
+        val done = press() || (options.any(::scrollTo) && press())
         compose.waitForIdle()
-        return true
+        return done
+    }
+
+    /** Desplaza lo que se pueda desplazar hasta que aparezca lo que se busca. */
+    private fun scrollTo(matcher: SemanticsMatcher): Boolean {
+        val lists = compose.onAllNodes(hasScrollToNodeAction())
+        return lists.fetchSemanticsNodes().indices.any { runCatching { lists[it].performScrollToNode(matcher) }.isSuccess }
     }
 
     protected fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }

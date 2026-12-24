@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,7 +28,6 @@ import com.midinero.control.data.CustomMerchant
 import com.midinero.control.data.MerchantPhotos
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.theme.AppIcons
-import com.midinero.control.ui.theme.TileInner
 import kotlinx.coroutines.launch
 
 /**
@@ -111,14 +109,14 @@ fun CustomMerchantEditor(
                 label = { Text(tr("Nombre", "Name")) },
                 isError = nameTaken,
                 singleLine = true,
-                shape = RoundedCornerShape(TileInner),
+                shape = tileShape(top = true),
                 modifier = Modifier.fillMaxWidth(),
             )
             AppField(
                 value = aliases,
                 onValueChange = { aliases = it.take(200) },
                 label = { Text(tr("Cómo aparece en el banco (opcional)", "How it shows at your bank (optional)")) },
-                shape = RoundedCornerShape(TileInner),
+                shape = tileShape(bottom = true),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

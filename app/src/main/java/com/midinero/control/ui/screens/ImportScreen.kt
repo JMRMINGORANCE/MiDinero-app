@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,11 +30,9 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.DataViewModel
 import com.midinero.control.ui.LocalSnackbarHostState
-import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.BudgetColors
-import com.midinero.control.ui.theme.TileInner
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Movimientos que se enseñan antes de importar. */
 private const val PREVIEW_ROWS = 12
@@ -179,5 +176,5 @@ private fun ImportPreview(rows: List<ImportedRow>) {
 @Composable
 private fun ColumnField(label: String, header: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     fun name(i: Int) = header[i].ifBlank { tr("Columna ${i + 1}", "Column ${i + 1}") }
-    MenuField(label, selected.takeIf { it in header.indices }?.let(::name), header.indices.toList(), ::name, Modifier.fillMaxWidth(), RoundedCornerShape(TileInner), onSelect)
+    MenuField(label, selected.takeIf { it in header.indices }?.let(::name), header.indices.toList(), ::name, Modifier.fillMaxWidth(), tileShape(), onSelect)
 }

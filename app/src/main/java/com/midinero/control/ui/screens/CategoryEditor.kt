@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,19 +31,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midinero.control.data.Category
-import com.midinero.control.domain.Currencies
 import com.midinero.control.domain.centsToInput
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.parseUserAmount
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.theme.AppIcons
+import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.TileInner
-import com.midinero.control.ui.theme.TileOuter
 import com.midinero.control.ui.theme.motifFor
 import com.midinero.control.ui.theme.parseHexColor
 import com.midinero.control.ui.theme.tileMotif
@@ -113,14 +110,14 @@ fun CategoryDialog(
     ) {
         TileGroup {
             CategoryPreview(name.trim(), emoji.trim().ifEmpty { "💶" }, color, if (limit != null && !isIncome) tr("Hasta ${formatCents(limit)} al mes", "Up to ${formatCents(limit)} a month") else kind)
-            Row(horizontalArrangement = Arrangement.spacedBy(com.midinero.control.ui.theme.Grout)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
                 AppField(
                     value = emoji,
                     // Cualquier emoji del teclado (los compuestos, como 👨‍👩‍👧, ocupan varios caracteres)
                     onValueChange = { if (it.length <= 16) emoji = it },
                     label = { Text(tr("Icono", "Icon")) },
                     singleLine = true,
-                    shape = RoundedCornerShape(topStart = TileInner, topEnd = TileInner, bottomEnd = TileInner, bottomStart = TileOuter),
+                    shape = tileShape(bottom = true, end = false),
                     modifier = Modifier.width(92.dp),
                 )
                 AppField(
@@ -128,7 +125,7 @@ fun CategoryDialog(
                     onValueChange = { name = it },
                     label = { Text(tr("Nombre", "Name")) },
                     singleLine = true,
-                    shape = RoundedCornerShape(topStart = TileInner, topEnd = TileInner, bottomStart = TileInner, bottomEnd = TileOuter),
+                    shape = tileShape(bottom = true, start = false),
                     modifier = Modifier.weight(1f),
                 )
             }

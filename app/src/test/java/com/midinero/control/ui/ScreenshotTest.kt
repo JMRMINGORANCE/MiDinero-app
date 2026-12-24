@@ -77,6 +77,60 @@ class LongDarkScreenshotATest : LongTour("oscuro", 0)
 @Config(qualifiers = "w393dp-h2300dp-night-xhdpi")
 class LongDarkScreenshotBTest : LongTour("oscuro", 1)
 
+/** Los editores y las hojas que se abren encima de las pantallas. Cada uno es una ruta y lo que se va tocando. */
+abstract class SheetTour(private val theme: String) : Screenshots() {
+
+    private fun tour(sheets: List<List<String>>) {
+        start()
+        enter()
+        sheets.forEach { (name, route, first, second) ->
+            screen(route, "${theme}_hoja_$name") {
+                tap(first, prefix = true)
+                if (second.isNotEmpty()) tap(second, prefix = true)
+            }
+        }
+    }
+
+    @Test
+    fun editores() = tour(
+        listOf(
+            listOf("81_etiquetas", "more", "Etiquetas", ""),
+            listOf("83_movimiento", "expenses", "Zalando", ""),
+            listOf("84_categoria", "categories", "Nueva categoría", ""),
+            listOf("86_limite", "limits", "Supermercado", ""),
+            listOf("87_fijo", "recurring", "Netflix", ""),
+            listOf("88_meta", "goals", "Nueva meta", ""),
+            listOf("89_viaje", "trips", "Nuevo", ""),
+            listOf("90_deuda", "debts", "Apuntar deuda", ""),
+            listOf("91_regla", "rules", "Nueva regla", ""),
+            listOf("92_reto", "challenges", "Nuevo reto", ""),
+            listOf("93_coche", "vehicles", "Nuevo coche", ""),
+            listOf("94_seguro", "policies", "Nuevo seguro", ""),
+            listOf("95_metodo", "methods", "Nuevo método", ""),
+            listOf("96_perfil", "profiles", "Nuevo perfil", ""),
+            listOf("98_mes", "settings", "Mi mes empieza", ""),
+            listOf("99_ayuda", "help", "No se detectan", ""),
+        ),
+    )
+
+    @Test
+    fun anidadas() = tour(
+        listOf(
+            listOf("82_conocidos", "more", "Comercios que ya conoce", ""),
+            listOf("85_iconos", "categories", "Nueva categoría", "Ver todos los iconos"),
+            listOf("97_cambiar_perfil", "home", "Personal", ""),
+        ),
+    )
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h1300dp-xhdpi")
+class SheetScreenshotTest : SheetTour("claro")
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h1300dp-night-xhdpi")
+class DarkSheetScreenshotTest : SheetTour("oscuro")
+
 /** Pantallas anchas: plegable abierto, tablet y móvil en horizontal. */
 @RunWith(RobolectricTestRunner::class)
 class WideScreenshotTest : Screenshots() {

@@ -163,6 +163,7 @@ private fun DebtDialog(debt: Debt?, onDismiss: () -> Unit, onSave: (Debt) -> Uni
                 onValueChange = { person = it.take(40) },
                 label = { Text(tr("Persona", "Person")) },
                 singleLine = true,
+                shape = tileShape(top = true),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -171,6 +172,7 @@ private fun DebtDialog(debt: Debt?, onDismiss: () -> Unit, onSave: (Debt) -> Uni
                 onValueChange = { note = it.take(80) },
                 label = { Text(tr("Concepto (opcional)", "Description (optional)")) },
                 singleLine = true,
+                shape = tileShape(bottom = true),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )

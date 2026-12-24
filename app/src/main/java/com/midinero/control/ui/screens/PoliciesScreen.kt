@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -52,7 +52,6 @@ import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.Motif
-import com.midinero.control.ui.theme.TileInner
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -267,7 +266,6 @@ private fun PolicyEditor(
     val noticeDays = notice.toIntOrNull()?.takeIf { it in 0..365 }
     val cancelDays = cancel.toIntOrNull()?.takeIf { it in 0..365 }
     val priceCents = parseUserAmount(price)?.takeIf { it > 0 }
-    val inner = RoundedCornerShape(TileInner)
 
     EditorSheet(
         title = if (policy == null) tr("Nuevo seguro", "New policy") else tr("Editar seguro", "Edit policy"),
@@ -291,24 +289,24 @@ private fun PolicyEditor(
             AppField(
                 value = name, onValueChange = { name = it.take(50) }, label = { Text(tr("Nombre", "Name")) },
                 placeholder = { Text(tr("Ej.: Seguro del León, Hogar…", "E.g. León insurance, Home…")) },
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = inner,
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = tileShape(top = true),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             AppField(
                 value = company, onValueChange = { company = it.take(50) }, label = { Text(tr("Compañía (opcional)", "Company (optional)")) },
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = inner,
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = tileShape(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
                 AppField(
                     value = policyNumber, onValueChange = { policyNumber = it.take(40) }, label = { Text(tr("Nº de póliza", "Policy number")) },
-                    singleLine = true, modifier = Modifier.weight(1f), shape = inner,
+                    singleLine = true, modifier = Modifier.weight(1f), shape = tileShape(bottom = true, end = false),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 )
                 AppField(
                     value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c in "+ ()-" }.take(20) }, label = { Text(tr("Teléfono", "Phone")) },
                     placeholder = { Text(tr("Partes y asistencia", "Claims and assistance")) },
-                    singleLine = true, modifier = Modifier.weight(1f), shape = inner,
+                    singleLine = true, modifier = Modifier.weight(1f), shape = tileShape(bottom = true, start = false),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 )
             }
@@ -317,10 +315,10 @@ private fun PolicyEditor(
 
         FieldLabel(tr("Renovación", "Renewal"))
         TileGroup {
-            DateField(tr("Vence el", "Renews on"), LocalDate.ofEpochDay(renewal), { renewal = it.toEpochDay() }, Modifier.fillMaxWidth(), shape = inner)
+            DateField(tr("Vence el", "Renews on"), LocalDate.ofEpochDay(renewal), { renewal = it.toEpochDay() }, Modifier.fillMaxWidth(), shape = tileShape(top = true))
             Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
-                DaysField(tr("Avisar días antes", "Remind days before"), notice, noticeDays == null, Modifier.weight(1f)) { notice = it }
-                DaysField(tr("Plazo de baja (días)", "Notice to cancel (days)"), cancel, cancelDays == null, Modifier.weight(1f)) { cancel = it }
+                DaysField(tr("Avisar días antes", "Remind days before"), notice, noticeDays == null, Modifier.weight(1f), tileShape(bottom = true, end = false)) { notice = it }
+                DaysField(tr("Plazo de baja (días)", "Notice to cancel (days)"), cancel, cancelDays == null, Modifier.weight(1f), tileShape(bottom = true, start = false)) { cancel = it }
             }
         }
         FieldHint(tr("Normalmente hay que avisar a la compañía un mes antes del vencimiento si no quieres renovar.", "You usually have to tell the company a month before the renewal date if you don't want to renew."))
@@ -348,7 +346,7 @@ private fun PolicyEditor(
         TileGroup {
             AppField(
                 value = note, onValueChange = { note = it.take(200) }, label = { Text(tr("Nota (opcional)", "Note (optional)")) },
-                placeholder = { Text(tr("Coberturas, franquicia…", "Cover, excess…")) }, modifier = Modifier.fillMaxWidth(), shape = inner,
+                placeholder = { Text(tr("Coberturas, franquicia…", "Cover, excess…")) }, modifier = Modifier.fillMaxWidth(), shape = tileShape(top = true, bottom = policy == null),
             )
             if (policy != null) SheetSwitch(tr("Archivado", "Archived"), tr("Ya no lo tienes: no avisa", "You no longer have it: no reminders"), archived) { archived = it }
         }
@@ -373,9 +371,9 @@ private fun PolicyEditor(
 }
 
 @Composable
-private fun DaysField(label: String, value: String, isError: Boolean, modifier: Modifier, onChange: (String) -> Unit) = AppField(
+private fun DaysField(label: String, value: String, isError: Boolean, modifier: Modifier, shape: Shape, onChange: (String) -> Unit) = AppField(
     value = value, onValueChange = { onChange(it.filter(Char::isDigit).take(3)) }, label = { Text(label) }, isError = isError,
-    singleLine = true, modifier = modifier, shape = RoundedCornerShape(TileInner), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    singleLine = true, modifier = modifier, shape = shape, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
 )
 
 /** El coche (o la vivienda) del seguro; si aún no está, se puede crear aquí mismo. */

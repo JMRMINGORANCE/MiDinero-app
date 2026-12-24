@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +29,6 @@ import com.midinero.control.domain.formatQuantity
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.theme.Grout
-import com.midinero.control.ui.theme.TileInner
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
@@ -94,7 +92,7 @@ fun CompareScreen(onBack: () -> Unit, onOpenCategory: (Long) -> Unit, hvm: House
                 })
                 DateRangeFields(a.start, a.end, { aStart = it.toEpochDay(); aEnd = a.end.toEpochDay() }, { aEnd = it.toEpochDay(); aStart = a.start.toEpochDay() })
                 TileGroup {
-                    val inner = RoundedCornerShape(TileInner)
+                    val inner = tileShape()
                     Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
                         MenuField(tr("Comparar con", "Compare with"), compareWith.label, CompareWith.entries, { it.label }, Modifier.weight(1f), inner) { compareWith = it }
                         MenuField(

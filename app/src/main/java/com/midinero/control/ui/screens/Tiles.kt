@@ -114,6 +114,15 @@ fun Tile(
 }
 
 /**
+ * Las esquinas de una pieza que pinta su propio borde (un campo al enfocarlo), según por qué lados da al exterior de
+ * su grupo: grandes por fuera y pequeñas hacia las demás.
+ */
+fun tileShape(top: Boolean = false, bottom: Boolean = false, start: Boolean = true, end: Boolean = true): Shape {
+    fun corner(outer: Boolean) = if (outer) TileOuter else TileInner
+    return RoundedCornerShape(topStart = corner(top && start), topEnd = corner(top && end), bottomEnd = corner(bottom && end), bottomStart = corner(bottom && start))
+}
+
+/**
  * Rejilla de [count] teselas con [columns] por fila, la junta entre ellas y las esquinas grandes solo por fuera.
  * Si la última fila queda incompleta, sus teselas se reparten el ancho.
  */

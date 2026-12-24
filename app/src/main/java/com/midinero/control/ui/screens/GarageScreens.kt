@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +43,6 @@ import com.midinero.control.domain.tr
 import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.AppIcons
-import com.midinero.control.ui.theme.TileInner
 import com.midinero.control.ui.theme.motifFor
 import java.time.LocalDate
 import kotlin.math.roundToLong
@@ -279,7 +277,6 @@ internal fun VehicleEditor(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val months = oilMonths.toIntOrNull()?.takeIf { it in 1..60 }
     val days = itvDays.toIntOrNull()?.takeIf { it in 0..120 }
-    val inner = RoundedCornerShape(TileInner)
     EditorSheet(
         title = when {
             home -> if (vehicle == null) tr("Nueva vivienda", "New home") else tr("Editar vivienda", "Edit home")
@@ -302,12 +299,12 @@ internal fun VehicleEditor(
             AppField(
                 value = name, onValueChange = { name = it.take(40) }, label = { Text(tr("Nombre", "Name")) },
                 placeholder = { Text(if (home) tr("Ej.: Piso, Casa de la playa…", "E.g. Flat, Beach house…") else tr("Ej.: León, el de papá…", "E.g. León, Dad's car…")) },
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = inner,
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = tileShape(top = true, bottom = home),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             if (!home) AppField(
                 value = plate, onValueChange = { plate = it.take(12) }, label = { Text(tr("Matrícula (opcional)", "Plate (optional)")) },
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = inner,
+                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = tileShape(bottom = true),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
             )
         }
@@ -319,14 +316,14 @@ internal fun VehicleEditor(
                 AppField(
                     value = itvDays, onValueChange = { itvDays = it.filter(Char::isDigit).take(3) },
                     label = { Text(tr("Avisar de la ITV estos días antes", "Remind me about the MOT this many days before")) },
-                    isError = days == null, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = inner,
+                    isError = days == null, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = tileShape(top = true),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 SheetSwitch(tr("Avisar del cambio de aceite", "Remind me about the oil change"), null, oilOn) { oilOn = it }
                 if (oilOn) AppField(
                     value = oilMonths, onValueChange = { oilMonths = it.filter(Char::isDigit).take(2) },
                     label = { Text(tr("Meses después del último cambio", "Months after the last change")) },
-                    isError = months == null, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = inner,
+                    isError = months == null, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = tileShape(bottom = true),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
             }
