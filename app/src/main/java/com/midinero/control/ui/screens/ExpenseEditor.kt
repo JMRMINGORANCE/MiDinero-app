@@ -125,8 +125,6 @@ data class ExpenseDraft(
     val accountId: Long? = null,
 )
 
-/** Una acción sobre el movimiento abierto, de las que van al final del editor. */
-private data class EditorAction(val icon: ImageVector, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
 
 /**
  * Hoja para crear o editar un movimiento: el tipo, la cifra en grande, dónde y cuándo en una sola pieza, la categoría
@@ -615,26 +613,21 @@ fun ExpenseEditorDialog(
 
         // Lo que se puede hacer con un movimiento ya apuntado
         val actions = buildList {
-            if (onOpenHistory != null && !isIncome) add(EditorAction(AppIcons.Clock, tr("Historial", "History"), onClick = onOpenHistory))
-            if (onShare != null && !isIncome) add(EditorAction(AppIcons.Share, tr("Compartir", "Share"), onClick = onShare))
-            if (onDuplicate != null) add(EditorAction(AppIcons.Copy, tr("Duplicar", "Duplicate"), onClick = onDuplicate))
-            if (onRefund != null && expense != null && !expense.isIncome && expense.amountCents > 0) add(EditorAction(AppIcons.Undo, tr("Devolución", "Refund")) { askingRefund = true })
-            if (onMoveToProfile != null && moveProfiles.isNotEmpty()) add(EditorAction(AppIcons.Swap, tr("Mover a otro perfil", "Move to another profile")) { moveMenu = true })
-            if (onDelete != null) add(EditorAction(AppIcons.Delete, tr("Eliminar", "Delete"), danger = true, onClick = onDelete))
+            if (onOpenHistory != null && !isIncome) add(SheetAction(AppIcons.Clock, tr("Historial", "History"), onClick = onOpenHistory))
+            if (onShare != null && !isIncome) add(SheetAction(AppIcons.Share, tr("Compartir", "Share"), onClick = onShare))
+            if (onDuplicate != null) add(SheetAction(AppIcons.Copy, tr("Duplicar", "Duplicate"), onClick = onDuplicate))
+            if (onRefund != null && expense != null && !expense.isIncome && expense.amountCents > 0) add(SheetAction(AppIcons.Undo, tr("Devolución", "Refund")) { askingRefund = true })
+            if (onMoveToProfile != null && moveProfiles.isNotEmpty()) add(SheetAction(AppIcons.Swap, tr("Mover a otro perfil", "Move to another profile")) { moveMenu = true })
+            if (onDelete != null) add(SheetAction(AppIcons.Delete, tr("Eliminar", "Delete"), danger = true, onClick = onDelete))
         }
-        if (actions.isNotEmpty()) {
-            Box(Modifier.padding(top = 22.dp, bottom = 6.dp)) {
-                TileGrid(count = actions.size, columns = if (actions.size == 4) 2 else 3) { i, tile ->
-                    val a = actions[i]
-                    ActionTile(a.icon, a.label, tile, danger = a.danger, onClick = a.onClick)
-                }
-                AppMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
-                    moveProfiles.forEach { p ->
-                        DropdownMenuItem(
-                            text = { Text("${p.emoji} ${p.name}") },
-                            onClick = { moveMenu = false; onMoveToProfile?.invoke(p) },
-                        )
-                    }
+        Box {
+            SheetActions(actions)
+            AppMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
+                moveProfiles.forEach { p ->
+                    DropdownMenuItem(
+                        text = { Text("${p.emoji} ${p.name}") },
+                        onClick = { moveMenu = false; onMoveToProfile?.invoke(p) },
+                    )
                 }
             }
         }
@@ -695,15 +688,10 @@ private fun RefundDialog(maxCents: Long, onDismiss: () -> Unit, onConfirm: (Long
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
-                AppField(
-                    value = text,
-                    onValueChange = { text = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12) },
-                    label = { Text(tr("Importe devuelto (${Currencies.symbol()})", "Amount refunded (${Currencies.symbol()})")) },
-                    singleLine = true,
+                MoneyField(
+                    text, { text = it }, tr("Importe devuelto", "Amount refunded"),
                     isError = text.isNotBlank() && !valid,
-                    supportingText = if (cents != null && cents > maxCents) { { Text(tr("Como mucho ${formatCents(maxCents)}", "At most ${formatCents(maxCents)}")) } } else null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    supportingText = if (cents != null && cents > maxCents) tr("Como mucho ${formatCents(maxCents)}", "At most ${formatCents(maxCents)}") else null,
                 )
             }
         },

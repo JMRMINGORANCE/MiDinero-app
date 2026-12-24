@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -14,14 +15,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.midinero.control.data.Category
 import com.midinero.control.data.Expense
+import com.midinero.control.domain.Currencies
+import com.midinero.control.domain.amountsHidden
 import com.midinero.control.domain.signedAmount
+import com.midinero.control.domain.tr
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.BudgetColors
 import com.midinero.control.ui.theme.MoneyStyle
@@ -37,6 +46,7 @@ fun RowScope.RowBody(
     valueColor: Color = Color.Unspecified,
     valueDetail: String? = null,
     titleColor: Color = Color.Unspecified,
+    detailColor: Color = Color.Unspecified,
     detailLines: Int = 1,
     /** Lo que va debajo del detalle: una etiqueta, una barra… */
     extra: (@Composable ColumnScope.() -> Unit)? = null,
@@ -47,7 +57,7 @@ fun RowScope.RowBody(
             Text(
                 detail,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = detailColor.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant },
                 maxLines = detailLines,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -72,14 +82,16 @@ fun ListTile(
     valueColor: Color = Color.Unspecified,
     valueDetail: String? = null,
     titleColor: Color = Color.Unspecified,
+    detailColor: Color = Color.Unspecified,
     detailLines: Int = 1,
     onClick: (() -> Unit)? = null,
     chevron: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     extra: (@Composable ColumnScope.() -> Unit)? = null,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     badge: (@Composable () -> Unit)? = null,
 ) {
-    Tile(modifier.fillMaxWidth(), onClick = onClick) {
+    Tile(modifier.fillMaxWidth(), onClick = onClick, color = color) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -88,7 +100,7 @@ fun ListTile(
                 badge()
                 Spacer(Modifier.width(13.dp))
             }
-            RowBody(title, detail, value, valueColor, valueDetail, titleColor, detailLines, extra)
+            RowBody(title, detail, value, valueColor, valueDetail, titleColor, detailColor, detailLines, extra)
             if (trailing != null) {
                 Spacer(Modifier.width(10.dp))
                 trailing()
@@ -112,6 +124,30 @@ fun MovementTile(e: Expense, category: Category?, detail: String, onClick: (() -
         detail = detail,
         value = signedAmount(e),
         valueColor = if (e.isIncome || e.isRefund) BudgetColors.ok else Color.Unspecified,
+        // Lo pagado en otra moneda, tal como se pagó
+        valueDetail = e.originalAmountCents?.takeIf { !amountsHidden() }?.let { cents -> e.originalCurrency?.let { Currencies.format(cents, it) } },
         onClick = onClick,
     ) { MerchantBadge(e.merchant, category) }
+}
+
+/** Última tesela de una lista recortada: enseña lo que falta. */
+@Composable
+internal fun MoreTile(text: String, onClick: () -> Unit) {
+    Tile(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(AppIcons.Down, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(15.dp))
+        }
+    }
+}
+
+/** Lista larga en teselas: enseña las primeras y añade más al pulsar, para no pintar cientos de filas de golpe. */
+@Composable
+internal fun <T> PagedTiles(items: List<T>, page: Int = 30, row: @Composable (T) -> Unit) {
+    var shown by rememberSaveable { mutableIntStateOf(page) }
+    TileGroup {
+        items.take(shown).forEach { row(it) }
+        val rest = items.size - shown
+        if (rest > 0) MoreTile(tr("Ver ${minOf(rest, page)} más", "Show ${minOf(rest, page)} more")) { shown += page }
+    }
 }

@@ -135,16 +135,7 @@ fun CategoryDialog(
         }
 
         FieldLabel(tr("Icono", "Icon"))
-        TileGrid(count = quickEmojis.size, columns = 6) { i, tile ->
-            val e = quickEmojis[i]
-            Tile(
-                tile.semantics { selected = e == emoji },
-                onClick = { emoji = e },
-                color = if (e == emoji) toneOf(parseHexColor(color)).container else MaterialTheme.controlSurface,
-            ) {
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) { Text(e, fontSize = 22.sp) }
-            }
-        }
+        EmojiTiles(quickEmojis, emoji, parseHexColor(color)) { emoji = it }
         QuietButton(onClick = { pickingEmoji = true }) { Text(tr("Ver todos los iconos…", "See all icons…")) }
         FieldHint(tr("O toca «Icono» y escribe cualquier emoji con el teclado.", "Or tap “Icon” and type any emoji with the keyboard."))
         if (pickingEmoji) EmojiPickerSheet(onDismiss = { pickingEmoji = false }, onPick = { emoji = it; pickingEmoji = false })
@@ -170,15 +161,10 @@ fun CategoryDialog(
 
         if (!isIncome) {
             Spacer(Modifier.height(18.dp))
-            AppField(
-                value = limitText,
-                onValueChange = { limitText = it.filter { c -> c.isDigit() || c == ',' || c == '.' } },
-                label = { Text(tr("Límite mensual (${Currencies.symbol()})", "Monthly limit (${Currencies.symbol()})")) },
-                supportingText = { Text(tr("Déjalo vacío si no quieres límite", "Leave empty for no limit")) },
+            MoneyField(
+                limitText, { limitText = it }, tr("Límite mensual", "Monthly limit"),
                 isError = !limitValid,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                supportingText = tr("Déjalo vacío si no quieres límite", "Leave empty for no limit"),
             )
             if (suggestionCents != null) {
                 HintChip(
@@ -190,20 +176,15 @@ fun CategoryDialog(
         if (category != null) {
             Spacer(Modifier.height(18.dp))
             TileGroup {
-                SwitchRow(
+                SheetSwitch(
                     tr("Ocultar", "Hide"),
                     tr("No se ofrece al apuntar ni para clasificar sola; su historial se conserva.", "It isn't offered when logging or used for automatic sorting; its history is kept."),
                     checked = hidden,
-                    color = MaterialTheme.controlSurface,
                 ) { hidden = it }
             }
         }
         if (onDelete != null) {
-            QuietButton(onClick = { confirmDelete = true }, modifier = Modifier.padding(top = 8.dp)) {
-                Icon(AppIcons.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(tr("Eliminar categoría", "Delete category"), color = MaterialTheme.colorScheme.error)
-            }
+            SheetActions(listOf(SheetAction(AppIcons.Delete, tr("Eliminar categoría", "Delete category"), danger = true) { confirmDelete = true }))
         }
     }
 

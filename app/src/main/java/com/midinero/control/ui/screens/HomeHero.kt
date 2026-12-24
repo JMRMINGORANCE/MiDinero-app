@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -205,20 +206,35 @@ internal fun styledMoney(money: String, accent: Color): AnnotatedString {
     }
 }
 
+/** Color del relleno de un presupuesto: cobalto aguado, ámbar desde el 80 % (o si se va rápido) y rojo al pasarse. */
+@Composable
+@ReadOnlyComposable
+internal fun budgetWash(pace: BudgetPace): Color = when {
+    pace.ratio > 1f -> MaterialTheme.app.overWash
+    pace.ratio >= 0.8f || (pace.dailyAllowanceCents != null && pace.aheadOfPace) -> MaterialTheme.app.warningWash
+    else -> MaterialTheme.app.wash
+}
+
+/** Fondo de un presupuesto: se llena según lo gastado ([ratio]) y las muescas de los bordes marcan por dónde va el mes. */
+internal fun Modifier.budgetFill(ratio: Float, fill: Color, monthFraction: Float, ink: Color): Modifier = drawBehind {
+    if (ratio > 0f) drawRoundRect(fill, size = Size(maxOf(size.width * ratio, 14.dp.toPx()), size.height), cornerRadius = CornerRadius(9.dp.toPx()))
+    if (monthFraction in 0.01f..0.99f) {
+        val x = size.width * monthFraction
+        val notch = 9.dp.toPx()
+        val stroke = 2.5.dp.toPx()
+        drawLine(ink, Offset(x, 0f), Offset(x, notch), stroke, StrokeCap.Round)
+        drawLine(ink, Offset(x, size.height), Offset(x, size.height - notch), stroke, StrokeCap.Round)
+    }
+}
+
 /**
  * El presupuesto del mes en una tira que se va llenando: lo que queda, lo que se puede gastar al día y el tanto por
  * ciento. Las muescas de arriba y abajo marcan por dónde va el mes: si el relleno las pasa, se va rápido.
  */
 @Composable
 internal fun BudgetStrip(pace: BudgetPace, daily: DailyBudget?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.app
     val source = remember { MutableInteractionSource() }
     val fast = pace.dailyAllowanceCents != null && pace.aheadOfPace
-    val fill = when {
-        pace.ratio > 1f -> colors.overWash
-        pace.ratio >= 0.8f || fast -> colors.warningWash
-        else -> colors.wash
-    }
     val ink = MaterialTheme.colorScheme.onSurface
     val shown = animatedRatio(pace.ratio.coerceIn(0f, 1f), delayMillis = 150)
     val left = pace.remainingCents
@@ -251,16 +267,7 @@ internal fun BudgetStrip(pace: BudgetPace, daily: DailyBudget?, onClick: () -> U
             .pressScale(source)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .drawBehind {
-                if (shown > 0f) drawRoundRect(fill, size = Size(maxOf(size.width * shown, 14.dp.toPx()), size.height), cornerRadius = CornerRadius(9.dp.toPx()))
-                if (pace.monthFraction in 0.01f..0.99f) {
-                    val x = size.width * pace.monthFraction
-                    val notch = 9.dp.toPx()
-                    val stroke = 2.5.dp.toPx()
-                    drawLine(ink, Offset(x, 0f), Offset(x, notch), stroke, StrokeCap.Round)
-                    drawLine(ink, Offset(x, size.height), Offset(x, size.height - notch), stroke, StrokeCap.Round)
-                }
-            }
+            .budgetFill(shown, budgetWash(pace), pace.monthFraction, ink)
             .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClickLabel = tr("Ver límites", "See limits"), onClick = onClick)
             .semantics { stateDescription = monthGone }
             .heightIn(min = 72.dp)

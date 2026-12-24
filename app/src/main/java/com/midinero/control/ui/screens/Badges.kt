@@ -37,6 +37,7 @@ import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.ui.theme.Gabarito
 import com.midinero.control.ui.theme.LocalDarkTheme
 import com.midinero.control.ui.theme.parseHexColor
+import com.midinero.control.ui.theme.Tone
 import com.midinero.control.ui.theme.toneOf
 
 // Distintivos: lo que acompaña a cada movimiento en las listas (la categoría, el comercio, un emoji).
@@ -104,13 +105,24 @@ fun CustomMerchantBadge(merchant: CustomMerchant, category: Category?, size: Int
     }
     val tone = if (category != null) toneOf(category) else toneOf(MaterialTheme.colorScheme.primary)
     val mark = remember(merchant.name) { CustomMerchants.initials(merchant.name) }
+    InitialsBadge(mark, tone, size)
+}
+
+/** Siglas sobre una tesela: un comercio tuyo sin foto o una persona. */
+@Composable
+private fun InitialsBadge(mark: String, tone: Tone, size: Int) {
     Box(
-        modifier = Modifier.size(size.dp).background(tone.container, shape).clearAndSetSemantics { },
+        modifier = Modifier.size(size.dp).background(tone.container, badgeShape(size)).clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Text(mark, color = tone.content, fontFamily = Gabarito, fontWeight = FontWeight.Black, fontSize = (size * if (mark.length == 1) 0.46f else 0.38f).sp, maxLines = 1)
     }
 }
+
+/** Distintivo de una persona: sus iniciales, siempre del mismo color. */
+@Composable
+fun PersonBadge(name: String, size: Int = 44) =
+    InitialsBadge(CustomMerchants.initials(name), toneOf(itemColor(name.trim().lowercase().hashCode().toLong())), size)
 
 /** Logo de una marca conocida o, si no lo hay, sus siglas en sus colores. */
 @Composable

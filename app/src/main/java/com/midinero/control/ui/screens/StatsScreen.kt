@@ -315,6 +315,7 @@ internal fun CategoryBreakdown(
     totalCents: Long,
     categoryById: Map<Long, Category>,
     hint: String? = null,
+    title: String = tr("En qué se va", "Where it goes"),
     onOpenCategory: ((Long) -> Unit)? = null,
 ) {
     var all by rememberSaveable { mutableStateOf(false) }
@@ -327,7 +328,7 @@ internal fun CategoryBreakdown(
     // Con muchas, se enseñan las primeras; si solo sobra una, se enseña también
     val short = byCategory.size > COLLAPSED + 1 && !all
     val shown = if (short) byCategory.take(COLLAPSED) else byCategory
-    Section(tr("En qué se va", "Where it goes"), hint = hint) {
+    Section(title, hint = hint) {
         TileGroup {
             Tile(Modifier.fillMaxWidth()) { ShareBar(segments, Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) }
             shown.forEach { (id, cents) ->
@@ -345,17 +346,6 @@ internal fun CategoryBreakdown(
 }
 
 private const val COLLAPSED = 7
-
-/** Última tesela de una lista recortada: enseña lo que falta. */
-@Composable
-internal fun MoreTile(text: String, onClick: () -> Unit) {
-    Tile(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Icon(AppIcons.Down, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(15.dp))
-        }
-    }
-}
 
 /** Comercios de más a menos gasto, cada uno en su fila. */
 @Composable

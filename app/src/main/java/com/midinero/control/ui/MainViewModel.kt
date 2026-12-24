@@ -446,6 +446,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.updateExpense(old, new, learnMerchant) }
     }
 
+    /** Guarda en un movimiento ya apuntado lo que se ha cambiado en el editor. */
+    fun updateExpense(old: Expense, d: ExpenseDraft) {
+        d.rate?.let { r -> d.originalCurrency?.let { prefs.setRate(it, r) } }
+        updateExpense(
+            old,
+            old.copy(
+                amountCents = d.amountCents, merchant = d.merchant, note = d.note, categoryId = d.categoryId,
+                timestamp = d.timestamp, isIncome = d.isIncome,
+                originalCurrency = d.originalCurrency, originalAmountCents = d.originalAmountCents,
+                tripId = d.tripId, receipt = d.receipt, details = d.details, accountId = d.accountId,
+            ),
+            d.learn,
+        )
+    }
+
     fun deleteExpense(expense: Expense) {
         viewModelScope.launch { repo.deleteExpense(expense) }
     }

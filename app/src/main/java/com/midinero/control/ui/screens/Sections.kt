@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,16 +15,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.midinero.control.ui.theme.Motif
 import com.midinero.control.ui.theme.TileInner
+import com.midinero.control.ui.theme.Tone
 import com.midinero.control.ui.theme.tileMotif
 import com.midinero.control.ui.theme.toneOf
 
@@ -116,4 +129,66 @@ internal fun SectionBanner(
             if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = tone.content)
         }
     }
+}
+
+/** Colores para lo que no trae el suyo (metas, viajes): cada uno se queda siempre con el mismo. */
+private val itemColors = with(SectionColors) { listOf(trips, limits, goals, categories, water, debts, electricity, recurring) }
+
+/** Color de un viaje según su id (empiezan por el azul de la sección). */
+internal fun itemColor(id: Long): Color = itemColors[Math.floorMod(id - 1, itemColors.size.toLong()).toInt()]
+
+/** Color de una meta según su id (empiezan por el verde de la sección). */
+internal fun goalColor(id: Long): Color = itemColor(id + 2)
+
+/**
+ * Tesela grande de algo que se va llenando (una meta, un viaje con presupuesto): su color, su dibujo de azulejo y, de
+ * izquierda a derecha, lo que lleva. Con [fraction] null no hay nada que llenar.
+ */
+@Composable
+internal fun FillTile(
+    color: Color,
+    motif: Motif,
+    fraction: Float?,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    shape: Shape = MaterialTheme.shapes.large,
+    content: @Composable ColumnScope.(Tone) -> Unit,
+) {
+    val tone = toneOf(color)
+    val source = remember { MutableInteractionSource() }
+    val shown = animatedRatio((fraction ?: 0f).coerceIn(0f, 1f), delayMillis = 120)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.pressScale(source, 0.98f) else Modifier)
+            .clip(shape)
+            .background(tone.container)
+            .drawBehind {
+                if (shown > 0f) drawRoundRect(tone.motif, size = Size(maxOf(size.width * shown, 14.dp.toPx()), size.height), cornerRadius = CornerRadius(9.dp.toPx()))
+            }
+            .tileMotif(motif, tone.content.copy(alpha = 0.09f), share = 0.8f, max = 168.dp)
+            .then(
+                if (onClick != null) Modifier.clickable(interactionSource = source, indication = ripple(color = tone.content), role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+                else Modifier,
+            )
+            .padding(18.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides tone.content, LocalOnTile provides true) { content(tone) }
+    }
+}
+
+/** Botón dentro de una tesela de color: de la tinta de la propia tesela. */
+@Composable
+internal fun TileButton(tone: Tone, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Button(
+        onClick = onClick,
+        modifier = modifier.pressScale(source).heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(containerColor = tone.content, contentColor = tone.container),
+        elevation = null,
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        interactionSource = source,
+    ) { ProvideTextStyle(MaterialTheme.typography.titleSmall) { content() } }
 }

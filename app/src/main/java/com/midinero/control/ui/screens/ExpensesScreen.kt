@@ -373,20 +373,7 @@ fun ExpensesScreen(
             onCreateCategory = vm::createCategory,
             trips = trips,
             onSave = { d ->
-                d.rate?.let { r -> d.originalCurrency?.let { vm.prefs.setRate(it, r) } }
-                vm.updateExpense(
-                    old,
-                    old.copy(
-                        amountCents = d.amountCents, merchant = d.merchant, note = d.note, categoryId = d.categoryId,
-                        timestamp = d.timestamp, isIncome = d.isIncome,
-                        originalCurrency = d.originalCurrency, originalAmountCents = d.originalAmountCents,
-                        tripId = d.tripId,
-                        receipt = d.receipt,
-                        details = d.details,
-                        accountId = d.accountId,
-                    ),
-                    d.learn,
-                )
+                vm.updateExpense(old, d)
                 editingId = null
             },
             onDelete = {

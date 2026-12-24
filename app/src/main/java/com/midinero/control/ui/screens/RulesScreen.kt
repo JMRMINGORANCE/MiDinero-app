@@ -1,24 +1,11 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.domain.tr
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,19 +15,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.data.Category
 import com.midinero.control.data.CustomRule
 import com.midinero.control.data.RuleMatch
 import com.midinero.control.domain.RuleMatcher
+import com.midinero.control.domain.tr
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
+import com.midinero.control.ui.theme.AppIcons
 import kotlinx.coroutines.launch
 
 private val matchLabels get() = listOf(RuleMatch.CONTAINS to tr("Contiene", "Contains"), RuleMatch.STARTS_WITH to tr("Empieza por", "Starts with"), RuleMatch.EXACT to tr("Es igual a", "Equals"))
 
+/** Tus reglas: cómo clasificar y cómo llamar a un comercio según su texto. */
 @Composable
 fun RulesScreen(vm: MainViewModel, onBack: () -> Unit, initialPattern: String? = null) {
     val rules by vm.customRules.collectAsStateWithLifecycle()
@@ -62,41 +51,37 @@ fun RulesScreen(vm: MainViewModel, onBack: () -> Unit, initialPattern: String? =
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = screenPadding(bottom = 96.dp)) {
-            item {
+        ScreenGrid(bottom = 96.dp) {
+            fullLine("header") {
                 ScreenHeader(
                     tr("Tus reglas", "Your rules"),
-                    subtitle = tr("Di a MiDinero cómo clasificar y cómo llamar a tus comercios. Por ejemplo: si contiene «amzn», ", "Tell MiDinero how to categorise and name your merchants. For example: if it contains “amzn”, ") +
-                        tr("categoría Compras y llamarlo «Amazon». Tus reglas mandan sobre lo aprendido.", "category Shopping and call it “Amazon”. Your rules take priority over what it has learned."),
+                    subtitle = tr("Di a MiDinero cómo clasificar y cómo llamar a tus comercios. Mandan sobre lo aprendido.", "Tell MiDinero how to categorise and name your merchants. They take priority over what it has learned."),
                     onBack = onBack,
                 )
             }
-            if (rules.isEmpty()) {
-                item {
-                    EmptyState(
-                        emoji = "🧩",
-                        title = tr("No tienes reglas todavía", "No rules yet"),
-                        text = tr("Por ejemplo: si el comercio contiene «amzn», categoría Compras y llamarlo «Amazon».", "For example: if the merchant contains “amzn”, category Shopping and name it “Amazon”."),
-                    )
+            if (rules.isEmpty()) fullLine("empty") {
+                EmptyState(
+                    emoji = "🧩",
+                    title = tr("No tienes reglas todavía", "No rules yet"),
+                    text = tr("Por ejemplo: si el comercio contiene «amzn», categoría Compras y llamarlo «Amazon».", "For example: if the merchant contains “amzn”, category Shopping and name it “Amazon”."),
+                )
+            } else fullLine("rules") {
+                TileGroup {
+                    rules.forEach { r ->
+                        val category = r.categoryId?.let { byId[it] }
+                        ListTile(
+                            title = "${matchLabels.first { it.first == r.match }.second} «${r.pattern}»",
+                            detail = listOfNotNull(
+                                category?.let { "→ ${it.name}" },
+                                r.renameTo?.takeIf { it.isNotBlank() }?.let { tr("se llamará «$it»", "will be named “$it”") },
+                                if (r.priority > 0) tr("prioridad alta", "high priority") else null,
+                            ).joinToString(" · "),
+                            detailLines = 2,
+                            onClick = { editingId = r.id },
+                            chevron = true,
+                        ) { if (category != null) CategoryBadge(category) else IconBadge(AppIcons.Edit, SectionColors.rules, 44.dp) }
+                    }
                 }
-            }
-            items(rules, key = { it.id }) { r ->
-                Column(Modifier.fillMaxWidth().clickable { editingId = r.id }.padding(vertical = 12.dp)) {
-                    Text(
-                        "${matchLabels.first { it.first == r.match }.second} «${r.pattern}»",
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        listOfNotNull(
-                            r.categoryId?.let { byId[it] }?.let { "→ ${it.emoji} ${it.name}" },
-                            r.renameTo?.takeIf { it.isNotBlank() }?.let { tr("se llamará «$it»", "will be named “$it”") },
-                            if (r.priority > 0) tr("prioridad alta", "high priority") else null,
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                HorizontalDivider()
             }
         }
         AppFab(
@@ -114,25 +99,21 @@ fun RulesScreen(vm: MainViewModel, onBack: () -> Unit, initialPattern: String? =
             onCreateCategory = vm::createCategory,
             onDismiss = { creating = false },
             onSave = { r, apply -> save(r, apply); creating = false },
-            onDelete = null,
         )
     }
-    editingId?.let { id ->
-        rules.firstOrNull { it.id == id }?.let { r ->
-            RuleDialog(
-                rule = r,
-                isNew = false,
-                categories = categories,
-                onCreateCategory = vm::createCategory,
-                onDismiss = { editingId = null },
-                onSave = { updated, apply -> save(updated, apply); editingId = null },
-                onDelete = { vm.deleteCustomRule(r); editingId = null },
-            )
-        }
+    rules.firstOrNull { it.id == editingId }?.let { r ->
+        RuleDialog(
+            rule = r,
+            isNew = false,
+            categories = categories,
+            onCreateCategory = vm::createCategory,
+            onDismiss = { editingId = null },
+            onSave = { updated, apply -> save(updated, apply); editingId = null },
+            onDelete = { vm.deleteCustomRule(r); editingId = null },
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun RuleDialog(
     rule: CustomRule,
@@ -141,7 +122,7 @@ private fun RuleDialog(
     onCreateCategory: (Category, (Long?) -> Unit) -> Unit,
     onDismiss: () -> Unit,
     onSave: (CustomRule, Boolean) -> Unit,
-    onDelete: (() -> Unit)?,
+    onDelete: (() -> Unit)? = null,
 ) {
     var pattern by rememberSaveable { mutableStateOf(rule.pattern) }
     var match by rememberSaveable { mutableStateOf(rule.match) }
@@ -166,13 +147,13 @@ private fun RuleDialog(
         primaryEnabled = valid,
         onPrimary = { onSave(draft, apply) },
     ) {
-        Text(tr("Si el comercio…", "If the merchant…"), style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
+        FieldLabel(tr("Si el comercio…", "If the merchant…"))
         SegmentedTabs(
             matchLabels.map { it.second },
             selected = matchLabels.indexOfFirst { it.first == match },
             onSelect = { match = matchLabels[it].first },
         )
+        Spacer(Modifier.height(8.dp))
         AppField(
             value = pattern,
             onValueChange = { pattern = it.take(60) },
@@ -180,10 +161,9 @@ private fun RuleDialog(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
-        Text(tr("…entonces categoría", "…then category"), style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
+        FieldLabel(tr("…entonces categoría", "…then category"))
         CategoryPicker(categories, categoryId, onCreate = onCreateCategory) { categoryId = it }
+        Spacer(Modifier.height(14.dp))
         AppField(
             value = rename,
             onValueChange = { rename = it.take(60) },
@@ -191,15 +171,11 @@ private fun RuleDialog(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            Text(tr("Prioridad alta", "High priority"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            AppSwitch(checked = highPriority, onCheckedChange = { highPriority = it })
+        TileGroup(Modifier.padding(top = 14.dp)) {
+            SheetSwitch(tr("Aplicar también a los gastos que ya tengo", "Also apply to my existing expenses"), null, apply) { apply = it }
+            SheetSwitch(tr("Prioridad alta", "High priority"), tr("Si coinciden varias reglas, gana esta", "If several rules match, this one wins"), highPriority) { highPriority = it }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = apply, onCheckedChange = { apply = it })
-            Text(tr("Aplicar también a los gastos que ya tengo", "Also apply to my existing expenses"), style = MaterialTheme.typography.bodyMedium)
-        }
-        Spacer(Modifier.height(8.dp))
+        FieldLabel(tr("Pruébala", "Try it"))
         AppField(
             value = test,
             onValueChange = { test = it },
@@ -207,17 +183,10 @@ private fun RuleDialog(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        if (test.isNotBlank() && pattern.isNotBlank()) {
-            val ok = RuleMatcher.matches(draft, test)
-            Text(
-                if (ok) tr("✅ Coincide", "✅ Matches") + (draft.renameTo?.let { tr(" · se guardará como «$it»", " · will be saved as “$it”") } ?: "") else tr("✖ No coincide", "✖ Doesn't match"),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (onDelete != null) {
-            QuietButton(onClick = onDelete) { Text(tr("Eliminar regla", "Delete rule"), color = MaterialTheme.colorScheme.error) }
-        }
-        Spacer(Modifier.width(1.dp))
+        if (test.isNotBlank() && pattern.isNotBlank()) FieldHint(
+            if (RuleMatcher.matches(draft, test)) tr("Coincide", "It matches") + (draft.renameTo?.let { tr(" · se guardará como «$it»", " · will be saved as “$it”") } ?: "")
+            else tr("No coincide", "It doesn't match"),
+        )
+        if (onDelete != null) SheetActions(listOf(SheetAction(AppIcons.Delete, tr("Eliminar regla", "Delete rule"), danger = true, onClick = onDelete)))
     }
 }

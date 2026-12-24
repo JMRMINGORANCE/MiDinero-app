@@ -296,20 +296,7 @@ fun PanelExpenseEditor(
         initialDetails = initialDetails,
         onDismiss = onDismiss,
         onSave = { d ->
-            if (expense == null) vm.addExpense(d)
-            else {
-                d.rate?.let { r -> d.originalCurrency?.let { vm.prefs.setRate(it, r) } }
-                vm.updateExpense(
-                    expense,
-                    expense.copy(
-                        amountCents = d.amountCents, merchant = d.merchant, note = d.note, categoryId = d.categoryId,
-                        timestamp = d.timestamp, isIncome = d.isIncome,
-                        originalCurrency = d.originalCurrency, originalAmountCents = d.originalAmountCents,
-                        tripId = d.tripId, receipt = d.receipt, details = d.details, accountId = d.accountId,
-                    ),
-                    d.learn,
-                )
-            }
+            if (expense == null) vm.addExpense(d) else vm.updateExpense(expense, d)
             onDismiss()
         },
         onDelete = if (expense != null) ({ onDismiss(); vm.deleteExpense(expense) }) else null,

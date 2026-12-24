@@ -1,28 +1,18 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.ui.theme.AppIcons
-import androidx.compose.foundation.lazy.itemsIndexed
-import com.midinero.control.domain.CategoryNames
-import com.midinero.control.domain.tr
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,25 +25,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.data.Category
 import com.midinero.control.data.Frequency
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.RecurringHistory
+import com.midinero.control.domain.Categorizer
+import com.midinero.control.domain.CategoryNames
+import com.midinero.control.domain.Lang
 import com.midinero.control.domain.Recurrence
+import com.midinero.control.domain.Renewals
 import com.midinero.control.domain.centsToInput
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.parseUserAmount
 import com.midinero.control.domain.recurringTemplates
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.tr
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
-import kotlinx.coroutines.launch
+import com.midinero.control.ui.theme.AppIcons
+import com.midinero.control.ui.theme.BudgetColors
+import com.midinero.control.ui.theme.app
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.launch
 
 private val frequencyLabels get() = listOf(
     Frequency.WEEKLY to tr("Semanal", "Weekly"),
@@ -62,6 +66,7 @@ private val frequencyLabels get() = listOf(
     Frequency.YEARLY to tr("Anual", "Yearly"),
 )
 
+/** Cargos fijos: cuánto suman, los próximos y los que están en pausa. */
 @Composable
 fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     val recurring by vm.recurring.collectAsStateWithLifecycle()
@@ -72,146 +77,91 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
-    val editing = editingId?.let { id -> recurring.firstOrNull { it.id == id } }
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
 
-    val active = recurring.filter { it.active && !it.isIncome }
-    val equivalent = active.sumOf { Recurrence.monthlyEquivalentCents(it) }
-    val yearly = active.sumOf { Recurrence.yearlyCents(it) }
-    // Activos primero, por fecha del próximo cargo; luego los pausados.
-    val sorted = recurring.sortedWith(compareBy<RecurringExpense>({ !it.active }, { it.nextDueEpochDay }))
-    val next30 = LocalDate.now().plusDays(30).toEpochDay()
-    val upcoming30 = active.filter { it.nextDueEpochDay <= next30 }.sumOf { it.amountCents }
-    val fixedIncome = recurring.filter { it.active && it.isIncome }.sumOf { Recurrence.monthlyEquivalentCents(it) }
+    val today = LocalDate.now()
+    val active = recurring.filter { it.active }.sortedBy { it.nextDueEpochDay }
+    val stopped = recurring.filter { !it.active }.sortedBy { it.name }
+    val renewals = Renewals.upcoming(recurring)
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = screenPadding(bottom = 96.dp, sides = 0.dp)) {
-            item {
-                ScreenHeader(
-                    tr("Cargos fijos", "Recurring"),
-                    subtitle = tr("Alquileres, suscripciones, cuotas y otros cargos. Se apuntan solos el día que toca.", "Rent, subscriptions, instalments and other charges. They're logged automatically on the due date."),
-                    onBack = onBack,
-                    modifier = Modifier.padding(horizontal = 12.dp),
+        ScreenGrid(bottom = 96.dp) {
+            fullLine("header") {
+                ScreenHeader(tr("Cargos fijos", "Recurring"), subtitle = tr("Se apuntan solos el día que toca.", "They're logged automatically on the due date."), onBack = onBack)
+            }
+            fullLine("hint") {
+                HintCard(vm, "hint_recurring", tr("Añade alquileres, suscripciones o tu nómina: se apuntan solos el día que toca.", "Add rent, subscriptions or your salary: they're logged automatically on the due date."))
+            }
+            item(key = "figures") { RecurringFigures(active, today) }
+            if (recurring.isEmpty()) fullLine("empty") {
+                EmptyState(
+                    emoji = "🔁",
+                    title = tr("Todavía no tienes cargos fijos", "No recurring charges yet"),
+                    text = tr("Añade el alquiler, Netflix, Spotify o la cuota del coche y se apuntarán solos el día que toca.", "Add your rent, Netflix, Spotify or car payment and they'll be logged automatically on the due date."),
                 )
             }
-            item {
-                HeroCard(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            if (candidates.isNotEmpty()) item(key = "candidates") {
+                Section(
+                    tr("Parecen suscripciones", "Look like subscriptions"),
+                    hint = tr("Pagos que se repiten cada mes por un importe parecido", "Payments that repeat every month for a similar amount"),
                 ) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text(tr("Gastos fijos al mes", "Recurring costs per month"), style = MaterialTheme.typography.labelLarge)
-                        AnimatedMoney(equivalent, MaterialTheme.typography.displaySmall.merge(com.midinero.control.ui.theme.MoneyStyle))
-                        Text(tr("Al año: ${formatCents(yearly)}", "Per year: ${formatCents(yearly)}"), style = MaterialTheme.typography.bodyMedium)
-                        if (upcoming30 > 0) {
-                            Text(
-                                tr("En los próximos 30 días: ${formatCents(upcoming30)}", "In the next 30 days: ${formatCents(upcoming30)}"),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        if (fixedIncome > 0) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                tr("Ingresos fijos: +${formatCents(fixedIncome)}/mes · te quedan ${formatCents(fixedIncome - equivalent)} libres", "Recurring income: +${formatCents(fixedIncome)}/month · ${formatCents(fixedIncome - equivalent)} left free"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
-            }
-
-            val renewals = com.midinero.control.domain.Renewals.upcoming(recurring)
-            if (renewals.isNotEmpty()) {
-                item {
-                    AppCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(tr("📅 Próximas renovaciones", "📅 Upcoming renewals"), fontWeight = FontWeight.SemiBold)
-                            Text(
-                                tr("Cargos anuales y trimestrales de los próximos 60 días. Te avisamos una semana antes de cada renovación anual, por si quieres darte de baja.", "Yearly and quarterly charges in the next 60 days. You get a reminder a week before each yearly renewal, in case you want to cancel."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            renewals.forEach { r ->
-                                val due = LocalDate.ofEpochDay(r.nextDueEpochDay)
-                                val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), due)
-                                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(r.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            when (days) {
-                                                0L -> tr("Hoy", "Today")
-                                                1L -> tr("Mañana", "Tomorrow")
-                                                else -> tr("En $days días", "In $days days")
-                                            } + " · " + due.format(com.midinero.control.domain.Lang.dateFormat("d 'de' MMMM", "d MMMM")),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                    TileGroup {
+                        candidates.take(5).forEach { c ->
+                            ListTile(
+                                title = c.merchant,
+                                detail = tr("${formatCents(c.amountCents)}, el día ${c.dayOfMonth} · ${c.occurrences} pagos", "${formatCents(c.amountCents)}, on day ${c.dayOfMonth} · ${c.occurrences} payments"),
+                                trailing = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        QuietButton(onClick = { vm.ignoreSubscription(c) }) { Text(tr("No", "No")) }
+                                        TonalButton(onClick = {
+                                            vm.addSubscription(c)
+                                            scope.launch { snackbar.showSnackbar(tr("${c.merchant} añadido a tus cargos fijos", "${c.merchant} added to your recurring charges")) }
+                                        }) { Text(tr("Añadir", "Add")) }
                                     }
-                                    Text(formatCents(r.amountCents), fontWeight = FontWeight.SemiBold)
-                                }
-                            }
+                                },
+                            ) { MerchantBadge(c.merchant, null) }
                         }
                     }
                 }
             }
-
-            item {
-                HintCard(vm, "hint_recurring", tr("Añade alquileres, suscripciones o tu nómina: se apuntan solos el día que toca.", "Add rent, subscriptions or your salary: they're logged automatically on the due date."), Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (active.isNotEmpty()) item(key = "active") {
+                Section(tr("Próximos cargos", "Upcoming charges")) {
+                    TileGroup {
+                        active.forEach { r -> RecurringRow(r, r.categoryId?.let { categoryById[it] }, today, onClick = { editingId = r.id }) }
+                    }
+                }
             }
-
-            if (candidates.isNotEmpty()) {
-                item {
-                    AppCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(tr("🔎 Parecen suscripciones", "🔎 Look like subscriptions"), fontWeight = FontWeight.SemiBold)
-                            Text(
-                                tr("Pagos que se repiten cada mes por un importe parecido. Añádelos para que se apunten solos.", "Payments that repeat every month for a similar amount. Add them so they're logged automatically."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            candidates.take(5).forEach { c ->
-                                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(c.merchant, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(
-                                            tr("${formatCents(c.amountCents)} el día ${c.dayOfMonth} · ${c.occurrences} pagos", "${formatCents(c.amountCents)} on day ${c.dayOfMonth} · ${c.occurrences} payments"),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    QuietButton(onClick = { vm.ignoreSubscription(c) }) { Text(tr("No", "No")) }
-                                    QuietButton(onClick = {
-                                        vm.addSubscription(c)
-                                        scope.launch { snackbar.showSnackbar(tr("${c.merchant} añadido a tus cargos fijos", "${c.merchant} added to your recurring charges")) }
-                                    }) { Text(tr("Añadir", "Add")) }
-                                }
-                            }
+            if (renewals.isNotEmpty()) item(key = "renewals") {
+                Section(
+                    tr("Próximas renovaciones", "Upcoming renewals"),
+                    hint = tr("Anuales y trimestrales de los próximos 60 días. Te avisamos una semana antes de cada anual, por si quieres darte de baja.", "Yearly and quarterly ones in the next 60 days. You get a reminder a week before each yearly one, in case you want to cancel."),
+                ) {
+                    TileGroup {
+                        renewals.forEach { r ->
+                            val due = LocalDate.ofEpochDay(r.nextDueEpochDay)
+                            ListTile(
+                                title = r.name,
+                                detail = when (val days = ChronoUnit.DAYS.between(today, due)) {
+                                    0L -> tr("Hoy", "Today")
+                                    1L -> tr("Mañana", "Tomorrow")
+                                    else -> tr("En $days días", "In $days days") + " · " + due.format(Lang.dateFormat("d 'de' MMMM", "d MMMM"))
+                                },
+                                value = formatCents(r.amountCents),
+                                valueDetail = Recurrence.periodLabel(r.frequency),
+                                onClick = { editingId = r.id },
+                            ) { MerchantBadge(r.name, r.categoryId?.let { categoryById[it] }) }
                         }
                     }
                 }
             }
-
-            if (recurring.isEmpty()) {
-                item {
-                    EmptyState(
-                        emoji = "🔁",
-                        title = tr("Todavía no tienes cargos fijos", "No recurring charges yet"),
-                        text = tr("Añade el alquiler, Netflix, Spotify o la cuota del coche y se apuntarán solos el día que toca.", "Add your rent, Netflix, Spotify or car payment and they'll be logged automatically on the due date."),
-                    )
-                }
-            }
-
-            itemsIndexed(sorted, key = { _, it -> it.id }) { i, r ->
-                Column(Modifier.grouped(i, sorted.size)) {
-                    RecurringRow(
-                        recurring = r,
-                        category = r.categoryId?.let { categoryById[it] },
-                        onClick = { editingId = r.id },
-                        onToggle = { vm.setRecurringActive(r, it) },
-                    )
+            if (stopped.isNotEmpty()) item(key = "stopped") {
+                Section(tr("En pausa", "Paused")) {
+                    TileGroup {
+                        stopped.forEach { r ->
+                            RecurringRow(r, r.categoryId?.let { categoryById[it] }, today, onClick = { editingId = r.id }, onResume = { vm.setRecurringActive(r, true) })
+                        }
+                    }
                 }
             }
         }
@@ -223,9 +173,10 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
         )
     }
 
-    editing?.let { r ->
+    editingId?.let { id -> recurring.firstOrNull { it.id == id } }?.let { r ->
         var history by remember(r.id) { mutableStateOf<RecurringHistory?>(null) }
         LaunchedEffect(r.id) { history = vm.recurringHistory(r.id) }
+        fun say(text: String) = scope.launch { snackbar.showSnackbar(text) }
         RecurringDialog(
             recurring = r,
             categories = expenseCategories,
@@ -238,12 +189,17 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
             onSkip = {
                 vm.skipNextCharge(r)
                 editingId = null
-                scope.launch { snackbar.showSnackbar(tr("Se ha saltado el cargo del ${LocalDate.ofEpochDay(r.nextDueEpochDay).shortLabel()}", "Skipped the charge on ${LocalDate.ofEpochDay(r.nextDueEpochDay).shortLabel()}")) }
+                say(tr("Se ha saltado el cargo del ${LocalDate.ofEpochDay(r.nextDueEpochDay).shortLabel()}", "Skipped the charge on ${LocalDate.ofEpochDay(r.nextDueEpochDay).shortLabel()}"))
             },
             onChargeNow = {
                 vm.chargeNow(r)
                 editingId = null
-                scope.launch { snackbar.showSnackbar(tr("Apuntado ${r.name}: ${formatCents(r.amountCents)}", "Logged ${r.name}: ${formatCents(r.amountCents)}")) }
+                say(tr("Apuntado ${r.name}: ${formatCents(r.amountCents)}", "Logged ${r.name}: ${formatCents(r.amountCents)}"))
+            },
+            onPause = {
+                vm.setRecurringActive(r, false)
+                editingId = null
+                say(tr("${r.name}, en pausa", "${r.name} paused"))
             },
         )
     }
@@ -253,81 +209,78 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
             categories = expenseCategories,
             incomeCategories = incomeCategories,
             onCreateCategory = vm::createCategory,
-            history = null,
             onDismiss = { creating = false },
             onSave = { vm.saveRecurring(it); creating = false },
-            onDelete = null,
-            onSkip = null,
-            onChargeNow = null,
         )
     }
 }
 
+/** Lo que suman al mes y al año, lo que viene en 30 días y, con ingresos fijos, lo que queda libre. */
 @Composable
-private fun RecurringRow(
-    recurring: RecurringExpense,
-    category: Category?,
-    onClick: () -> Unit,
-    onToggle: (Boolean) -> Unit,
-) {
-    val dim = if (recurring.active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MerchantBadge(recurring.name, category)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(recurring.name, fontWeight = FontWeight.Medium, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                Recurrence.describe(recurring),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                when {
-                    recurring.active -> tr("Próximo: ${Recurrence.nextLabel(recurring)}", "Next: ${Recurrence.nextLabel(recurring)}") + if (recurring.remindDayBefore) " · 🔔" else ""
-                    recurring.remainingCharges == 0 -> tr("Terminado", "Finished")
-                    else -> tr("En pausa", "Paused")
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (recurring.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun RecurringFigures(active: List<RecurringExpense>, today: LocalDate) {
+    val costs = active.filter { !it.isIncome }
+    val monthly = costs.sumOf { Recurrence.monthlyEquivalentCents(it) }
+    val next30 = today.plusDays(30).toEpochDay()
+    val upcoming = costs.filter { it.nextDueEpochDay <= next30 }.sumOf { it.amountCents }
+    val income = active.filter { it.isIncome }.sumOf { Recurrence.monthlyEquivalentCents(it) }
+    TileGroup {
+        HeroTile(tr("Gastos fijos al mes", "Recurring costs per month"), monthly, Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Text(tr("${formatCents(costs.sumOf { Recurrence.yearlyCents(it) })} al año", "${formatCents(costs.sumOf { Recurrence.yearlyCents(it) })} a year"), style = MaterialTheme.typography.labelLarge)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                (if (recurring.isIncome) "+" else "") + formatCents(recurring.amountCents),
-                fontWeight = FontWeight.SemiBold,
-                color = dim,
-            )
-            Text(
-                Recurrence.periodLabel(recurring.frequency),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        AppSwitch(
-            checked = recurring.active,
-            onCheckedChange = onToggle,
-            enabled = recurring.remainingCharges != 0,
+        val free = income - monthly
+        if (upcoming > 0) FigureTile(tr("Próximos 30 días", "Next 30 days"), null, formatCents(upcoming))
+        if (income > 0) FigureTile(
+            tr("Ingresos fijos", "Recurring income"),
+            if (free >= 0) tr("Te quedan ${formatCents(free)} libres al mes", "${formatCents(free)} left free per month") else tr("Faltan ${formatCents(-free)} para cubrirlos", "${formatCents(-free)} short"),
+            "+${formatCents(income)}", color = BudgetColors.ok,
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+/** Un cargo fijo: cuándo toca y cuánto es. Con [onResume], uno en pausa que se puede reanudar. */
+@Composable
+private fun RecurringRow(r: RecurringExpense, category: Category?, today: LocalDate, onClick: () -> Unit, onResume: (() -> Unit)? = null) {
+    val soon = r.active && r.nextDueEpochDay - today.toEpochDay() < 7
+    val finished = !r.active && r.remainingCharges == 0
+    ListTile(
+        title = r.name,
+        detail = listOfNotNull(
+            when {
+                r.active -> Recurrence.nextLabel(r, today)
+                finished -> tr("Terminado", "Finished")
+                else -> Recurrence.describe(r)
+            },
+            if (r.active && Recurrence.days(r.weekdays).size > 1) Recurrence.weekdaysLabel(r.weekdays) else null,
+            r.remainingCharges?.takeIf { r.active }?.let { if (it == 1) tr("queda 1", "1 left") else tr("quedan $it", "$it left") },
+            if (r.active && r.remindDayBefore) tr("con aviso", "with reminder") else null,
+        ).joinToString(" · "),
+        value = (if (r.isIncome) "+" else "") + formatCents(r.amountCents),
+        valueColor = when {
+            !r.active -> MaterialTheme.colorScheme.onSurfaceVariant
+            r.isIncome -> BudgetColors.ok
+            else -> Color.Unspecified
+        },
+        valueDetail = Recurrence.periodLabel(r.frequency),
+        titleColor = if (r.active) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+        detailColor = if (soon) MaterialTheme.colorScheme.primary else Color.Unspecified,
+        onClick = onClick,
+        trailing = onResume?.takeIf { !finished }?.let { resume -> { TonalButton(onClick = resume) { Text(tr("Reanudar", "Resume")) } } },
+    ) { MerchantBadge(r.name, category) }
+}
+
 @Composable
 private fun RecurringDialog(
     recurring: RecurringExpense?,
     categories: List<Category>,
     incomeCategories: List<Category>,
     onCreateCategory: (Category, (Long?) -> Unit) -> Unit,
-    history: RecurringHistory?,
     onDismiss: () -> Unit,
     onSave: (RecurringExpense) -> Unit,
-    onDelete: (() -> Unit)?,
-    onSkip: (() -> Unit)?,
-    onChargeNow: (() -> Unit)?,
+    history: RecurringHistory? = null,
+    onDelete: (() -> Unit)? = null,
+    onSkip: (() -> Unit)? = null,
+    onChargeNow: (() -> Unit)? = null,
+    onPause: (() -> Unit)? = null,
 ) {
     var isIncome by rememberSaveable { mutableStateOf(recurring?.isIncome ?: false) }
     var name by rememberSaveable { mutableStateOf(recurring?.name ?: "") }
@@ -348,30 +301,29 @@ private fun RecurringDialog(
         mutableStateOf(
             recurring?.remainingCharges?.takeIf { it > 0 }?.let {
                 Recurrence.lastCharge(LocalDate.ofEpochDay(recurring.nextDueEpochDay), it, recurring.frequency, recurring.dayOfMonth, recurring.weekdays)
-            }
+            },
         )
     }
-    var showEndPicker by rememberSaveable { mutableStateOf(false) }
     var remind by rememberSaveable { mutableStateOf(recurring?.remindDayBefore ?: false) }
-    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
 
     val amount = parseUserAmount(amountText)
+    val tooBig = amount != null && amount > MAX_AMOUNT_CENTS
     val weekdaysUsed = if (frequency == Frequency.WEEKLY) weekdays else 0
     val chargesByDate = endDate?.let { Recurrence.chargesUntil(date, it, frequency, date.dayOfMonth, weekdaysUsed) }
     val charges = if (endByDate) chargesByDate?.takeIf { it in 1..Recurrence.MAX_CHARGES } else chargesText.toIntOrNull()?.takeIf { it in 1..999 }
-    val canSave = amount != null && amount <= MAX_AMOUNT_CENTS && name.isNotBlank() && (!limited || charges != null)
+    val canSave = amount != null && !tooBig && name.isNotBlank() && (!limited || charges != null)
     val today = LocalDate.now()
     // Al editar, cambiar la fecha a una pasada volvería a apuntar cargos: se avisa.
     val dateChanged = recurring != null && date.toEpochDay() != recurring.nextDueEpochDay
 
     EditorSheet(
         title = when {
-                    recurring == null && isIncome -> tr("Nuevo ingreso fijo", "New recurring income")
-                    recurring == null -> tr("Nuevo cargo fijo", "New recurring charge")
-                    isIncome -> tr("Editar ingreso fijo", "Edit recurring income")
-                    else -> tr("Editar cargo fijo", "Edit recurring charge")
-                },
+            recurring == null && isIncome -> tr("Nuevo ingreso fijo", "New recurring income")
+            recurring == null -> tr("Nuevo cargo fijo", "New recurring charge")
+            isIncome -> tr("Editar ingreso fijo", "Edit recurring income")
+            else -> tr("Editar cargo fijo", "Edit recurring charge")
+        },
         onDismiss = onDismiss,
         primaryText = tr("Guardar", "Save"),
         primaryEnabled = canSave,
@@ -392,27 +344,46 @@ private fun RecurringDialog(
                     remindDayBefore = remind,
                     isIncome = isIncome,
                     active = if (remaining != null && remaining > 0) true else base.active || recurring == null,
-                )
+                ),
             )
         },
     ) {
-        val options = listOf(false to tr("Gasto", "Expense"), true to tr("Ingreso", "Income"))
         SegmentedTabs(
-            options.map { it.second },
-            selected = options.indexOfFirst { it.first == isIncome },
+            listOf(tr("Gasto", "Expense"), tr("Ingreso", "Income")),
+            selected = if (isIncome) 1 else 0,
             onSelect = { i ->
-                val picked = options[i].first
-                if (isIncome != picked) {
-                    isIncome = picked
+                if (isIncome != (i == 1)) {
+                    isIncome = i == 1
                     categoryId = null
                 }
             },
         )
-        Spacer(Modifier.height(8.dp))
+        if (history != null && history.count > 0) {
+            SheetNote(
+                if (history.count == 1) tr("Apuntado 1 vez · ${formatCents(history.totalCents)}", "Logged once · ${formatCents(history.totalCents)}")
+                else tr("Apuntado ${history.count} veces · ${formatCents(history.totalCents)} en total", "Logged ${history.count} times · ${formatCents(history.totalCents)} in total"),
+            )
+        }
+        AmountField(
+            value = amountText,
+            onValueChange = { amountText = it },
+            isError = (amountText.isNotEmpty() && amount == null) || tooBig,
+            supportingText = if (tooBig) tr("Importe demasiado alto", "Amount too high") else null,
+        )
+        AppField(
+            value = name,
+            onValueChange = { name = it.take(80) },
+            label = { Text(if (isIncome) tr("Nombre (ej. Nómina)", "Name (e.g. Salary)") else tr("Nombre (ej. Alquiler cochera)", "Name (e.g. Parking rent)")) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (recurring == null && !isIncome) {
-            Text(tr("Atajos", "Shortcuts"), style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                recurringTemplates.forEach { t ->
+            // Los más habituales, para no escribirlos: se desliza y se filtra con lo que se vaya poniendo
+            val query = Categorizer.normalize(name)
+            val offered = recurringTemplates.filter { t -> Categorizer.normalize(t.name).let { it != query && it.contains(query) } }
+            if (offered.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                offered.forEach { t ->
                     HintChip(
                         onClick = {
                             name = t.name
@@ -422,36 +393,9 @@ private fun RecurringDialog(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
-        if (history != null && history.count > 0) {
-            Text(
-                tr("Apuntado", "Logged") + " ${history.count} ${if (history.count == 1) tr("vez", "time") else tr("veces", "times")} · ${formatCents(history.totalCents)} " + tr("en total", "in total"),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(8.dp))
-        }
-        AppField(
-            value = name,
-            onValueChange = { name = it.take(80) },
-            label = { Text(if (isIncome) tr("Nombre (ej. Nómina)", "Name (e.g. Salary)") else tr("Nombre (ej. Alquiler cochera)", "Name (e.g. Parking rent)")) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        AppField(
-            value = amountText,
-            onValueChange = { amountText = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12) },
-            label = { Text(tr("Importe (${com.midinero.control.domain.Currencies.symbol()})", "Amount (${com.midinero.control.domain.Currencies.symbol()})")) },
-            singleLine = true,
-            isError = amountText.isNotEmpty() && amount == null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(tr("Frecuencia", "Frequency"), style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
+
+        FieldLabel(tr("Se repite", "Repeats"))
         SegmentedTabs(
             frequencyLabels.map { it.second },
             selected = frequencyLabels.indexOfFirst { it.first == frequency },
@@ -459,62 +403,33 @@ private fun RecurringDialog(
         )
         if (frequency == Frequency.WEEKLY) {
             Spacer(Modifier.height(8.dp))
-            Text(tr("Qué días de la semana", "Which days of the week"), style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                java.time.DayOfWeek.entries.forEach { d ->
-                    val bit = Recurrence.bit(d)
-                    val on = weekdays and bit != 0
-                    AppChip(
-                        selected = on,
-                        onClick = { weekdays = if (on) weekdays and bit.inv() else weekdays or bit },
-                        label = { Text(if (com.midinero.control.domain.Lang.english) d.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH) else listOf("L", "M", "X", "J", "V", "S", "D")[d.value - 1]) },
-                    )
-                }
-            }
-            Text(
+            WeekdayTiles(weekdays) { weekdays = it }
+            FieldHint(
                 if (weekdays == 0) tr("Sin elegir: una vez por semana, el mismo día que la fecha de abajo.", "None picked: once a week, on the same day as the date below.")
                 else tr("Se apunta cada ${Recurrence.weekdaysLabel(weekdays)}: ${Recurrence.timesPerWeek(frequency, weekdays)} veces por semana.", "Logged every ${Recurrence.weekdaysLabel(weekdays)}: ${Recurrence.timesPerWeek(frequency, weekdays)} times a week."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            if (recurring == null) tr("Fecha del primer cargo", "Date of the first charge") else tr("Fecha del próximo cargo", "Date of the next charge"),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        TonalButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-            Icon(AppIcons.Calendar, contentDescription = tr("Fecha", "Date"))
-            Spacer(Modifier.width(8.dp))
-            Text(date.shortLabel())
-        }
-        Text(
-            when {
-                date < today && (recurring == null || dateChanged) ->
-                    tr("Esa fecha ya ha pasado: se apuntarán también los cargos desde ese día hasta hoy.", "That date has passed: charges from that day until today will be logged too.")
-                else -> tr("Después se repetirá ", "Then it will repeat ") + when (frequency) {
-                    Frequency.WEEKLY -> if (weekdays != 0) tr("cada ${Recurrence.weekdaysLabel(weekdays)}.", "every ${Recurrence.weekdaysLabel(weekdays)}.") else tr("cada semana.", "every week.")
-                    Frequency.MONTHLY -> tr("el día ${date.dayOfMonth} de cada mes.", "on day ${date.dayOfMonth} of every month.")
-                    Frequency.QUARTERLY -> tr("cada 3 meses, el día ${date.dayOfMonth}.", "every 3 months, on day ${date.dayOfMonth}.")
-                    Frequency.YEARLY -> tr("cada año en la misma fecha.", "every year on the same date.")
-                }
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(tr("Tiene fin (cuotas o fecha)", "Has an end (instalments or date)"), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    tr("Para financiaciones o pagos a plazos", "For financing or payment plans"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            AppSwitch(checked = limited, onCheckedChange = { limited = it })
+        DateField(
+            if (recurring == null) tr("Primer cargo", "First charge") else tr("Próximo cargo", "Next charge"),
+            date, { date = it },
+        )
+        val past = date < today && (recurring == null || dateChanged)
+        FieldHint(
+            if (past) tr("Esa fecha ya ha pasado: se apuntarán también los cargos desde ese día hasta hoy.", "That date has passed: charges from that day until today will be logged too.")
+            else tr("Después se repetirá ", "Then it will repeat ") + when (frequency) {
+                Frequency.WEEKLY -> if (weekdays != 0) tr("cada ${Recurrence.weekdaysLabel(weekdays)}.", "every ${Recurrence.weekdaysLabel(weekdays)}.") else tr("cada semana.", "every week.")
+                Frequency.MONTHLY -> tr("el día ${date.dayOfMonth} de cada mes.", "on day ${date.dayOfMonth} of every month.")
+                Frequency.QUARTERLY -> tr("cada 3 meses, el día ${date.dayOfMonth}.", "every 3 months, on day ${date.dayOfMonth}.")
+                Frequency.YEARLY -> tr("cada año en la misma fecha.", "every year on the same date.")
+            },
+        )
+        TileGroup(Modifier.padding(top = 6.dp)) {
+            SheetSwitch(tr("Avisarme el día antes", "Remind me the day before"), null, remind) { remind = it }
+            SheetSwitch(tr("Tiene fin (cuotas o fecha)", "Has an end (instalments or date)"), tr("Para financiaciones o pagos a plazos", "For financing or payment plans"), limited) { limited = it }
         }
         if (limited) {
+            Spacer(Modifier.height(8.dp))
             SegmentedTabs(
                 listOf(tr("Cargos que quedan", "Charges left"), tr("Fecha de fin", "End date")),
                 selected = if (endByDate) 1 else 0,
@@ -527,18 +442,8 @@ private fun RecurringDialog(
             )
             Spacer(Modifier.height(8.dp))
             if (endByDate) {
-                TonalButton(onClick = { showEndPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(AppIcons.Calendar, contentDescription = tr("Fecha de fin", "End date"))
-                    Spacer(Modifier.width(8.dp))
-                    Text(endDate?.let { tr("Último cargo hasta el ${it.shortLabel()}", "Last charge by ${it.shortLabel()}") } ?: tr("Elegir la fecha de fin", "Choose the end date"))
-                }
-                if (endDate != null && chargesByDate == 0) {
-                    Text(
-                        tr("Esa fecha es anterior al primer cargo.", "That date is before the first charge."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                DateField(tr("Último cargo, como tarde", "Last charge, at the latest"), endDate, { endDate = it }, initial = endDate ?: date.plusMonths(3))
+                if (endDate != null && chargesByDate == 0) FieldHint(tr("Esa fecha es anterior al primer cargo.", "That date is before the first charge."), error = true)
             } else {
                 AppField(
                     value = chargesText,
@@ -552,80 +457,74 @@ private fun RecurringDialog(
             }
             if (charges != null) {
                 val last = Recurrence.lastCharge(date, charges, frequency, date.dayOfMonth, weekdaysUsed)
-                Text(
+                FieldHint(
                     listOfNotNull(
                         if (charges == 1) tr("Queda 1 cargo", "1 charge left") else tr("Quedan $charges cargos", "$charges charges left"),
                         tr("el último, el ${last.shortLabel()}", "the last on ${last.shortLabel()}"),
                         amount?.let { tr("total pendiente: ${formatCents(it * charges)}", "total pending: ${formatCents(it * charges)}") },
                     ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Avisarme el día antes", "Remind me the day before"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            AppSwitch(checked = remind, onCheckedChange = { remind = it })
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(tr("Categoría", "Category"), style = MaterialTheme.typography.labelLarge)
-        if (categoryId == null && !isIncome) {
-            Text(
-                tr("Si no eliges ninguna, MiDinero la intentará adivinar por el nombre.", "If you don't pick one, MiDinero will try to guess it from the name."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(4.dp))
+
+        FieldLabel(tr("Categoría", "Category"))
         CategoryPicker(if (isIncome) incomeCategories else categories, categoryId, onCreate = onCreateCategory, isIncome = isIncome) { categoryId = it }
-        Spacer(Modifier.height(8.dp))
+        if (categoryId == null && !isIncome) {
+            FieldHint(tr("Si no eliges ninguna, MiDinero la intentará adivinar por el nombre.", "If you don't pick one, MiDinero will try to guess it from the name."))
+        }
+        Spacer(Modifier.height(14.dp))
         AppField(
             value = note,
             onValueChange = { note = it.take(300) },
             label = { Text(tr("Nota (opcional)", "Note (optional)")) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
-        if (recurring != null && recurring.active) {
-            Spacer(Modifier.height(8.dp))
-            Row {
-                if (onChargeNow != null) QuietButton(onClick = onChargeNow) { Text(tr("Apuntar ya", "Log now")) }
-                if (onSkip != null) QuietButton(onClick = onSkip) { Text(tr("Saltar el próximo", "Skip the next one")) }
-            }
-        }
-        if (onDelete != null) {
-            QuietButton(onClick = { confirmDelete = true }) {
-                Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-
-    if (showDatePicker) {
-        DatePickerModal(
-            initial = date,
-            onDismiss = { showDatePicker = false },
-            onPicked = { date = it; showDatePicker = false },
-        )
-    }
-
-    if (showEndPicker) {
-        DatePickerModal(
-            initial = endDate ?: date.plusMonths(3),
-            onDismiss = { showEndPicker = false },
-            onPicked = { endDate = it; showEndPicker = false },
+        SheetActions(
+            buildList {
+                if (recurring?.active == true) {
+                    if (onChargeNow != null) add(SheetAction(AppIcons.CheckCircle, tr("Apuntar ya", "Log now"), onClick = onChargeNow))
+                    if (onSkip != null) add(SheetAction(AppIcons.Skip, tr("Saltar el próximo", "Skip the next one"), onClick = onSkip))
+                    if (onPause != null) add(SheetAction(AppIcons.Pause, tr("Pausar", "Pause"), onClick = onPause))
+                }
+                if (onDelete != null) add(SheetAction(AppIcons.Delete, tr("Eliminar", "Delete"), danger = true) { confirmDelete = true })
+            },
         )
     }
 
     if (confirmDelete && onDelete != null) {
-        AppDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(tr("¿Eliminar «${recurring?.name}»?", "Delete “${recurring?.name}”?")) },
-            text = { Text(tr("Dejará de apuntarse. Los cargos ya apuntados se conservan en Movimientos.", "It will stop being logged. Charges already logged stay in Transactions.")) },
-            confirmButton = {
-                QuietButton(onClick = { confirmDelete = false; onDelete() }) {
-                    Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+        ConfirmDialog(
+            title = tr("¿Eliminar «${recurring?.name}»?", "Delete “${recurring?.name}”?"),
+            text = tr("Dejará de apuntarse. Los cargos ya apuntados se conservan en Actividad.", "It will stop being logged. Charges already logged stay in Activity."),
+            onDismiss = { confirmDelete = false },
+            onConfirm = onDelete,
         )
+    }
+}
+
+/** Los siete días de la semana, para elegir varios. [mask] lleva un bit por día (ver [Recurrence.bit]). */
+@Composable
+private fun WeekdayTiles(mask: Int, onChange: (Int) -> Unit) {
+    val locale = Lang.locale
+    TileGrid(count = 7, columns = 7) { i, tile ->
+        val day = DayOfWeek.of(i + 1)
+        val bit = Recurrence.bit(day)
+        val on = mask and bit != 0
+        Tile(
+            tile.semantics {
+                selected = on
+                contentDescription = day.getDisplayName(TextStyle.FULL, locale)
+            },
+            onClick = { onChange(if (on) mask and bit.inv() else mask or bit) },
+            color = if (on) MaterialTheme.app.selected else MaterialTheme.controlSurface,
+        ) {
+            Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    if (Lang.english) day.getDisplayName(TextStyle.NARROW, locale) else listOf("L", "M", "X", "J", "V", "S", "D")[i],
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (on) MaterialTheme.app.onSelected else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
     }
 }
