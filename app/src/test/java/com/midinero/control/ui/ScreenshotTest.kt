@@ -1,193 +1,146 @@
 package com.midinero.control.ui
 
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
-import com.midinero.control.TestApp
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
-import java.util.zip.CRC32
-import java.util.zip.DeflaterOutputStream
 
-/**
- * Capturas de las pantallas principales con datos de ejemplo, en claro y en oscuro, para revisar el diseño.
- * Solo se ejecuta con SCREENSHOTS=1 (el CI lo activa fuera de main y sube las imágenes a la rama «screenshots»).
- */
-@OptIn(ExperimentalTestApi::class)
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = TestApp::class, qualifiers = "w393dp-h851dp-xhdpi")
-class ScreenshotTest {
+/** Recorrido en el móvil: la bienvenida, las cuatro pestañas tal como se ven y el editor. */
+abstract class PhoneTour(private val theme: String) : Screenshots() {
 
-    @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
-
-    private val dir = File("build/screenshots").apply { mkdirs() }
-
-    private fun shot(name: String) {
-        compose.mainClock.advanceTimeBy(2_000)
-        compose.waitForIdle()
-        runCatching {
-            // Se pinta la ventana a mano: captureToImage espera un fotograma que Robolectric no llega a dar.
-            // Se pintan todas las ventanas (la de la app y, encima, hojas y diálogos abiertos).
-            val main = compose.activity.window.decorView
-            val bitmap = android.graphics.Bitmap.createBitmap(main.width, main.height, android.graphics.Bitmap.Config.ARGB_8888)
-            compose.runOnUiThread {
-                val canvas = android.graphics.Canvas(bitmap)
-                val roots = runCatching {
-                    val global = Class.forName("android.view.WindowManagerGlobal")
-                    val instance = global.getMethod("getInstance").invoke(null)
-                    val field = global.getDeclaredField("mViews").apply { isAccessible = true }
-                    @Suppress("UNCHECKED_CAST")
-                    (field.get(instance) as List<android.view.View>).toList()
-                }.getOrDefault(listOf(main))
-                roots.filter { it.isShown && it.width > 0 }.ifEmpty { listOf(main) }.forEach { v ->
-                    val location = IntArray(2)
-                    v.getLocationOnScreen(location)
-                    canvas.save()
-                    canvas.translate(location[0].toFloat(), location[1].toFloat())
-                    v.draw(canvas)
-                    canvas.restore()
-                }
-            }
-            val pixels = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            File(dir, "$name.png").writeBytes(png(bitmap.width, bitmap.height, pixels))
-        }.onFailure { File(dir, "errores.txt").appendText("$name: ${it.stackTraceToString().take(3000)}\n\n") }
-    }
-
-    /** PNG mínimo (RGB de 8 bits) a partir de píxeles ARGB. */
-    private fun png(width: Int, height: Int, argb: IntArray): ByteArray {
-        val raw = ByteArrayOutputStream()
-        DeflaterOutputStream(raw).use { z ->
-            val row = ByteArray(1 + width * 3)
-            for (y in 0 until height) {
-                row[0] = 0
-                for (x in 0 until width) {
-                    val c = argb[y * width + x]
-                    row[1 + x * 3] = (c shr 16).toByte()
-                    row[2 + x * 3] = (c shr 8).toByte()
-                    row[3 + x * 3] = c.toByte()
-                }
-                z.write(row)
-            }
-        }
-        val out = ByteArrayOutputStream()
-        val data = DataOutputStream(out)
-        data.write(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10))
-        fun chunk(type: String, body: ByteArray) {
-            data.writeInt(body.size)
-            val typeBytes = type.toByteArray(Charsets.US_ASCII)
-            data.write(typeBytes)
-            data.write(body)
-            val crc = CRC32().apply { update(typeBytes); update(body) }
-            data.writeInt(crc.value.toInt())
-        }
-        val header = ByteArrayOutputStream().also { h ->
-            DataOutputStream(h).apply { writeInt(width); writeInt(height); write(byteArrayOf(8, 2, 0, 0, 0)) }
-        }.toByteArray()
-        chunk("IHDR", header)
-        chunk("IDAT", raw.toByteArray())
-        chunk("IEND", ByteArray(0))
-        return out.toByteArray()
-    }
-
-    /** Pulsa lo primero que tenga ese texto (o esa descripción), si existe. */
-    private fun tap(label: String): Boolean {
-        val matcher = (hasText(label) or hasContentDescription(label)) and hasClickAction()
-        if (runCatching { compose.waitUntilAtLeastOneExists(matcher, 3_000) }.isFailure) return false
-        compose.onAllNodes(matcher).onFirst().performClick()
-        compose.waitForIdle()
-        return true
-    }
-
-    private fun tour(theme: String) {
-        assumeTrue(System.getenv("SCREENSHOTS") == "1")
-        File(dir, "inicio-$theme.txt").writeText("Capturas en ${dir.absolutePath}\n")
-        compose.waitUntilAtLeastOneExists(hasText("Bienvenido a MiDinero"), 10_000)
+    @Test
+    fun recorrido() {
+        start()
         shot("${theme}_01_bienvenida")
         tap("Empezar la configuración")
         shot("${theme}_02_paso1")
         tap("Atrás")
-        tap("Probar con datos de ejemplo")
-        compose.waitUntilAtLeastOneExists(hasText("Estás viendo datos de ejemplo"), 15_000)
-        Thread.sleep(1_500)
+        enter()
         shot("${theme}_10_inicio")
-        runCatching {
-            compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst()
-                .performScrollToNode(hasText("Tu plan"))
-            shot("${theme}_11_inicio_abajo")
-            compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst()
-                .performScrollToNode(hasText("Buenos días") or hasText("Buenas tardes") or hasText("Buenas noches"))
+        screen("expenses", "${theme}_20_movimientos")
+        screen("stats", "${theme}_30_analisis")
+        screen("stats", "${theme}_31_calendario") { tap("Calendario") }
+        screen("stats", "${theme}_32_ano") { tap("Año") }
+        screen("more", "${theme}_40_mas")
+        screen("home", "${theme}_80_editor") { tap("Añadir gasto") }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class ScreenshotTest : PhoneTour("claro")
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h851dp-night-xhdpi")
+class DarkScreenshotTest : PhoneTour("oscuro")
+
+/** Todas las pantallas enteras (en una ventana muy alta), para revisarlas de una vez. */
+abstract class LongTour(private val theme: String, private val part: Int) : Screenshots() {
+
+    @Test
+    fun recorrido() {
+        start()
+        enter()
+        screens.filterIndexed { i, _ -> i % 2 == part }.forEach { (route, name) ->
+            screen(route, "${theme}_entera_$name") {
+                if ("calendario" in name) { tap("Calendario"); tap("Día 1:", prefix = true) }
+                if ("ano" in name) tap("Año")
+            }
         }
-        if (tap("Actividad")) shot("${theme}_20_movimientos")
-        if (tap("Análisis")) {
-            shot("${theme}_30_analisis")
-            if (tap("Año")) shot("${theme}_31_ano")
-            if (tap("Calendario")) shot("${theme}_32_calendario")
-        }
-        if (tap("Más")) shot("${theme}_40_mas")
-        runCatching {
-            compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(hasText("Tus comercios"))
-            if (tap("Tus comercios")) shot("${theme}_45_comercios")
-            compose.activity.onBackPressedDispatcher.onBackPressed()
-        }
-        if (tap("Fijos") || tap("Cargos fijos")) shot("${theme}_50_fijos")
-        compose.activity.onBackPressedDispatcher.onBackPressed()
-        if (tap("Límites")) shot("${theme}_60_limites")
-        compose.activity.onBackPressedDispatcher.onBackPressed()
-        if (tap("Inicio") && tap("Ajustes")) shot("${theme}_70_ajustes")
-        compose.activity.onBackPressedDispatcher.onBackPressed()
-        if (tap("Añadir gasto")) shot("${theme}_80_editor")
+    }
+
+    private companion object {
+        val screens = listOf(
+            "home" to "10_inicio", "expenses" to "20_actividad", "stats" to "30_analisis", "stats" to "31_calendario", "more" to "40_mas", "stats" to "32_ano",
+            "recurring" to "50_fijos", "limits" to "51_limites", "goals" to "52_metas", "trips" to "53_viajes", "trip/1" to "54_viaje",
+            "debts" to "55_deudas", "challenges" to "56_retos", "rules" to "57_reglas", "merchants" to "58_comercios", "categories" to "59_categorias",
+            "category/1" to "60_categoria", "merchant/mercadona" to "61_comercio", "panel/FUEL" to "62_combustible", "panel/ELECTRICITY" to "63_luz",
+            "vehicles" to "64_coches", "vehicle/1" to "65_coche", "homes" to "66_viviendas", "home/2" to "67_vivienda", "policies" to "68_seguros",
+            "methods" to "69_metodos", "profiles" to "70_perfiles", "compare" to "71_comparar", "search" to "72_buscar", "import" to "73_importar",
+            "help" to "74_ayuda", "settings" to "75_ajustes",
+        )
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h2300dp-xhdpi")
+class LongScreenshotATest : LongTour("claro", 0)
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h2300dp-xhdpi")
+class LongScreenshotBTest : LongTour("claro", 1)
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h2300dp-night-xhdpi")
+class LongDarkScreenshotATest : LongTour("oscuro", 0)
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h2300dp-night-xhdpi")
+class LongDarkScreenshotBTest : LongTour("oscuro", 1)
+
+/** Pantallas anchas: plegable abierto, tablet y móvil en horizontal. */
+@RunWith(RobolectricTestRunner::class)
+class WideScreenshotTest : Screenshots() {
+
+    private fun tour(device: String) {
+        start()
+        shot("${device}_01_bienvenida")
+        enter()
+        shot("${device}_10_inicio")
+        screen("expenses", "${device}_20_movimientos")
+        screen("stats", "${device}_30_analisis")
+        screen("more", "${device}_40_mas")
+        screen("limits", "${device}_51_limites")
+        screen("settings", "${device}_75_ajustes")
     }
 
     @Test
-    fun claro() = tour("claro")
+    @Config(qualifiers = "w768dp-h890dp-xhdpi")
+    fun plegable() = tour("plegable")
 
-    /** Tablet en horizontal: Inicio y Actividad lado a lado. */
     @Test
     @Config(qualifiers = "w1100dp-h720dp-land-mdpi")
-    fun tablet() {
-        assumeTrue(System.getenv("SCREENSHOTS") == "1")
-        compose.waitUntilAtLeastOneExists(hasText("Bienvenido a MiDinero"), 10_000)
-        tap("Probar con datos de ejemplo")
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Ajustes"), 15_000)
-        Thread.sleep(2_500)
-        shot("tablet_10_inicio")
+    fun tablet() = tour("tablet")
+
+    @Test
+    @Config(qualifiers = "w851dp-h393dp-land-xhdpi")
+    fun horizontal() = tour("horizontal")
+}
+
+/** Con la letra del sistema al 130 % y al 200 %, y en inglés, para ver que nada se corta ni se solapa. */
+@RunWith(RobolectricTestRunner::class)
+class TextScreenshotTest : Screenshots() {
+
+    private fun tour(name: String) {
+        shot("${name}_01_bienvenida")
+        enter()
+        shot("${name}_10_inicio")
+        screen("expenses", "${name}_20_movimientos")
+        screen("stats", "${name}_30_analisis")
+        screen("more", "${name}_40_mas")
+        screen("limits", "${name}_51_limites")
     }
 
-    /** Con la letra del sistema al 130 %, para ver que nada se corta ni se solapa. */
-    @Test
-    fun letraGrande() {
-        assumeTrue(System.getenv("SCREENSHOTS") == "1")
-        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+    private fun scaled(scale: Float, name: String) {
+        start()
+        org.robolectric.RuntimeEnvironment.setFontScale(scale)
         compose.activityRule.scenario.recreate()
-        compose.waitUntilAtLeastOneExists(hasText("Bienvenido a MiDinero"), 10_000)
-        shot("grande_01_bienvenida")
-        tap("Probar con datos de ejemplo")
-        // Con la letra grande el aviso de datos de ejemplo queda fuera de la pantalla: se espera a la cabecera
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Ajustes"), 15_000)
-        Thread.sleep(2_500)
-        shot("grande_10_inicio")
-        if (tap("Actividad")) shot("grande_20_movimientos")
-        if (tap("Análisis")) shot("grande_30_analisis")
-        if (tap("Más")) shot("grande_40_mas")
+        start()
+        tour(name)
     }
 
     @Test
-    @Config(qualifiers = "w393dp-h851dp-night-xhdpi")
-    fun oscuro() = tour("oscuro")
+    fun letraGrande() = scaled(1.3f, "grande")
+
+    @Test
+    fun letraEnorme() = scaled(2f, "enorme")
+
+    @Test
+    fun ingles() {
+        start()
+        app.prefs.language = "en"
+        com.midinero.control.domain.Lang.english = true
+        compose.activityRule.scenario.recreate()
+        start()
+        tour("ingles")
+    }
 }

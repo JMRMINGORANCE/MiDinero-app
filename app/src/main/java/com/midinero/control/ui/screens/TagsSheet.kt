@@ -13,9 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -43,10 +41,9 @@ fun TagsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     val totals by vm.tagTotals.collectAsState(initial = null)
     val categories by vm.expenseCategories.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    ModalBottomSheet(
+    AppSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding()) {
             val tag = selected?.let { k -> totals?.firstOrNull { it.key == k } }
@@ -56,7 +53,7 @@ fun TagsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f).asHeading(),
                 )
-                if (tag != null) TextButton(onClick = { selected = null }) { Text(tr("Todas", "All")) }
+                if (tag != null) QuietButton(onClick = { selected = null }) { Text(tr("Todas", "All")) }
             }
             if (tag == null) {
                 Text(

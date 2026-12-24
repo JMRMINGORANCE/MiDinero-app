@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.midinero.control.domain.CategoryNames
 import com.midinero.control.domain.tr
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,23 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,7 +86,7 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     val fixedIncome = recurring.filter { it.active && it.isIncome }.sumOf { Recurrence.monthlyEquivalentCents(it) }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyColumn(contentPadding = screenPadding(bottom = 96.dp, sides = 0.dp)) {
             item {
                 ScreenHeader(
                     tr("Cargos fijos", "Recurring"),
@@ -194,8 +182,8 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    TextButton(onClick = { vm.ignoreSubscription(c) }) { Text(tr("No", "No")) }
-                                    TextButton(onClick = {
+                                    QuietButton(onClick = { vm.ignoreSubscription(c) }) { Text(tr("No", "No")) }
+                                    QuietButton(onClick = {
                                         vm.addSubscription(c)
                                         scope.launch { snackbar.showSnackbar(tr("${c.merchant} añadido a tus cargos fijos", "${c.merchant} added to your recurring charges")) }
                                     }) { Text(tr("Añadir", "Add")) }
@@ -224,7 +212,6 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                         onClick = { editingId = r.id },
                         onToggle = { vm.setRecurringActive(r, it) },
                     )
-                    GroupDivider(i, sorted.size)
                 }
             }
         }
@@ -320,7 +307,7 @@ private fun RecurringRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Switch(
+        AppSwitch(
             checked = recurring.active,
             onCheckedChange = onToggle,
             enabled = recurring.remainingCharges != 0,
@@ -409,26 +396,24 @@ private fun RecurringDialog(
             )
         },
     ) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(false to tr("Gasto", "Expense"), true to tr("Ingreso", "Income")).forEachIndexed { i, (income, label) ->
-                SegmentedButton(
-                    selected = isIncome == income,
-                    onClick = {
-                        if (isIncome != income) {
-                            isIncome = income
-                            categoryId = null
-                        }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
-                ) { Text(label) }
-            }
-        }
+        val options = listOf(false to tr("Gasto", "Expense"), true to tr("Ingreso", "Income"))
+        SegmentedTabs(
+            options.map { it.second },
+            selected = options.indexOfFirst { it.first == isIncome },
+            onSelect = { i ->
+                val picked = options[i].first
+                if (isIncome != picked) {
+                    isIncome = picked
+                    categoryId = null
+                }
+            },
+        )
         Spacer(Modifier.height(8.dp))
         if (recurring == null && !isIncome) {
             Text(tr("Atajos", "Shortcuts"), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 recurringTemplates.forEach { t ->
-                    AssistChip(
+                    HintChip(
                         onClick = {
                             name = t.name
                             categoryId = categories.firstOrNull { CategoryNames.matches(it.name, t.categoryName) }?.id
@@ -447,7 +432,7 @@ private fun RecurringDialog(
             )
             Spacer(Modifier.height(8.dp))
         }
-        OutlinedTextField(
+        AppField(
             value = name,
             onValueChange = { name = it.take(80) },
             label = { Text(if (isIncome) tr("Nombre (ej. Nómina)", "Name (e.g. Salary)") else tr("Nombre (ej. Alquiler cochera)", "Name (e.g. Parking rent)")) },
@@ -455,7 +440,7 @@ private fun RecurringDialog(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = amountText,
             onValueChange = { amountText = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12) },
             label = { Text(tr("Importe (${com.midinero.control.domain.Currencies.symbol()})", "Amount (${com.midinero.control.domain.Currencies.symbol()})")) },
@@ -467,16 +452,11 @@ private fun RecurringDialog(
         Spacer(Modifier.height(12.dp))
         Text(tr("Frecuencia", "Frequency"), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            frequencyLabels.forEachIndexed { i, (f, label) ->
-                SegmentedButton(
-                    selected = frequency == f,
-                    onClick = { frequency = f },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = frequencyLabels.size),
-                    icon = {},
-                ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
-            }
-        }
+        SegmentedTabs(
+            frequencyLabels.map { it.second },
+            selected = frequencyLabels.indexOfFirst { it.first == frequency },
+            onSelect = { frequency = frequencyLabels[it].first },
+        )
         if (frequency == Frequency.WEEKLY) {
             Spacer(Modifier.height(8.dp))
             Text(tr("Qué días de la semana", "Which days of the week"), style = MaterialTheme.typography.labelLarge)
@@ -484,7 +464,7 @@ private fun RecurringDialog(
                 java.time.DayOfWeek.entries.forEach { d ->
                     val bit = Recurrence.bit(d)
                     val on = weekdays and bit != 0
-                    FilterChip(
+                    AppChip(
                         selected = on,
                         onClick = { weekdays = if (on) weekdays and bit.inv() else weekdays or bit },
                         label = { Text(if (com.midinero.control.domain.Lang.english) d.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH) else listOf("L", "M", "X", "J", "V", "S", "D")[d.value - 1]) },
@@ -503,8 +483,8 @@ private fun RecurringDialog(
             if (recurring == null) tr("Fecha del primer cargo", "Date of the first charge") else tr("Fecha del próximo cargo", "Date of the next charge"),
             style = MaterialTheme.typography.labelLarge,
         )
-        OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.DateRange, contentDescription = tr("Fecha", "Date"))
+        TonalButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(AppIcons.Calendar, contentDescription = tr("Fecha", "Date"))
             Spacer(Modifier.width(8.dp))
             Text(date.shortLabel())
         }
@@ -532,7 +512,7 @@ private fun RecurringDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = limited, onCheckedChange = { limited = it })
+            AppSwitch(checked = limited, onCheckedChange = { limited = it })
         }
         if (limited) {
             SegmentedTabs(
@@ -544,12 +524,11 @@ private fun RecurringDialog(
                     if (endByDate && endDate == null) chargesText.toIntOrNull()?.takeIf { it > 0 }?.let { endDate = Recurrence.lastCharge(date, it, frequency, date.dayOfMonth, weekdaysUsed) }
                     if (!endByDate) chargesByDate?.takeIf { it > 0 }?.let { chargesText = it.toString() }
                 },
-                track = MaterialTheme.colorScheme.surfaceContainerHigh,
             )
             Spacer(Modifier.height(8.dp))
             if (endByDate) {
-                OutlinedButton(onClick = { showEndPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.DateRange, contentDescription = tr("Fecha de fin", "End date"))
+                TonalButton(onClick = { showEndPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(AppIcons.Calendar, contentDescription = tr("Fecha de fin", "End date"))
                     Spacer(Modifier.width(8.dp))
                     Text(endDate?.let { tr("Último cargo hasta el ${it.shortLabel()}", "Last charge by ${it.shortLabel()}") } ?: tr("Elegir la fecha de fin", "Choose the end date"))
                 }
@@ -561,7 +540,7 @@ private fun RecurringDialog(
                     )
                 }
             } else {
-                OutlinedTextField(
+                AppField(
                     value = chargesText,
                     onValueChange = { chargesText = it.filter(Char::isDigit).take(3) },
                     label = { Text(tr("Cargos que quedan", "Charges left")) },
@@ -586,7 +565,7 @@ private fun RecurringDialog(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Avisarme el día antes", "Remind me the day before"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Switch(checked = remind, onCheckedChange = { remind = it })
+            AppSwitch(checked = remind, onCheckedChange = { remind = it })
         }
         Spacer(Modifier.height(8.dp))
         Text(tr("Categoría", "Category"), style = MaterialTheme.typography.labelLarge)
@@ -600,7 +579,7 @@ private fun RecurringDialog(
         Spacer(Modifier.height(4.dp))
         CategoryPicker(if (isIncome) incomeCategories else categories, categoryId, onCreate = onCreateCategory, isIncome = isIncome) { categoryId = it }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = note,
             onValueChange = { note = it.take(300) },
             label = { Text(tr("Nota (opcional)", "Note (optional)")) },
@@ -609,12 +588,12 @@ private fun RecurringDialog(
         if (recurring != null && recurring.active) {
             Spacer(Modifier.height(8.dp))
             Row {
-                if (onChargeNow != null) TextButton(onClick = onChargeNow) { Text(tr("Apuntar ya", "Log now")) }
-                if (onSkip != null) TextButton(onClick = onSkip) { Text(tr("Saltar el próximo", "Skip the next one")) }
+                if (onChargeNow != null) QuietButton(onClick = onChargeNow) { Text(tr("Apuntar ya", "Log now")) }
+                if (onSkip != null) QuietButton(onClick = onSkip) { Text(tr("Saltar el próximo", "Skip the next one")) }
             }
         }
         if (onDelete != null) {
-            TextButton(onClick = { confirmDelete = true }) {
+            QuietButton(onClick = { confirmDelete = true }) {
                 Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error)
             }
         }
@@ -637,16 +616,16 @@ private fun RecurringDialog(
     }
 
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Eliminar «${recurring?.name}»?", "Delete “${recurring?.name}”?")) },
             text = { Text(tr("Dejará de apuntarse. Los cargos ya apuntados se conservan en Movimientos.", "It will stop being logged. Charges already logged stay in Transactions.")) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) {
+                QuietButton(onClick = { confirmDelete = false; onDelete() }) {
                     Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }

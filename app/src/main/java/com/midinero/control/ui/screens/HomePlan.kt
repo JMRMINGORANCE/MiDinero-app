@@ -1,269 +1,144 @@
 package com.midinero.control.ui.screens
 
-import androidx.compose.material.icons.filled.AutoAwesome
-import com.midinero.control.domain.endMillis
-import com.midinero.control.domain.startMillis
-import com.midinero.control.ui.theme.Ink
-import com.midinero.control.ui.theme.Lime
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.FlightTakeoff
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.Bolt
-import kotlin.math.abs
-import com.midinero.control.ui.theme.parseHexColor
-import com.midinero.control.ui.theme.MoneyStyle
-import com.midinero.control.ui.theme.AppBrushes
-import com.midinero.control.domain.currentPeriod
-import com.midinero.control.domain.Lang
-import java.time.YearMonth
-import com.midinero.control.domain.MonthStats
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import com.midinero.control.domain.tr
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Search
-import com.midinero.control.domain.TripStats
-import com.midinero.control.domain.TripStatus
-import android.content.Intent
-import android.provider.Settings as AndroidSettings
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import com.midinero.control.domain.shortLabel
-import com.midinero.control.ui.LocalSnackbarHostState
-import kotlinx.coroutines.launch
-import java.time.LocalDate
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.midinero.control.domain.BudgetPace
-import com.midinero.control.domain.Budgets
-import com.midinero.control.domain.Split
-import com.midinero.control.domain.Tip
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import com.midinero.control.ui.PrivacyState
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.sp
 import com.midinero.control.data.Category
+import com.midinero.control.data.RecurringExpense
+import com.midinero.control.data.Trip
+import com.midinero.control.domain.PersonBalance
 import com.midinero.control.domain.Recurrence
+import com.midinero.control.domain.TripStats
+import com.midinero.control.domain.TripStatus
 import com.midinero.control.domain.formatCents
-import com.midinero.control.service.PaymentNotificationListener
-import com.midinero.control.ui.MainViewModel
-import com.midinero.control.ui.theme.BudgetColors
+import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.tr
+import com.midinero.control.ui.GoalWithProgress
+import com.midinero.control.ui.theme.AppIcons
+import com.midinero.control.ui.theme.MoneyStyle
+import com.midinero.control.ui.theme.Motif
+import java.time.LocalDate
 
-// Tarjetas de «Tu plan» en Inicio: cargos fijos, metas, viajes y cuentas con amigos.
+// «Tu plan» en Inicio: cada sección abre con su tesela de color y debajo lleva sus filas.
 
+/** Fila de «Tu plan»: distintivo, dos líneas, un importe y, si hace falta, una barra. */
 @Composable
-internal fun RecurringPlanCard(activeRecurring: List<com.midinero.control.data.RecurringExpense>, categoryById: Map<Long, Category>, onOpenRecurring: () -> Unit) {
-    val upcoming = activeRecurring.sortedBy { it.nextDueEpochDay }.take(3)
-    AppCard(onClick = onOpenRecurring, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Filled.Repeat, SectionColors.recurring, size = 34.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(tr("Cargos fijos", "Recurring"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(
-                    formatCents(activeRecurring.sumOf { Recurrence.monthlyEquivalentCents(it) }) + tr("/mes", "/month"),
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (upcoming.isEmpty()) {
-                Text(
-                    tr("Añade el alquiler, Netflix, Spotify… y se apuntarán solos cada mes.", "Add your rent, Netflix, Spotify… and they'll be logged automatically every month."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Text(
-                    tr("Próximos cargos", "Upcoming charges"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                upcoming.forEach { r ->
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MerchantBadge(r.name, r.categoryId?.let { categoryById[it] }, size = 34)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(r.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(Recurrence.nextLabel(r), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                        Text(formatCents(r.amountCents), style = MaterialTheme.typography.titleSmall.merge(MoneyStyle))
-                    }
-                }
-            }
-        }
-    }
-
-}
-
-@Composable
-internal fun GoalsPlanCard(goals: List<com.midinero.control.ui.GoalWithProgress>, onOpenGoals: () -> Unit) {
-    val activeGoals = goals.filter { !it.goal.archived }
-    AppCard(onClick = onOpenGoals, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Filled.EmojiEvents, SectionColors.goals, size = 34.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(tr("Metas de ahorro", "Savings goals"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (activeGoals.isNotEmpty()) {
-                    Text(formatCents(activeGoals.sumOf { it.progress.savedCents }), fontWeight = FontWeight.SemiBold)
-                }
-            }
-            if (activeGoals.isEmpty()) {
-                Text(
-                    tr("Aparta dinero para un viaje, el coche o un colchón de emergencias.", "Put money aside for a trip, a car or an emergency fund."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                activeGoals.take(3).forEach { g ->
-                    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${g.goal.emoji} ${g.goal.name}", modifier = Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "${(g.progress.ratio * 100).toInt().coerceAtMost(100)} %",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    RankBar(g.progress.ratio, MaterialTheme.colorScheme.primary, Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-    }
-
-}
-
-@Composable
-internal fun TripsPlanCard(trips: List<com.midinero.control.data.Trip>, tripTotals: Map<Long, Long>, onOpenTrips: () -> Unit, onOpenTrip: (Long) -> Unit) {
-    val today = LocalDate.now()
-    val current = trips.filter { TripStats.status(it, today) != TripStatus.FINISHED }
-        .sortedBy { it.startDay }
-        .take(2)
-    AppCard(onClick = onOpenTrips, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Filled.FlightTakeoff, SectionColors.trips, size = 34.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(tr("Viajes y eventos", "Trips and events"), fontWeight = FontWeight.SemiBold)
-            }
-            if (current.isEmpty()) {
-                Text(
-                    tr("¿Vacaciones o una boda a la vista? Dales su propio presupuesto.", "Holidays or a wedding coming up? Give them their own budget."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            current.forEach { t ->
-                val spent = tripTotals[t.id] ?: 0L
-                val budget = t.budgetCents
-                Row(
-                    Modifier.padding(top = 6.dp).clickable { onOpenTrip(t.id) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${t.emoji} ${t.name}", maxLines = 1, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (TripStats.status(t, today) == TripStatus.UPCOMING) tr("Empieza el ${LocalDate.ofEpochDay(t.startDay).shortLabel()}", "Starts on ${LocalDate.ofEpochDay(t.startDay).shortLabel()}") else tr("En curso", "In progress"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        formatCents(spent) + (budget?.let { " / ${formatCents(it)}" } ?: ""),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                if (budget != null && budget > 0) {
-                    val ratio = spent.toFloat() / budget
-                    RankBar(ratio, budgetColor(ratio), Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-    }
-
-}
-
-@Composable
-internal fun DebtsPlanCard(debtBalances: List<com.midinero.control.domain.PersonBalance>, onOpenDebts: () -> Unit) {
-    val owed = debtBalances.filter { it.balanceCents > 0 }.sumOf { it.balanceCents }
-    val owe = -debtBalances.filter { it.balanceCents < 0 }.sumOf { it.balanceCents }
-    AppCard(onClick = onOpenDebts, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Filled.Groups, SectionColors.debts, size = 34.dp)
+private fun PlanRow(
+    title: String,
+    detail: String,
+    amount: String?,
+    onClick: () -> Unit,
+    bar: (@Composable () -> Unit)? = null,
+    badge: @Composable () -> Unit,
+) {
+    Tile(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            badge()
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(tr("Cuentas con amigos", "Split with friends"), fontWeight = FontWeight.SemiBold)
-                Text(
-                    listOfNotNull(
-                        if (owed > 0) tr("Te deben ${formatCents(owed)}", "You're owed ${formatCents(owed)}") else null,
-                        if (owe > 0) tr("debes ${formatCents(owe)}", "you owe ${formatCents(owe)}") else null,
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (amount != null) Text(amount, style = MaterialTheme.typography.titleSmall.merge(MoneyStyle), modifier = Modifier.padding(start = 10.dp))
+                }
+                if (bar != null) { Column(Modifier.padding(top = 7.dp)) { bar() } }
             }
         }
+    }
+}
+
+@Composable
+private fun Emoji(text: String) = Text(text, fontSize = 22.sp, modifier = Modifier.widthIn(min = 34.dp))
+
+@Composable
+internal fun RecurringPlanCard(activeRecurring: List<RecurringExpense>, categoryById: Map<Long, Category>, onOpenRecurring: () -> Unit, modifier: Modifier = Modifier) {
+    TileGroup(modifier) {
+        SectionBanner(
+            AppIcons.Repeat, SectionColors.recurring, Motif.SAIL, tr("Cargos fijos", "Recurring"), onOpenRecurring,
+            value = if (activeRecurring.isEmpty()) null else formatCents(activeRecurring.sumOf { Recurrence.monthlyEquivalentCents(it) }) + tr("/mes", "/month"),
+            text = if (activeRecurring.isEmpty()) tr("Añade el alquiler, Netflix, Spotify… y se apuntarán solos cada mes.", "Add your rent, Netflix, Spotify… and they'll be logged automatically every month.") else null,
+        )
+        activeRecurring.sortedBy { it.nextDueEpochDay }.take(3).forEach { r ->
+            PlanRow(r.name, Recurrence.nextLabel(r), formatCents(r.amountCents), onOpenRecurring) {
+                MerchantBadge(r.name, r.categoryId?.let { categoryById[it] }, size = 38)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GoalsPlanCard(goals: List<GoalWithProgress>, onOpenGoals: () -> Unit, modifier: Modifier = Modifier) {
+    val active = goals.filter { !it.goal.archived }
+    TileGroup(modifier) {
+        SectionBanner(
+            AppIcons.Trophy, SectionColors.goals, Motif.FLOWER, tr("Metas de ahorro", "Savings goals"), onOpenGoals,
+            value = if (active.isEmpty()) null else formatCents(active.sumOf { it.progress.savedCents }),
+            text = if (active.isEmpty()) tr("Aparta dinero para un viaje, el coche o un colchón de emergencias.", "Put money aside for a trip, a car or an emergency fund.") else null,
+        )
+        active.take(3).forEach { g ->
+            PlanRow(
+                g.goal.name,
+                tr("${formatCents(g.progress.savedCents)} ahorrado", "${formatCents(g.progress.savedCents)} saved"),
+                "${(g.progress.ratio * 100).toInt().coerceAtMost(100)} %",
+                onOpenGoals,
+                bar = { RankBar(g.progress.ratio, SectionColors.goals) },
+            ) { Emoji(g.goal.emoji) }
+        }
+    }
+}
+
+@Composable
+internal fun TripsPlanCard(trips: List<Trip>, tripTotals: Map<Long, Long>, onOpenTrips: () -> Unit, onOpenTrip: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val today = LocalDate.now()
+    val current = trips.filter { TripStats.status(it, today) != TripStatus.FINISHED }.sortedBy { it.startDay }.take(2)
+    TileGroup(modifier) {
+        SectionBanner(
+            AppIcons.Plane, SectionColors.trips, Motif.PINWHEEL, tr("Viajes y eventos", "Trips and events"), onOpenTrips,
+            text = if (current.isEmpty()) tr("¿Vacaciones o una boda a la vista? Dales su propio presupuesto.", "Holidays or a wedding coming up? Give them their own budget.") else null,
+        )
+        current.forEach { t ->
+            val spent = tripTotals[t.id] ?: 0L
+            val budget = t.budgetCents?.takeIf { it > 0 }
+            val upcoming = TripStats.status(t, today) == TripStatus.UPCOMING
+            PlanRow(
+                t.name,
+                listOfNotNull(
+                    if (upcoming) tr("Empieza el ${LocalDate.ofEpochDay(t.startDay).shortLabel()}", "Starts on ${LocalDate.ofEpochDay(t.startDay).shortLabel()}") else tr("En curso", "In progress"),
+                    budget?.let { tr("de ${formatCents(it)}", "of ${formatCents(it)}") },
+                ).joinToString(" · "),
+                formatCents(spent),
+                { onOpenTrip(t.id) },
+                bar = budget?.let { b -> { BudgetBar(animatedRatio(spent.toFloat() / b), limitColor(spent.toFloat() / b), height = 8) } },
+            ) { Emoji(t.emoji) }
+        }
+    }
+}
+
+@Composable
+internal fun DebtsPlanCard(debtBalances: List<PersonBalance>, onOpenDebts: () -> Unit, modifier: Modifier = Modifier) {
+    val owed = debtBalances.filter { it.balanceCents > 0 }.sumOf { it.balanceCents }
+    val owe = -debtBalances.filter { it.balanceCents < 0 }.sumOf { it.balanceCents }
+    TileGroup(modifier) {
+        SectionBanner(
+            AppIcons.People, SectionColors.debts, Motif.SCALES, tr("Cuentas con amigos", "Split with friends"), onOpenDebts,
+            text = listOfNotNull(
+                if (owed > 0) tr("Te deben ${formatCents(owed)}", "You're owed ${formatCents(owed)}") else null,
+                if (owe > 0) tr("debes ${formatCents(owe)}", "you owe ${formatCents(owe)}") else null,
+            ).joinToString(" · ").replaceFirstChar { it.uppercase() },
+        )
     }
 }

@@ -55,7 +55,7 @@ fun MerchantsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMerchant: (Stri
     val list = ranking.orEmpty()
     val total = list.sumOf { it.totalCents }.coerceAtLeast(1)
 
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             ScreenHeader(
                 tr("Comercios", "Merchants"),

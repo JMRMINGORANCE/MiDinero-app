@@ -14,12 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +48,7 @@ fun ChallengesScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -84,11 +80,11 @@ fun ChallengesScreen(vm: MainViewModel, onBack: () -> Unit) {
         creating = false
     }
     deleting?.let { id ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { deleting = null },
             title = { Text(tr("¿Quitar este reto?", "Remove this challenge?")) },
-            confirmButton = { TextButton(onClick = { vm.deleteChallenge(id); deleting = null }) { Text(tr("Quitar", "Remove"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Cancelar", "Cancel")) } },
+            confirmButton = { QuietButton(onClick = { vm.deleteChallenge(id); deleting = null }) { Text(tr("Quitar", "Remove"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { QuietButton(onClick = { deleting = null }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -110,7 +106,7 @@ fun ChallengeCard(p: ChallengeProgress, categories: List<Category>, onDelete: ((
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                if (onDelete != null) TextButton(onClick = onDelete) { Text(tr("Quitar", "Remove")) }
+                if (onDelete != null) QuietButton(onClick = onDelete) { Text(tr("Quitar", "Remove")) }
             }
             Spacer(Modifier.height(8.dp))
             // En el límite de categoría, la barra muestra lo gastado: llenarla es malo
@@ -146,7 +142,7 @@ private fun NewChallengeDialog(categories: List<Category>, onDismiss: () -> Unit
     val needsCategory = type != ChallengeType.NO_SPEND_DAYS
     val target: Long? = if (type == ChallengeType.CATEGORY_CAP) parseUserAmount(number) else number.toLongOrNull()
     val valid = target != null && target > 0 && (type != ChallengeType.NO_SPEND_DAYS || target <= 31) && (!needsCategory || categoryId != null)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Nuevo reto", "New challenge")) },
         text = {
@@ -158,14 +154,14 @@ private fun NewChallengeDialog(categories: List<Category>, onDismiss: () -> Unit
                 )
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                     options.forEach { (t, label) ->
-                        FilterChip(selected = type == t, onClick = {
+                        AppChip(selected = type == t, onClick = {
                             type = t
                             number = when (t) { ChallengeType.NO_SPEND_DAYS -> "8"; ChallengeType.CATEGORY_CAP -> "60"; ChallengeType.CATEGORY_STREAK -> "7" }
                         }, label = { Text(label) })
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                AppField(
                     value = number,
                     onValueChange = { number = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(8) },
                     label = {
@@ -196,7 +192,7 @@ private fun NewChallengeDialog(categories: List<Category>, onDismiss: () -> Unit
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onCreate(type, target!!, categoryId.takeIf { needsCategory }) }, enabled = valid) { Text(tr("Crear", "Create")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar", "Cancel")) } },
+        confirmButton = { QuietButton(onClick = { onCreate(type, target!!, categoryId.takeIf { needsCategory }) }, enabled = valid) { Text(tr("Crear", "Create")) } },
+        dismissButton = { QuietButton(onClick = onDismiss) { Text(tr("Cancelar", "Cancel")) } },
     )
 }

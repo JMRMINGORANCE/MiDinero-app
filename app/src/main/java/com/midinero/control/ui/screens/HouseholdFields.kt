@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -144,13 +141,10 @@ fun DetailsFields(
     if (active.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             active.forEach { v ->
-                FilterChip(
+                AppChip(
                     selected = input.vehicleId == v.id,
                     onClick = { input.vehicleId = if (input.vehicleId == v.id) null else v.id },
                     label = { Text("${v.emoji} ${v.name}") },
-                    shape = CircleShape,
-                    colors = sheetChipColors(),
-                    border = null,
                 )
             }
         }
@@ -207,13 +201,10 @@ fun DetailsFields(
             Text(tr("Qué se le ha hecho", "What was done"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ServiceType.entries.forEach { t ->
-                    FilterChip(
+                    AppChip(
                         selected = t in input.services,
                         onClick = { input.services = if (t in input.services) input.services - t else input.services + t },
                         label = { Text("${t.emoji} ${t.label}") },
-                        shape = CircleShape,
-                        colors = sheetChipColors(),
-                        border = null,
                     )
                 }
             }
@@ -235,15 +226,13 @@ private fun NumberField(
     hint: String? = null,
 ) {
     Column(modifier) {
-        OutlinedTextField(
+        AppField(
             value = value,
             onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimals && (it == ',' || it == '.')) }.take(10)) },
             label = { Text(label) },
             singleLine = true,
             isError = value.isNotBlank() && parseQuantity(value) == null,
             keyboardOptions = KeyboardOptions(keyboardType = if (decimals) KeyboardType.Decimal else KeyboardType.Number),
-            shape = MaterialTheme.shapes.medium,
-            colors = softFieldColors(),
             modifier = Modifier.fillMaxWidth(),
             supportingText = hint?.let { { Text(it) } },
         )

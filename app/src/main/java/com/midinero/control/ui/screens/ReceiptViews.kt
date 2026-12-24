@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.domain.tr
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -14,9 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,10 +108,10 @@ fun ReceiptViewer(file: File, onDismiss: () -> Unit, onShare: (() -> Unit)?) {
                 Text(tr("Cargando…", "Loading…"), color = Color.White, modifier = Modifier.align(Alignment.Center))
             }
             Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(8.dp)) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = tr("Cerrar", "Close"), tint = Color.White) }
+                IconButton(onClick = onDismiss) { Icon(AppIcons.Close, contentDescription = tr("Cerrar", "Close"), tint = Color.White) }
                 Box(Modifier.weight(1f))
                 if (onShare != null) {
-                    IconButton(onClick = onShare) { Icon(Icons.Filled.Share, contentDescription = tr("Compartir ticket", "Share receipt"), tint = Color.White) }
+                    IconButton(onClick = onShare) { Icon(AppIcons.Share, contentDescription = tr("Compartir ticket", "Share receipt"), tint = Color.White) }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.ui.GoalsViewModel
 import com.midinero.control.domain.tr
@@ -20,21 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +65,7 @@ fun GoalsScreen(onBack: () -> Unit, vm: GoalsViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -108,7 +99,7 @@ fun GoalsScreen(onBack: () -> Unit, vm: GoalsViewModel = viewModel()) {
             }
             if (archived.isNotEmpty()) {
                 item {
-                    TextButton(onClick = { showArchived = !showArchived }) {
+                    QuietButton(onClick = { showArchived = !showArchived }) {
                         Text(if (showArchived) tr("Ocultar metas archivadas", "Hide archived goals") else tr("Ver metas archivadas (${archived.size})", "Show archived goals (${archived.size})"))
                     }
                 }
@@ -194,7 +185,7 @@ private fun GoalCard(g: GoalWithProgress, onContribute: (() -> Unit)?, onEdit: (
             }
             if (onContribute != null && !p.completed) {
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = onContribute) { Text(tr("Aportar", "Contribute")) }
+                AppButton(onClick = onContribute) { Text(tr("Aportar", "Contribute")) }
             }
         }
     }
@@ -229,12 +220,12 @@ private fun GoalDialog(
     ) {
         FlowRow {
             listOf("🎯", "✈️", "🏖️", "🚗", "🏠", "💍", "🎓", "🛟", "💻", "📱", "🎁", "👶").forEach { e ->
-                TextButton(onClick = { emoji = e }, modifier = Modifier.size(44.dp), contentPadding = PaddingValues(0.dp)) {
+                QuietButton(onClick = { emoji = e }, modifier = Modifier.size(44.dp), contentPadding = PaddingValues(0.dp)) {
                     Text(e, fontSize = if (e == emoji) 24.sp else 18.sp)
                 }
             }
         }
-        OutlinedTextField(
+        AppField(
             value = name,
             onValueChange = { name = it.take(60) },
             label = { Text(tr("Nombre (ej. Viaje a Japón)", "Name (e.g. Trip to Japan)")) },
@@ -242,7 +233,7 @@ private fun GoalDialog(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = targetText,
             onValueChange = { targetText = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12) },
             label = { Text(tr("Objetivo (${com.midinero.control.domain.Currencies.symbol()})", "Target (${com.midinero.control.domain.Currencies.symbol()})")) },
@@ -252,18 +243,18 @@ private fun GoalDialog(
         )
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Filled.DateRange, contentDescription = tr("Fecha límite", "Deadline"))
+            TonalButton(onClick = { pickDate = true }, modifier = Modifier.weight(1f)) {
+                Icon(AppIcons.Calendar, contentDescription = tr("Fecha límite", "Deadline"))
                 Spacer(Modifier.size(8.dp))
                 Text(deadline?.shortLabel() ?: tr("Sin fecha límite", "No deadline"))
             }
-            if (deadline != null) TextButton(onClick = { deadline = null }) { Text(tr("Quitar", "Remove")) }
+            if (deadline != null) QuietButton(onClick = { deadline = null }) { Text(tr("Quitar", "Remove")) }
         }
         if (onArchive != null) {
-            TextButton(onClick = onArchive) { Text(if (goal?.archived == true) tr("Desarchivar", "Unarchive") else tr("Archivar", "Archive")) }
+            QuietButton(onClick = onArchive) { Text(if (goal?.archived == true) tr("Desarchivar", "Unarchive") else tr("Archivar", "Archive")) }
         }
         if (onDelete != null) {
-            TextButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (pickDate) {
@@ -274,12 +265,12 @@ private fun GoalDialog(
         )
     }
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Eliminar «${goal?.name}»?", "Delete “${goal?.name}”?")) },
             text = { Text(tr("Se borrarán también sus aportaciones.", "Its contributions will also be deleted.")) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            confirmButton = { QuietButton(onClick = { confirmDelete = false; onDelete() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -303,17 +294,17 @@ private fun ContributionDialog(
         primaryEnabled = amount != null,
         onPrimary = { onSave(if (withdraw) -amount!! else amount!!, note.trim()) },
     ) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(false to tr("Aportar", "Contribute"), true to tr("Retirar", "Withdraw")).forEachIndexed { i, (w, label) ->
-                SegmentedButton(
-                    selected = withdraw == w,
-                    onClick = { withdraw = w },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
-                ) { Text(label) }
-            }
-        }
+        val options = listOf(false to tr("Aportar", "Contribute"), true to tr("Retirar", "Withdraw"))
+        SegmentedTabs(
+            options.map { it.second },
+            selected = options.indexOfFirst { it.first == withdraw },
+            onSelect = { i ->
+                val picked = options[i].first
+                withdraw = picked
+            },
+        )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = text,
             onValueChange = { text = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12) },
             label = { Text(tr("Importe (${com.midinero.control.domain.Currencies.symbol()})", "Amount (${com.midinero.control.domain.Currencies.symbol()})")) },
@@ -322,11 +313,11 @@ private fun ContributionDialog(
             modifier = Modifier.fillMaxWidth(),
         )
         g.progress.monthlyNeededCents?.let { needed ->
-            TextButton(onClick = { text = centsToInput(needed); withdraw = false }) {
+            QuietButton(onClick = { text = centsToInput(needed); withdraw = false }) {
                 Text(tr("Lo de este mes: ${formatCents(needed)}", "This month's amount: ${formatCents(needed)}"))
             }
         }
-        OutlinedTextField(
+        AppField(
             value = note,
             onValueChange = { note = it.take(100) },
             label = { Text(tr("Nota (opcional)", "Note (optional)")) },
@@ -347,7 +338,7 @@ private fun ContributionDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { onDeleteContribution(c) }) { Text(tr("Borrar", "Delete")) }
+                    QuietButton(onClick = { onDeleteContribution(c) }) { Text(tr("Borrar", "Delete")) }
                 }
             }
         }

@@ -20,17 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +58,7 @@ fun DebtsScreen(onBack: () -> Unit, vm: DebtsViewModel = viewModel()) {
     val iOwe = -balances.filter { it.balanceCents < 0 }.sumOf { it.balanceCents }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = screenPadding(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 ScreenHeader(
                     tr("Cuentas con amigos", "Split with friends"),
@@ -100,7 +93,7 @@ fun DebtsScreen(onBack: () -> Unit, vm: DebtsViewModel = viewModel()) {
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
-                            TextButton(onClick = { settling = b.person }) { Text(tr("Saldar", "Settle")) }
+                            QuietButton(onClick = { settling = b.person }) { Text(tr("Saldar", "Settle")) }
                         }
                         // Cada apunte se toca para corregirlo o borrarlo
                         debts.filter { it.settledAt == null && it.person.trim().equals(b.person, ignoreCase = true) }.forEach { d ->
@@ -146,12 +139,12 @@ fun DebtsScreen(onBack: () -> Unit, vm: DebtsViewModel = viewModel()) {
         )
     }
     settling?.let { person ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { settling = null },
             title = { Text(tr("¿Saldar con $person?", "Settle up with $person?")) },
             text = { Text(tr("Se marcarán como pagadas todas las cuentas pendientes con $person.", "All pending amounts with $person will be marked as paid.")) },
-            confirmButton = { TextButton(onClick = { vm.settlePerson(person); settling = null }) { Text(tr("Saldar", "Settle")) } },
-            dismissButton = { TextButton(onClick = { settling = null }) { Text(tr("Cancelar", "Cancel")) } },
+            confirmButton = { QuietButton(onClick = { vm.settlePerson(person); settling = null }) { Text(tr("Saldar", "Settle")) } },
+            dismissButton = { QuietButton(onClick = { settling = null }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -175,18 +168,18 @@ private fun DebtDialog(debt: Debt?, onDismiss: () -> Unit, onSave: (Debt) -> Uni
         },
     ) {
         Column {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(true to tr("Me debe", "Owes me"), false to tr("Le debo", "I owe")).forEachIndexed { i, (v, label) ->
-                    SegmentedButton(
-                        selected = theyOweMe == v,
-                        onClick = { theyOweMe = v },
-                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 2),
-                    ) { Text(label) }
-                }
-            }
+            val options = listOf(true to tr("Me debe", "Owes me"), false to tr("Le debo", "I owe"))
+            SegmentedTabs(
+                options.map { it.second },
+                selected = options.indexOfFirst { it.first == theyOweMe },
+                onSelect = { i ->
+                    val picked = options[i].first
+                    theyOweMe = picked
+                },
+            )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(person, { person = it.take(40) }, label = { Text(tr("Persona", "Person")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(
+            AppField(person, { person = it.take(40) }, label = { Text(tr("Persona", "Person")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            AppField(
                 amountText,
                 { amountText = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12) },
                 label = { Text(tr("Importe (${com.midinero.control.domain.Currencies.symbol()})", "Amount (${com.midinero.control.domain.Currencies.symbol()})")) },
@@ -194,10 +187,10 @@ private fun DebtDialog(debt: Debt?, onDismiss: () -> Unit, onSave: (Debt) -> Uni
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(note, { note = it.take(80) }, label = { Text(tr("Concepto (opcional)", "Description (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            AppField(note, { note = it.take(80) }, label = { Text(tr("Concepto (opcional)", "Description (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             if (onDelete != null) {
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onDelete) { Text(tr("Borrar este apunte", "Delete this entry"), color = MaterialTheme.colorScheme.error) }
+                QuietButton(onClick = onDelete) { Text(tr("Borrar este apunte", "Delete this entry"), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -223,7 +216,7 @@ fun ShareExpenseDialog(totalCents: Long, onDismiss: () -> Unit, onShare: (List<S
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            AppField(
                 peopleText,
                 { peopleText = it.take(200) },
                 label = { Text(tr("Con quién (ej. Ana, Luis y Marta)", "With whom (e.g. Ana, Luis and Marta)")) },

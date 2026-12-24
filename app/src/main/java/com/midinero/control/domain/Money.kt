@@ -33,6 +33,15 @@ val HIDDEN_AMOUNT: String get() = "•••• " + Currencies.symbol()
 fun formatCents(cents: Long): String =
     if (amountsHidden()) HIDDEN_AMOUNT else currencyFormat().format(cents / 100.0)
 
+/** Importe sin céntimos cuando son cero, para escalas y notas: «200 €», «12,50 €». */
+fun shortMoney(cents: Long): String {
+    val text = formatCents(cents)
+    return if (cents % 100 == 0L) text.replace(Regex("[.,]00(?=\\D|$)"), "") else text
+}
+
+/** Importe en euros enteros, para donde no cabe más: «58 €». */
+fun roundMoney(cents: Long): String = shortMoney(Math.floorDiv(cents + 50, 100L) * 100)
+
 /** Importe con signo para listas: «−12,50 €» un gasto, «+12,50 €» un ingreso o una devolución. */
 fun signedAmount(e: com.midinero.control.data.Expense): String =
     if (e.isIncome || e.isRefund) "+" + formatCents(kotlin.math.abs(e.amountCents)) else "−" + formatCents(e.amountCents)

@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,19 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,7 +78,7 @@ fun PoliciesScreen(onBack: () -> Unit, hvm: HouseholdViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -152,7 +144,7 @@ fun PoliciesScreen(onBack: () -> Unit, hvm: HouseholdViewModel = viewModel()) {
                             )
                             if (active) {
                                 Spacer(Modifier.height(6.dp))
-                                Button(onClick = { renewingId = p.id }, shape = CircleShape) { Text(tr("Apuntar renovación", "Log renewal")) }
+                                AppButton(onClick = { renewingId = p.id }) { Text(tr("Apuntar renovación", "Log renewal")) }
                             }
                         }
                     }
@@ -180,7 +172,7 @@ private fun RenewDialog(policy: Policy, last: PolicyPrice?, onDismiss: () -> Uni
     var note by rememberSaveable { mutableStateOf("") }
     val cents = parseUserAmount(amount)?.takeIf { it > 0 }
     val next = LocalDate.ofEpochDay(policy.renewalEpochDay).plusYears(1)
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Renovar «${policy.name}»", "Renew “${policy.name}”")) },
         text = {
@@ -191,7 +183,7 @@ private fun RenewDialog(policy: Policy, last: PolicyPrice?, onDismiss: () -> Uni
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                AppField(
                     value = amount, onValueChange = { amount = it.take(12) },
                     label = { Text(tr("Precio nuevo (al año)", "New price (per year)")) },
                     suffix = { Text(com.midinero.control.domain.Currencies.symbol()) },
@@ -208,7 +200,7 @@ private fun RenewDialog(policy: Policy, last: PolicyPrice?, onDismiss: () -> Uni
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                AppField(
                     value = note, onValueChange = { note = it.take(120) },
                     label = { Text(tr("Nota (opcional)", "Note (optional)")) },
                     placeholder = { Text(tr("Ej.: negociado, otra compañía…", "E.g. haggled, new company…")) },
@@ -216,8 +208,8 @@ private fun RenewDialog(policy: Policy, last: PolicyPrice?, onDismiss: () -> Uni
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(cents!!, note) }, enabled = cents != null) { Text(tr("Guardar", "Save")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar", "Cancel")) } },
+        confirmButton = { QuietButton(onClick = { onConfirm(cents!!, note) }, enabled = cents != null) { Text(tr("Guardar", "Save")) } },
+        dismissButton = { QuietButton(onClick = onDismiss) { Text(tr("Cancelar", "Cancel")) } },
     )
 }
 
@@ -269,29 +261,29 @@ private fun PolicyEditor(
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PolicyType.entries.forEach { t ->
-                FilterChip(selected = type == t.name, onClick = { type = t.name }, label = { Text("${t.emoji} ${t.label}") }, shape = CircleShape, colors = sheetChipColors(), border = null)
+                AppChip(selected = type == t.name, onClick = { type = t.name }, label = { Text("${t.emoji} ${t.label}") })
             }
         }
-        OutlinedTextField(
+        AppField(
             value = name, onValueChange = { name = it.take(50) }, label = { Text(tr("Nombre", "Name")) },
             placeholder = { Text(tr("Ej.: Seguro del León, Hogar…", "E.g. León insurance, Home…")) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = company, onValueChange = { company = it.take(50) }, label = { Text(tr("Compañía (opcional)", "Company (optional)")) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            AppField(
                 value = policyNumber, onValueChange = { policyNumber = it.take(40) }, label = { Text(tr("Nº de póliza", "Policy number")) },
                 singleLine = true, modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
             )
-            OutlinedTextField(
+            AppField(
                 value = phone, onValueChange = { phone = it.filter { c -> c.isDigit() || c in "+ ()-" }.take(20) }, label = { Text(tr("Teléfono", "Phone")) },
                 placeholder = { Text(tr("Partes y asistencia", "Claims and assistance")) },
                 singleLine = true, modifier = Modifier.weight(1f),
@@ -306,20 +298,20 @@ private fun PolicyEditor(
             if (assets.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     assets.forEach { v ->
-                        FilterChip(selected = vehicleId == v.id, onClick = { vehicleId = if (vehicleId == v.id) null else v.id }, label = { Text("${v.emoji} ${v.name}") }, shape = CircleShape, colors = sheetChipColors(), border = null)
+                        AppChip(selected = vehicleId == v.id, onClick = { vehicleId = if (vehicleId == v.id) null else v.id }, label = { Text("${v.emoji} ${v.name}") })
                     }
                 }
             }
             if (vehicleId == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
+                    AppField(
                         value = newAssetName, onValueChange = { newAssetName = it.take(40) },
                         label = { Text(if (home) tr("Añadir vivienda", "Add home") else tr("Añadir coche", "Add car")) },
                         placeholder = { Text(if (home) tr("Ej.: Piso", "E.g. Flat") else tr("Ej.: León", "E.g. León")) },
                         singleLine = true, modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
-                    TextButton(
+                    QuietButton(
                         onClick = {
                             val v = if (home) Vehicle(name = newAssetName.trim(), emoji = "🏠", kind = Vehicle.KIND_HOME, oilReminderMonths = null)
                                 else Vehicle(name = newAssetName.trim())
@@ -332,19 +324,18 @@ private fun PolicyEditor(
             }
         }
         FieldLabel(tr("Vencimiento", "Renewal date"))
-        FilterChip(
+        AppChip(
             selected = false, onClick = { pickingDate = true },
             label = { Text(LocalDate.ofEpochDay(renewal).format(longDate)) },
-            leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null) },
-            shape = CircleShape, colors = sheetChipColors(), border = null,
+            leadingIcon = { Icon(AppIcons.CalendarCheck, contentDescription = null) },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            AppField(
                 value = notice, onValueChange = { notice = it.filter(Char::isDigit).take(3) },
                 label = { Text(tr("Avisar días antes", "Remind days before")) }, isError = noticeDays == null,
                 singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
-            OutlinedTextField(
+            AppField(
                 value = cancel, onValueChange = { cancel = it.filter(Char::isDigit).take(3) },
                 label = { Text(tr("Plazo de baja (días)", "Notice to cancel (days)")) }, isError = cancelDays == null,
                 singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -356,7 +347,7 @@ private fun PolicyEditor(
         )
         if (policy == null) {
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            AppField(
                 value = price, onValueChange = { price = it.take(12) },
                 label = { Text(tr("Precio actual al año (opcional)", "Current yearly price (optional)")) },
                 suffix = { Text(com.midinero.control.domain.Currencies.symbol()) },
@@ -381,13 +372,13 @@ private fun PolicyEditor(
                         if (extra.isNotEmpty()) Text(extra.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(formatCents(h.amountCents), fontWeight = FontWeight.SemiBold)
-                    TextButton(onClick = { deletingPrice = h }) { Text(tr("Quitar", "Remove")) }
+                    QuietButton(onClick = { deletingPrice = h }) { Text(tr("Quitar", "Remove")) }
                 }
             }
-            if (onRenew != null) TextButton(onClick = onRenew) { Text(tr("Apuntar renovación", "Log renewal")) }
+            if (onRenew != null) QuietButton(onClick = onRenew) { Text(tr("Apuntar renovación", "Log renewal")) }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = note, onValueChange = { note = it.take(200) }, label = { Text(tr("Nota (opcional)", "Note (optional)")) },
             placeholder = { Text(tr("Nº de póliza, teléfono…", "Policy number, phone…")) }, modifier = Modifier.fillMaxWidth(),
         )
@@ -398,29 +389,29 @@ private fun PolicyEditor(
                     Text(tr("Archivado", "Archived"))
                     Text(tr("Ya no lo tienes: no avisa", "You no longer have it: no reminders"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = archived, onCheckedChange = { archived = it })
+                AppSwitch(checked = archived, onCheckedChange = { archived = it })
             }
-            TextButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar seguro", "Delete policy"), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar seguro", "Delete policy"), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (pickingDate) {
         DatePickerModal(LocalDate.ofEpochDay(renewal), onDismiss = { pickingDate = false }) { d -> renewal = d.toEpochDay(); pickingDate = false }
     }
     deletingPrice?.let { p ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { deletingPrice = null },
             title = { Text(tr("¿Quitar el precio de ${formatCents(p.amountCents)}?", "Remove the ${formatCents(p.amountCents)} price?")) },
-            confirmButton = { TextButton(onClick = { hvm.deletePolicyPrice(p); deletingPrice = null }) { Text(tr("Quitar", "Remove"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deletingPrice = null }) { Text(tr("Cancelar", "Cancel")) } },
+            confirmButton = { QuietButton(onClick = { hvm.deletePolicyPrice(p); deletingPrice = null }) { Text(tr("Quitar", "Remove"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { QuietButton(onClick = { deletingPrice = null }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
     if (confirmDelete && policy != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Eliminar «${policy.name}»?", "Delete “${policy.name}”?")) },
             text = { Text(tr("Se borran también sus precios. Los pagos que apuntaste como gastos no se tocan.", "Its prices are deleted too. Payments you logged as expenses aren't touched.")) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; hvm.deletePolicy(policy); onDismiss() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            confirmButton = { QuietButton(onClick = { confirmDelete = false; hvm.deletePolicy(policy); onDismiss() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -439,16 +430,16 @@ private fun PolicyContact(p: Policy) {
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (p.policyNumber.isNotBlank()) {
-            FilterChip(selected = false, onClick = { copy(tr("Nº de póliza", "Policy number"), p.policyNumber) }, label = { Text("📄 ${p.policyNumber}") }, shape = CircleShape, colors = pillChipColors(), border = null)
+            AppChip(selected = false, onClick = { copy(tr("Nº de póliza", "Policy number"), p.policyNumber) }, label = { Text("📄 ${p.policyNumber}") })
         }
         if (p.phone.isNotBlank()) {
-            FilterChip(selected = false, onClick = { copy(tr("Teléfono", "Phone"), p.phone) }, label = { Text("📞 ${p.phone}") }, shape = CircleShape, colors = pillChipColors(), border = null)
-            FilterChip(
+            AppChip(selected = false, onClick = { copy(tr("Teléfono", "Phone"), p.phone) }, label = { Text("📞 ${p.phone}") })
+            AppChip(
                 selected = false,
                 onClick = {
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + p.phone.filter { it.isDigit() || it == '+' }))) }
                 },
-                label = { Text(tr("Llamar", "Call")) }, shape = CircleShape, colors = pillChipColors(), border = null,
+                label = { Text(tr("Llamar", "Call")) },
             )
         }
     }

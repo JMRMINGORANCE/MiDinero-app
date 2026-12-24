@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,10 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Event
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,7 +85,7 @@ fun CompareScreen(onBack: () -> Unit, onOpenCategory: (Long) -> Unit, hvm: House
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+        contentPadding = screenPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
@@ -109,10 +106,10 @@ fun CompareScreen(onBack: () -> Unit, onOpenCategory: (Long) -> Unit, hvm: House
                             tr("Este mes", "This month") to DateRange.month(YearMonth.from(today)),
                             tr("12 meses", "12 months") to DateRange(today.withDayOfMonth(1).minusMonths(11), today),
                         ).forEach { (label, r) ->
-                            FilterChip(
+                            AppChip(
                                 selected = a == r,
                                 onClick = { aStart = r.start.toEpochDay(); aEnd = r.end.toEpochDay(); selectedBar = null },
-                                label = { Text(label) }, shape = CircleShape, colors = pillChipColors(), border = null,
+                                label = { Text(label) },
                             )
                         }
                     }
@@ -127,7 +124,7 @@ fun CompareScreen(onBack: () -> Unit, onOpenCategory: (Long) -> Unit, hvm: House
                             CompareWith.CUSTOM to tr("Otras fechas", "Other dates"),
                             CompareWith.NONE to tr("Nada", "Nothing"),
                         ).forEach { (w, label) ->
-                            FilterChip(selected = compareWith == w, onClick = { compareWith = w; selectedBar = null }, label = { Text(label) }, shape = CircleShape, colors = pillChipColors(), border = null)
+                            AppChip(selected = compareWith == w, onClick = { compareWith = w; selectedBar = null }, label = { Text(label) })
                         }
                     }
                     if (compareWith == CompareWith.CUSTOM) {
@@ -141,11 +138,11 @@ fun CompareScreen(onBack: () -> Unit, onOpenCategory: (Long) -> Unit, hvm: House
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = categoryId == null, onClick = { categoryId = null }, label = { Text(tr("Todas", "All")) }, shape = CircleShape, colors = pillChipColors(), border = null)
+                AppChip(selected = categoryId == null, onClick = { categoryId = null }, label = { Text(tr("Todas", "All")) })
                 usedCategories.forEach { c ->
-                    FilterChip(
+                    AppChip(
                         selected = categoryId == c.id, onClick = { categoryId = if (categoryId == c.id) null else c.id; selectedBar = null },
-                        label = { Text("${c.emoji} ${c.name}") }, shape = CircleShape, colors = pillChipColors(), border = null,
+                        label = { Text("${c.emoji} ${c.name}") },
                     )
                 }
             }
@@ -237,11 +234,10 @@ fun CompareScreen(onBack: () -> Unit, onOpenCategory: (Long) -> Unit, hvm: House
 private fun DateRow(label: String, date: LocalDate, onClick: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(64.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FilterChip(
+        AppChip(
             selected = false, onClick = onClick,
             label = { Text(date.format(Lang.dateFormat("d MMM yyyy"))) },
-            leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null) },
-            shape = CircleShape, colors = pillChipColors(), border = null,
+            leadingIcon = { Icon(AppIcons.CalendarCheck, contentDescription = null) },
         )
     }
 }

@@ -23,9 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,7 +89,7 @@ fun MeterScreen(kind: TrackerKind, vm: MainViewModel, onBack: () -> Unit, hvm: H
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -255,7 +253,7 @@ private fun MeterChart(
     val labels = chartMonths.map { it.atDay(1).format(monthFormat).take(3) }
     AppCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            SegmentedTabs(modes, mode, onMode, track = MaterialTheme.colorScheme.surfaceContainerHigh)
+            SegmentedTabs(modes, mode, onMode)
             Spacer(Modifier.height(12.dp))
             BarChart(
                 values = values,
@@ -320,13 +318,13 @@ private fun ElectricityCard(months: List<MeterMonth>, context: Context) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
+                TonalButton(onClick = {
                     val text = Meters.electricitySummary(months)
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     clipboard?.setPrimaryClip(ClipData.newPlainText("MiDinero", text))
                     Toast.makeText(context, tr("Resumen copiado", "Summary copied"), Toast.LENGTH_SHORT).show()
                 }) { Text(tr("Copiar resumen", "Copy summary")) }
-                TextButton(onClick = {
+                QuietButton(onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.luzfija.es")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         .onFailure { Toast.makeText(context, tr("No hay navegador para abrirlo", "No browser to open it"), Toast.LENGTH_SHORT).show() }
                 }) { Text(tr("Abrir luzfija.es", "Open luzfija.es")) }

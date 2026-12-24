@@ -1,7 +1,6 @@
 package com.midinero.control.ui.screens
 
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.Today
+import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.domain.lengthInDays
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.midinero.control.domain.tr
@@ -19,12 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +71,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     val limitsSum = withLimit.sumOf { it.monthlyLimitCents ?: 0L }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyColumn(contentPadding = screenPadding(bottom = 96.dp, sides = 0.dp)) {
             item {
                 ScreenHeader(
                     tr("Límites de gasto", "Spending limits"),
@@ -96,7 +92,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Presupuesto total del mes", "Total monthly budget"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            Icon(Icons.Filled.Edit, contentDescription = tr("Editar presupuesto", "Edit budget"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(AppIcons.Edit, contentDescription = tr("Editar presupuesto", "Edit budget"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (monthlyBudget > 0) {
                             val carried = rollover[null] ?: 0L
@@ -129,14 +125,14 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
             item {
                 AppCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     MenuRow(
-                        Icons.Filled.Autorenew, SectionColors.limits,
+                        AppIcons.Renew, SectionColors.limits,
                         tr("Arrastrar lo que sobra", "Carry over what's left"),
                         tr("Lo que no gastes de un límite este mes se suma al del mes que viene.", "Whatever you don't spend of a limit this month is added to next month's."),
                         onClick = { vm.prefs.rolloverEnabled = !rolloverOn },
-                        trailing = { androidx.compose.material3.Switch(checked = rolloverOn, onCheckedChange = { vm.prefs.rolloverEnabled = it }) },
+                        trailing = { AppSwitch(checked = rolloverOn, onCheckedChange = { vm.prefs.rolloverEnabled = it }) },
                     )
                     MenuRow(
-                        Icons.Filled.Today, SectionColors.limits,
+                        AppIcons.CalendarCheck, SectionColors.limits,
                         tr("Presupuesto diario fijo", "Fixed daily budget"),
                         if (monthlyBudget > 0) tr(
                             "El presupuesto del mes a partes iguales por día (${formatCents(monthlyBudget / month.lengthInDays())} al día). Lo que no gastes un día pasa al siguiente; si te pasas, se resta. Se ve en Inicio, el widget «Hoy puedes gastar» y el reloj.",
@@ -146,7 +142,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                             "Set a monthly budget to split it per day: whatever you don't spend one day goes to the next.",
                         ),
                         onClick = { vm.prefs.fixedDailyBudget = !fixedDaily },
-                        trailing = { androidx.compose.material3.Switch(checked = fixedDaily, onCheckedChange = { vm.prefs.fixedDailyBudget = it }) },
+                        trailing = { AppSwitch(checked = fixedDaily, onCheckedChange = { vm.prefs.fixedDailyBudget = it }) },
                     )
                 }
             }
@@ -155,7 +151,6 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                 itemsIndexed(withLimit, key = { _, it -> it.id }) { i, cat ->
                     Column(Modifier.grouped(i, withLimit.size)) {
                         LimitRow(cat, totalByCategory[cat.id] ?: 0L, compliance[cat.id], null, rollover[cat.id] ?: 0L) { editingId = cat.id }
-                        GroupDivider(i, withLimit.size)
                     }
                 }
             }
@@ -164,7 +159,6 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                 itemsIndexed(withoutLimit, key = { _, it -> it.id }) { i, cat ->
                     Column(Modifier.grouped(i, withoutLimit.size)) {
                         LimitRow(cat, totalByCategory[cat.id] ?: 0L, null, suggestions[cat.id]) { editingId = cat.id }
-                        GroupDivider(i, withoutLimit.size)
                     }
                 }
             }
@@ -178,13 +172,12 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
                         CategoryBadge(cat)
                         Spacer(Modifier.width(16.dp))
                         Text(cat.name, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                        Icon(Icons.Filled.Edit, contentDescription = tr("Editar ${cat.name}", "Edit ${cat.name}"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(AppIcons.Edit, contentDescription = tr("Editar ${cat.name}", "Edit ${cat.name}"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    GroupDivider(i, incomeCategories.size)
                 }
             }
             item {
-                TextButton(onClick = { creatingIncome = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                QuietButton(onClick = { creatingIncome = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(tr("+ Nueva categoría de ingresos", "+ New income category"))
                 }
             }
@@ -257,12 +250,12 @@ private fun BudgetDialog(current: Long, suggestion: Long?, onDismiss: () -> Unit
             Spacer(Modifier.height(8.dp))
             AmountField(value = text, onValueChange = { text = it }, isError = text.isNotBlank() && amount == null)
             if (suggestion != null) {
-                TextButton(onClick = { text = centsToInput(suggestion) }) {
+                QuietButton(onClick = { text = centsToInput(suggestion) }) {
                     Text(tr("Usar lo que sueles gastar: ${formatCents(suggestion)}", "Use what you usually spend: ${formatCents(suggestion)}"))
                 }
             }
             if (current > 0) {
-                TextButton(onClick = { onSave(0L); onDismiss() }) {
+                QuietButton(onClick = { onSave(0L); onDismiss() }) {
                     Text(tr("Quitar el presupuesto", "Remove the budget"), color = MaterialTheme.colorScheme.error)
                 }
             }

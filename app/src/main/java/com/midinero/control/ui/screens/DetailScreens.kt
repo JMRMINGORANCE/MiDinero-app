@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.KnownMerchant
 import com.midinero.control.domain.tr
@@ -17,17 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,7 +50,7 @@ private fun DetailHeader(title: String, onBack: () -> Unit, logo: KnownMerchant?
         IconButton(
             onClick = onBack,
             colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Volver", "Back")) }
+        ) { Icon(AppIcons.Back, contentDescription = tr("Volver", "Back")) }
         Spacer(Modifier.width(10.dp))
         if (logo != null) {
             MerchantLogo(logo, size = 36)
@@ -110,11 +104,11 @@ fun CategoryDetailScreen(
     val snackbar = com.midinero.control.ui.LocalSnackbarHostState.current
 
 
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             DetailHeader(category?.let { "${it.emoji} ${it.name}" } ?: tr("Categoría", "Category"), onBack) {
                 if (category != null) {
-                    IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, contentDescription = tr("Editar categoría", "Edit category")) }
+                    IconButton(onClick = { editing = true }) { Icon(AppIcons.Edit, contentDescription = tr("Editar categoría", "Edit category")) }
                 }
             }
             MonthSelector(month, vm::previousMonth, vm::nextMonth)
@@ -180,7 +174,7 @@ fun CategoryDetailScreen(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { onOpenMovements(categoryId) }) { Text(tr("Ver en Movimientos", "View in Transactions")) }
+                QuietButton(onClick = { onOpenMovements(categoryId) }) { Text(tr("Ver en Movimientos", "View in Transactions")) }
             }
         }
         items(c.monthExpenses.take(50), key = { it.id }) { e ->
@@ -217,11 +211,11 @@ fun MerchantDetailScreen(
     val m = insight
     val category: Category? = m?.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
 
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             val logo = remember(m?.displayName) { m?.displayName?.let { MerchantCatalog.find(it) } }
             DetailHeader(m?.displayName ?: tr("Comercio", "Merchant"), onBack, logo) {
-                if (m != null && m.count > 0) TextButton(onClick = { onCreateRule(m.displayName) }) { Text(tr("Crear regla", "Create rule")) }
+                if (m != null && m.count > 0) QuietButton(onClick = { onCreateRule(m.displayName) }) { Text(tr("Crear regla", "Create rule")) }
             }
         }
         if (m == null) return@LazyColumn
@@ -244,7 +238,7 @@ fun MerchantDetailScreen(
                         Text(tr("Categoría", "Category"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(category?.name ?: tr("Sin categoría", "Uncategorised"), fontWeight = FontWeight.SemiBold)
                     }
-                    OutlinedButton(onClick = { changing = true }) { Text(tr("Cambiar", "Change")) }
+                    TonalButton(onClick = { changing = true }) { Text(tr("Cambiar", "Change")) }
                 }
             }
         }
@@ -265,7 +259,7 @@ fun MerchantDetailScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    OutlinedButton(onClick = { editingMerchant = true }) { Text(if (custom?.photo != null) tr("Cambiar", "Change") else tr("Elegir", "Choose")) }
+                    TonalButton(onClick = { editingMerchant = true }) { Text(if (custom?.photo != null) tr("Cambiar", "Change") else tr("Elegir", "Choose")) }
                 }
             }
             if (editingMerchant) CustomMerchantEditor(
@@ -301,7 +295,7 @@ fun MerchantDetailScreen(
     }
 
     if (changing && m != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { changing = false },
             title = { Text(tr("Categoría de «${m.displayName}»", "Category for “${m.displayName}”")) },
             text = {
@@ -314,7 +308,7 @@ fun MerchantDetailScreen(
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         categories.forEach { cat ->
-                            FilterChip(
+                            AppChip(
                                 selected = cat.id == m.categoryId,
                                 onClick = {
                                     vm.recategorizeMerchant(merchantKey, cat.id)
@@ -326,7 +320,7 @@ fun MerchantDetailScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { changing = false }) { Text(tr("Cerrar", "Close")) } },
+            confirmButton = { QuietButton(onClick = { changing = false }) { Text(tr("Cerrar", "Close")) } },
         )
     }
 }

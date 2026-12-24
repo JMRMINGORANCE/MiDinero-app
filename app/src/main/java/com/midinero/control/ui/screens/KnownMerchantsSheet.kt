@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,13 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -36,8 +33,6 @@ import com.midinero.control.domain.CustomMerchants
 import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.ui.MainViewModel
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.TextButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.domain.tr
 
@@ -59,10 +54,9 @@ fun KnownMerchantsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
             .groupBy { it.category }
             .toSortedMap(compareBy { CategoryNames.localized(it) })
     }
-    ModalBottomSheet(
+    AppSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.9f).navigationBarsPadding()) {
             Text(
@@ -79,14 +73,12 @@ fun KnownMerchantsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
             )
-            OutlinedTextField(
+            AppField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = { Text(tr("Buscar comercio o categoría", "Search merchant or category")) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                colors = softFieldColors(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
             )
             LazyColumn(Modifier.weight(1f)) {
@@ -101,8 +93,8 @@ fun KnownMerchantsSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f).asHeading(),
                         )
-                        TextButton(onClick = { editing = query.trim() }) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
+                        QuietButton(onClick = { editing = query.trim() }) {
+                            Icon(AppIcons.Add, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
                             Text(tr("Añadir", "Add"))
                         }

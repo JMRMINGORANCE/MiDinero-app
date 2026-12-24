@@ -66,9 +66,9 @@ object ReportImage {
     fun render(context: Context, r: MonthReportImage): Bitmap {
         val bitmap = androidx.core.graphics.createBitmap(W, H)
         val c = Canvas(bitmap)
-        val bold = font(context, R.font.jakarta_extrabold)
-        val semi = font(context, R.font.jakarta_semibold)
-        val regular = font(context, R.font.jakarta_regular)
+        val bold = font(context, R.font.gabarito_extrabold)
+        val semi = font(context, R.font.figtree_semibold)
+        val regular = font(context, R.font.figtree_medium)
         fun text(size: Float, color: Int, face: Typeface) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size; this.color = color; typeface = face
         }
@@ -145,9 +145,9 @@ object ReportImage {
     fun renderYear(context: Context, r: YearReportImage): Bitmap {
         val bitmap = androidx.core.graphics.createBitmap(W, H)
         val c = Canvas(bitmap)
-        val bold = font(context, R.font.jakarta_extrabold)
-        val semi = font(context, R.font.jakarta_semibold)
-        val regular = font(context, R.font.jakarta_regular)
+        val bold = font(context, R.font.gabarito_extrabold)
+        val semi = font(context, R.font.figtree_semibold)
+        val regular = font(context, R.font.figtree_medium)
         fun text(size: Float, color: Int, face: Typeface) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size; this.color = color; typeface = face
         }

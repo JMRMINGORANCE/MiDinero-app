@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.domain.Lang
 import com.midinero.control.domain.tr
 import androidx.compose.animation.animateContentSize
@@ -11,9 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -138,7 +136,7 @@ private val faqEn = listOf(
 @Composable
 fun HelpScreen(onBack: () -> Unit) {
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
-    LazyColumn(contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(contentPadding = screenPadding()) {
         item {
             ScreenHeader(tr("Ayuda", "Help"), subtitle = tr("Respuestas a las dudas más comunes", "Answers to the most common questions"), onBack = onBack)
         }
@@ -154,7 +152,7 @@ fun HelpScreen(onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(q, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Icon(
-                        if (open == i) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        if (open == i) AppIcons.Up else AppIcons.Down,
                         contentDescription = if (open == i) tr("Cerrar", "Close") else tr("Abrir", "Open"),
                     )
                 }

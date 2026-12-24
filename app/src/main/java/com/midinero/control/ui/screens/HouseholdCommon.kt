@@ -11,15 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,7 +102,7 @@ fun RangeSelector(selection: RangeSelection, modifier: Modifier = Modifier, onCh
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RangePreset.entries.forEach { p ->
-                FilterChip(
+                AppChip(
                     selected = p == selection.preset,
                     onClick = {
                         if (p != selection.preset && (p == RangePreset.MONTH || p == RangePreset.YEAR)) selection.anchor = LocalDate.now()
@@ -115,9 +110,6 @@ fun RangeSelector(selection: RangeSelection, modifier: Modifier = Modifier, onCh
                         onChange()
                     },
                     label = { Text(p.label) },
-                    shape = CircleShape,
-                    colors = pillChipColors(),
-                    border = null,
                 )
             }
         }
@@ -126,7 +118,7 @@ fun RangeSelector(selection: RangeSelection, modifier: Modifier = Modifier, onCh
                 val month = selection.preset == RangePreset.MONTH
                 val current = if (month) YearMonth.from(selection.anchor) >= YearMonth.now() else selection.anchor.year >= LocalDate.now().year
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { selection.shift(-1); onChange() }) { Text("‹", style = MaterialTheme.typography.titleLarge) }
+                    QuietButton(onClick = { selection.shift(-1); onChange() }) { Text("‹", style = MaterialTheme.typography.titleLarge) }
                     Text(
                         if (month) selection.anchor.format(com.midinero.control.domain.Lang.dateFormat("MMMM yyyy")).replaceFirstChar { it.uppercase() }
                         else selection.anchor.year.toString(),
@@ -134,13 +126,13 @@ fun RangeSelector(selection: RangeSelection, modifier: Modifier = Modifier, onCh
                         modifier = Modifier.weight(1f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
-                    TextButton(onClick = { selection.shift(1); onChange() }, enabled = !current) { Text("›", style = MaterialTheme.typography.titleLarge) }
+                    QuietButton(onClick = { selection.shift(1); onChange() }, enabled = !current) { Text("›", style = MaterialTheme.typography.titleLarge) }
                 }
             }
             RangePreset.CUSTOM -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val f = com.midinero.control.domain.Lang.dateFormat("d MMM yyyy")
-                FilterChip(selected = false, onClick = { picking = "start" }, label = { Text(tr("Desde ", "From ") + selection.start.format(f)) }, shape = CircleShape, colors = pillChipColors(), border = null)
-                FilterChip(selected = false, onClick = { picking = "end" }, label = { Text(tr("Hasta ", "To ") + selection.end.format(f)) }, shape = CircleShape, colors = pillChipColors(), border = null)
+                AppChip(selected = false, onClick = { picking = "start" }, label = { Text(tr("Desde ", "From ") + selection.start.format(f)) })
+                AppChip(selected = false, onClick = { picking = "end" }, label = { Text(tr("Hasta ", "To ") + selection.end.format(f)) })
             }
             else -> Unit
         }
@@ -160,11 +152,11 @@ fun RangeSelector(selection: RangeSelection, modifier: Modifier = Modifier, onCh
 fun AssetFilter(assets: List<com.midinero.control.data.Vehicle>, selectedId: Long?, onSelect: (Long?) -> Unit, modifier: Modifier = Modifier) {
     if (assets.size < 2) return
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(selected = selectedId == null, onClick = { onSelect(null) }, label = { Text(tr("Todos", "All")) }, shape = CircleShape, colors = pillChipColors(), border = null)
+        AppChip(selected = selectedId == null, onClick = { onSelect(null) }, label = { Text(tr("Todos", "All")) })
         assets.forEach { a ->
-            FilterChip(
+            AppChip(
                 selected = selectedId == a.id, onClick = { onSelect(if (selectedId == a.id) null else a.id) },
-                label = { Text("${a.emoji} ${a.name}") }, shape = CircleShape, colors = pillChipColors(), border = null,
+                label = { Text("${a.emoji} ${a.name}") },
             )
         }
     }
@@ -206,8 +198,8 @@ fun KindCategoryCard(kind: TrackerKind, hvm: HouseholdViewModel, modifier: Modif
                 )
                 Spacer(Modifier.padding(top = 8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { hvm.createKindCategory(kind) }) { Text(tr("Crear «${kind.categoryName}»", "Create “${kind.categoryName}”")) }
-                    TextButton(onClick = { choosing = true }) { Text(tr("Usar una mía", "Use one of mine")) }
+                    TonalButton(onClick = { hvm.createKindCategory(kind) }) { Text(tr("Crear «${kind.categoryName}»", "Create “${kind.categoryName}”")) }
+                    QuietButton(onClick = { choosing = true }) { Text(tr("Usar una mía", "Use one of mine")) }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +207,7 @@ fun KindCategoryCard(kind: TrackerKind, hvm: HouseholdViewModel, modifier: Modif
                         Text(tr("Se apunta en", "Logged in"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(mine.joinToString(" · ") { "${it.emoji} ${it.name}" }, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    TextButton(onClick = { choosing = true }) { Text(tr("Cambiar", "Change")) }
+                    QuietButton(onClick = { choosing = true }) { Text(tr("Cambiar", "Change")) }
                 }
             }
         }
@@ -235,7 +227,7 @@ private fun hintFor(kind: TrackerKind): String = when (kind) {
 @Composable
 private fun KindCategoryDialog(kind: TrackerKind, categories: List<Category>, hvm: HouseholdViewModel, onDismiss: () -> Unit) {
     val choices = categories.filter { !it.isIncome && (!it.hidden || it.kind == kind.name) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Categorías de ${kind.label.lowercase()}", "${kind.label} categories")) },
         text = {
@@ -255,7 +247,7 @@ private fun KindCategoryDialog(kind: TrackerKind, categories: List<Category>, hv
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Hecho", "Done")) } },
+        confirmButton = { QuietButton(onClick = onDismiss) { Text(tr("Hecho", "Done")) } },
     )
 }
 

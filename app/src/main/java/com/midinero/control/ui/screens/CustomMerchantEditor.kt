@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,14 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -86,14 +81,14 @@ fun CustomMerchantEditor(
             CustomMerchantBadge(preview, categories.firstOrNull { it.id == categoryId }, size = 72)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                OutlinedButton(
+                TonalButton(
                     onClick = {
                         runCatching { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                             .onFailure { android.widget.Toast.makeText(context, tr("Este móvil no deja abrir la galería desde aquí", "This phone can't open the gallery from here"), android.widget.Toast.LENGTH_LONG).show() }
                     },
                     enabled = !loading,
                 ) {
-                    Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null)
+                    Icon(AppIcons.CameraPlus, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(
                         when {
@@ -103,11 +98,11 @@ fun CustomMerchantEditor(
                         }
                     )
                 }
-                if (photo != null) TextButton(onClick = { photo = null }) { Text(tr("Quitar foto", "Remove photo")) }
+                if (photo != null) QuietButton(onClick = { photo = null }) { Text(tr("Quitar foto", "Remove photo")) }
             }
         }
         Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
+        AppField(
             value = name,
             onValueChange = { name = it.take(60); nameTaken = false },
             label = { Text(tr("Nombre", "Name")) },
@@ -117,7 +112,7 @@ fun CustomMerchantEditor(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = aliases,
             onValueChange = { aliases = it.take(200) },
             label = { Text(tr("Cómo aparece en el banco (opcional)", "How it shows at your bank (optional)")) },
@@ -144,23 +139,23 @@ fun CustomMerchantEditor(
         )
         if (onDelete != null) {
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { confirmDelete = true }) {
+            QuietButton(onClick = { confirmDelete = true }) {
                 Text(tr("Eliminar comercio", "Delete merchant"), color = MaterialTheme.colorScheme.error)
             }
         }
     }
 
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Eliminar «${existing?.name}»?", "Delete “${existing?.name}”?")) },
             text = { Text(tr("Sus gastos no se borran: solo dejan de mostrar su foto.", "Its expenses aren't deleted: they just stop showing its photo.")) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete(); onDismiss() }) {
+                QuietButton(onClick = { confirmDelete = false; onDelete(); onDismiss() }) {
                     Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }

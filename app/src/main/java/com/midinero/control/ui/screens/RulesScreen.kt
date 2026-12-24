@@ -19,13 +19,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +62,7 @@ fun RulesScreen(vm: MainViewModel, onBack: () -> Unit, initialPattern: String? =
     }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
+        LazyColumn(contentPadding = screenPadding(bottom = 96.dp)) {
             item {
                 ScreenHeader(
                     tr("Tus reglas", "Your rules"),
@@ -174,17 +168,12 @@ private fun RuleDialog(
     ) {
         Text(tr("Si el comercio…", "If the merchant…"), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            matchLabels.forEachIndexed { i, (m, label) ->
-                SegmentedButton(
-                    selected = match == m,
-                    onClick = { match = m },
-                    shape = SegmentedButtonDefaults.itemShape(index = i, count = matchLabels.size),
-                    icon = {},
-                ) { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-            }
-        }
-        OutlinedTextField(
+        SegmentedTabs(
+            matchLabels.map { it.second },
+            selected = matchLabels.indexOfFirst { it.first == match },
+            onSelect = { match = matchLabels[it].first },
+        )
+        AppField(
             value = pattern,
             onValueChange = { pattern = it.take(60) },
             label = { Text(tr("Texto (ej. amzn)", "Text (e.g. amzn)")) },
@@ -195,7 +184,7 @@ private fun RuleDialog(
         Text(tr("…entonces categoría", "…then category"), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
         CategoryPicker(categories, categoryId, onCreate = onCreateCategory) { categoryId = it }
-        OutlinedTextField(
+        AppField(
             value = rename,
             onValueChange = { rename = it.take(60) },
             label = { Text(tr("Y llamarlo (opcional)", "And name it (optional)")) },
@@ -204,14 +193,14 @@ private fun RuleDialog(
         )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
             Text(tr("Prioridad alta", "High priority"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            Switch(checked = highPriority, onCheckedChange = { highPriority = it })
+            AppSwitch(checked = highPriority, onCheckedChange = { highPriority = it })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = apply, onCheckedChange = { apply = it })
             Text(tr("Aplicar también a los gastos que ya tengo", "Also apply to my existing expenses"), style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = test,
             onValueChange = { test = it },
             label = { Text(tr("Probar con un comercio", "Test with a merchant")) },
@@ -227,7 +216,7 @@ private fun RuleDialog(
             )
         }
         if (onDelete != null) {
-            TextButton(onClick = onDelete) { Text(tr("Eliminar regla", "Delete rule"), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onClick = onDelete) { Text(tr("Eliminar regla", "Delete rule"), color = MaterialTheme.colorScheme.error) }
         }
         Spacer(Modifier.width(1.dp))
     }

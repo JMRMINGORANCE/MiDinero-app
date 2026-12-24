@@ -1,14 +1,6 @@
 package com.midinero.control.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.text.style.TextAlign
-import com.midinero.control.data.MerchantRoute
-import androidx.compose.ui.unit.sp
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,24 +13,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Payments
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.Account
+import com.midinero.control.data.MerchantRoute
 import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
 import com.midinero.control.domain.PaymentApps
@@ -64,6 +53,7 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.signedAmount
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.ExtrasViewModel
+import com.midinero.control.ui.theme.AppIcons
 
 private val methodColor = Color(0xFF0C8599)
 private val profileColor = Color(0xFF7048E8)
@@ -73,49 +63,41 @@ private val profileColor = Color(0xFF7048E8)
 internal fun ExtraFeaturesSection(onOpenPaymentMethods: () -> Unit, onOpenProfiles: () -> Unit, vm: ExtrasViewModel = viewModel()) {
     val features by vm.features.collectAsStateWithLifecycle()
     var leavingProfiles by rememberSaveable { mutableStateOf(false) }
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 12.dp)) {
-            SettingsTitle(Icons.Filled.Extension, Color(0xFF2B7BC4), tr("Activar más funciones", "Turn on more features"), Modifier.padding(horizontal = 16.dp))
-            Text(
-                tr("Están apagadas para que la app sea sencilla. Al apagarlas no se borra nada.", "They're off to keep the app simple. Turning them off deletes nothing."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            SwitchRow(
-                tr("Métodos de pago", "Payment methods"),
-                tr("Elige con qué pagas cada gasto: «Crédito BBVA», «Efectivo», «Transferencia HSBC»…", "Choose what you paid each expense with: “BBVA credit card”, “Cash”, “HSBC transfer”…"),
-                features.paymentMethods,
-            ) { vm.setFeatures(features.copy(paymentMethods = it)) }
-            if (features.paymentMethods) {
-                MenuRow(Icons.Filled.Payments, methodColor, tr("Tus métodos de pago", "Your payment methods"), tr("Crear, cambiar y ver lo gastado con cada uno", "Create, edit and see what you spent with each"), onClick = onOpenPaymentMethods)
-            }
-            SwitchRow(
-                tr("Perfiles", "Profiles"),
-                tr("Lleva aparte otras cuentas (tu negocio, la casa…), cada una con sus gastos, categorías y ajustes", "Keep other books apart (your business, the house…), each with its own expenses, categories and settings"),
-                features.profiles,
-            ) { on ->
-                if (!on && Profiles.current != Profiles.MAIN) leavingProfiles = true
-                else vm.setFeatures(features.copy(profiles = on))
-            }
-            if (features.profiles) {
-                MenuRow(Icons.Filled.AccountCircle, profileColor, tr("Tus perfiles", "Your profiles"), tr("Crear, cambiar de perfil o borrarlos", "Create, switch or delete profiles"), onClick = onOpenProfiles)
-            }
+    SettingsGroup(AppIcons.Puzzle, SectionColors.trips, tr("Activar más funciones", "Turn on more features")) {
+        PlainTile { SettingText(tr("Están apagadas para que la app sea sencilla. Al apagarlas no se borra nada.", "They're off to keep the app simple. Turning them off deletes nothing.")) }
+        SwitchRow(
+            tr("Métodos de pago", "Payment methods"),
+            tr("Elige con qué pagas cada gasto: «Crédito BBVA», «Efectivo», «Transferencia HSBC»…", "Choose what you paid each expense with: “BBVA credit card”, “Cash”, “HSBC transfer”…"),
+            features.paymentMethods,
+        ) { vm.setFeatures(features.copy(paymentMethods = it)) }
+        if (features.paymentMethods) {
+            ActionRow(tr("Tus métodos de pago", "Your payment methods"), tr("Crear, cambiar y ver lo gastado con cada uno", "Create, edit and see what you spent with each"), onClick = onOpenPaymentMethods)
+        }
+        SwitchRow(
+            tr("Perfiles", "Profiles"),
+            tr("Lleva aparte otras cuentas (tu negocio, la casa…), cada una con sus gastos, categorías y ajustes", "Keep other books apart (your business, the house…), each with its own expenses, categories and settings"),
+            features.profiles,
+        ) { on ->
+            if (!on && Profiles.current != Profiles.MAIN) leavingProfiles = true
+            else vm.setFeatures(features.copy(profiles = on))
+        }
+        if (features.profiles) {
+            ActionRow(tr("Tus perfiles", "Your profiles"), tr("Crear, cambiar de perfil o borrarlos", "Create, switch or delete profiles"), onClick = onOpenProfiles)
         }
     }
     if (leavingProfiles) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { leavingProfiles = false },
             title = { Text(tr("Apagar los perfiles", "Turn off profiles")) },
             text = { Text(tr("Volverás a tu perfil principal. Los demás perfiles y sus datos se guardan por si los vuelves a activar.", "You'll go back to your main profile. Other profiles and their data are kept in case you turn them on again.")) },
             confirmButton = {
-                TextButton(onClick = {
+                QuietButton(onClick = {
                     leavingProfiles = false
                     vm.setFeatures(features.copy(profiles = false))
                     vm.switchTo(Profiles.MAIN)
                 }) { Text(tr("Apagar y volver", "Turn off and go back")) }
             },
-            dismissButton = { TextButton(onClick = { leavingProfiles = false }) { Text(tr("Cancelar", "Cancel")) } },
+            dismissButton = { QuietButton(onClick = { leavingProfiles = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -136,7 +118,7 @@ fun PaymentMethodsScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) 
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { ScreenHeader(tr("Métodos de pago", "Payment methods"), subtitle = tr("Con qué pagas cada gasto", "What you pay each expense with"), onBack = onBack) }
@@ -174,7 +156,7 @@ fun PaymentMethodsScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) 
                             }
                         }
                         if ((t?.count ?: 0) > 0) {
-                            TextButton(onClick = { expanded = if (expanded == m.id) null else m.id }) {
+                            QuietButton(onClick = { expanded = if (expanded == m.id) null else m.id }) {
                                 Text(if (expanded == m.id) tr("Ocultar gastos", "Hide expenses") else tr("Ver gastos", "Show expenses"))
                             }
                             if (expanded == m.id) {
@@ -231,10 +213,10 @@ private fun MethodEditor(method: Account?, isDefault: Boolean, apps: Set<String>
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             methodEmojis.forEach { e ->
-                FilterChip(selected = emoji == e, onClick = { emoji = e }, label = { Text(e) }, shape = CircleShape, colors = sheetChipColors(), border = null)
+                AppChip(selected = emoji == e, onClick = { emoji = e }, label = { Text(e) })
             }
         }
-        OutlinedTextField(
+        AppField(
             value = name, onValueChange = { name = it.take(40) },
             label = { Text(tr("Nombre", "Name")) },
             placeholder = { Text(tr("Ej.: Crédito BBVA, Efectivo…", "E.g. BBVA credit card, Cash…")) },
@@ -247,7 +229,7 @@ private fun MethodEditor(method: Account?, isDefault: Boolean, apps: Set<String>
                 Text(tr("Por defecto", "Default"))
                 Text(tr("Se elige solo al apuntar un gasto nuevo", "Picked automatically for new expenses"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = asDefault, onCheckedChange = { asDefault = it })
+            AppSwitch(checked = asDefault, onCheckedChange = { asDefault = it })
         }
         if (appChoices.isNotEmpty()) {
             FieldLabel(tr("Pagos detectados de…", "Detected payments from…"))
@@ -258,9 +240,9 @@ private fun MethodEditor(method: Account?, isDefault: Boolean, apps: Set<String>
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 appChoices.forEach { a ->
                     val on = a.packageName in chosenApps
-                    FilterChip(
+                    AppChip(
                         selected = on, onClick = { chosenApps = if (on) chosenApps - a.packageName else chosenApps + a.packageName },
-                        label = { Text(a.name) }, shape = CircleShape, colors = sheetChipColors(), border = null,
+                        label = { Text(a.name) },
                     )
                 }
             }
@@ -272,18 +254,18 @@ private fun MethodEditor(method: Account?, isDefault: Boolean, apps: Set<String>
                     Text(tr("Archivado", "Archived"))
                     Text(tr("Ya no lo usas: no se ofrece al apuntar, pero sus gastos lo conservan", "You no longer use it: not offered when logging, but its expenses keep it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = archived, onCheckedChange = { archived = it })
+                AppSwitch(checked = archived, onCheckedChange = { archived = it })
             }
-            TextButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar método", "Delete method"), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar método", "Delete method"), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (confirmDelete && method != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Eliminar «${method.name}»?", "Delete “${method.name}”?")) },
             text = { Text(tr("Sus gastos no se borran: solo se quedan sin método de pago.", "Its expenses aren't deleted: they just lose their payment method.")) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteMethod(method); onDismiss() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            confirmButton = { QuietButton(onClick = { confirmDelete = false; vm.deleteMethod(method); onDismiss() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -299,7 +281,7 @@ fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
     var addingRoute by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -323,7 +305,7 @@ fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
                                 color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        TextButton(onClick = { editingId = p.id }) { Text(tr("Editar", "Edit")) }
+                        QuietButton(onClick = { editingId = p.id }) { Text(tr("Editar", "Edit")) }
                     }
                 }
             }
@@ -360,12 +342,12 @@ fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
         )
     }
     profiles.firstOrNull { it.id == switchingId }?.let { p ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { switchingId = null },
             title = { Text(tr("¿Abrir «${p.name}»?", "Open “${p.name}”?")) },
             text = { Text(tr("La app se reiniciará con los datos de ese perfil. No se pierde nada del actual.", "The app will restart with that profile's data. Nothing from the current one is lost.")) },
-            confirmButton = { TextButton(onClick = { switchingId = null; vm.switchTo(p.id) }) { Text(tr("Abrir", "Open")) } },
-            dismissButton = { TextButton(onClick = { switchingId = null }) { Text(tr("Ahora no", "Not now")) } },
+            confirmButton = { QuietButton(onClick = { switchingId = null; vm.switchTo(p.id) }) { Text(tr("Abrir", "Open")) } },
+            dismissButton = { QuietButton(onClick = { switchingId = null }) { Text(tr("Ahora no", "Not now")) } },
         )
     }
 }
@@ -392,7 +374,7 @@ private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (Str
         onPrimary = { onSave(name, emoji.trim().ifEmpty { "👤" }) },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            AppField(
                 value = emoji,
                 // Cualquier emoji del teclado (los compuestos, como 👨‍👩‍👧, ocupan varios caracteres)
                 onValueChange = { if (it.length <= 16) emoji = it },
@@ -401,7 +383,7 @@ private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (Str
                 modifier = Modifier.width(90.dp),
             )
             Spacer(Modifier.width(8.dp))
-            OutlinedTextField(
+            AppField(
                 value = name, onValueChange = { name = it.take(30) },
                 label = { Text(tr("Nombre", "Name")) },
                 placeholder = { Text(tr("Ej.: Negocio, Casa…", "E.g. Business, Home…")) },
@@ -411,12 +393,12 @@ private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (Str
         }
         FlowRow {
             profileEmojis.forEach { e ->
-                TextButton(onClick = { emoji = e }, modifier = Modifier.size(44.dp), contentPadding = PaddingValues(0.dp)) {
+                QuietButton(onClick = { emoji = e }, modifier = Modifier.size(44.dp), contentPadding = PaddingValues(0.dp)) {
                     Text(e, fontSize = 20.sp)
                 }
             }
         }
-        TextButton(onClick = { pickingEmoji = true }) { Text(tr("Ver todos los iconos…", "See all icons…")) }
+        QuietButton(onClick = { pickingEmoji = true }) { Text(tr("Ver todos los iconos…", "See all icons…")) }
         Text(
             tr("O toca «Icono» y escribe cualquier emoji con el teclado.", "Or tap “Icon” and type any emoji with the keyboard."),
             style = MaterialTheme.typography.bodySmall,
@@ -432,27 +414,27 @@ private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (Str
         }
         if (onDelete != null) {
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { confirmDelete = true }) { Text(tr("Borrar perfil", "Delete profile"), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onClick = { confirmDelete = true }) { Text(tr("Borrar perfil", "Delete profile"), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (confirmDelete && onDelete != null && profile != null) {
         val word = tr("BORRAR", "DELETE")
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Borrar «${profile.name}» y todos sus datos?", "Delete “${profile.name}” and all its data?")) },
             text = {
                 Column {
                     Text(tr("Se borran sus gastos, categorías, ajustes y tickets de este móvil. No se puede deshacer: si quieres conservarlos, haz antes una copia desde ese perfil. Escribe $word para confirmar.", "Its expenses, categories, settings and receipts are deleted from this phone. This can't be undone: to keep them, make a backup from that profile first. Type $word to confirm."))
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(value = deleteText, onValueChange = { deleteText = it }, singleLine = true)
+                    AppField(value = deleteText, onValueChange = { deleteText = it }, singleLine = true)
                 }
             },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }, enabled = deleteText.trim().equals(word, ignoreCase = true)) {
+                QuietButton(onClick = { confirmDelete = false; onDelete() }, enabled = deleteText.trim().equals(word, ignoreCase = true)) {
                     Text(tr("Borrar", "Delete"), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -492,7 +474,7 @@ fun ProfileSwitchDialog(
     /** Gastado este mes en cada perfil (vacío mientras se calcula). */
     totals: List<com.midinero.control.data.ProfileTotal> = emptyList(),
 ) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Cambiar de perfil", "Switch profile")) },
         text = {
@@ -525,8 +507,8 @@ fun ProfileSwitchDialog(
                 Text(tr("La app se reinicia con los datos del perfil elegido.", "The app restarts with the chosen profile's data."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
         },
-        confirmButton = { TextButton(onClick = onManage) { Text(tr("Gestionar perfiles", "Manage profiles")) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cerrar", "Close")) } },
+        confirmButton = { QuietButton(onClick = onManage) { Text(tr("Gestionar perfiles", "Manage profiles")) } },
+        dismissButton = { QuietButton(onClick = onDismiss) { Text(tr("Cerrar", "Close")) } },
     )
 }
 
@@ -550,11 +532,11 @@ private fun MerchantRoutesCard(profiles: List<Profile>, routes: List<MerchantRou
                     Text(r.merchant, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("→ ${p.emoji} ${p.name}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     IconButton(onClick = { onRemove(r.merchant) }) {
-                        Icon(Icons.Filled.Close, contentDescription = tr("Quitar ${r.merchant}", "Remove ${r.merchant}"))
+                        Icon(AppIcons.Close, contentDescription = tr("Quitar ${r.merchant}", "Remove ${r.merchant}"))
                     }
                 }
             }
-            TextButton(onClick = onAdd, modifier = Modifier.padding(top = 4.dp)) { Text(tr("Asignar un comercio a un perfil", "Assign a merchant to a profile")) }
+            QuietButton(onClick = onAdd, modifier = Modifier.padding(top = 4.dp)) { Text(tr("Asignar un comercio a un perfil", "Assign a merchant to a profile")) }
         }
     }
 }
@@ -571,7 +553,7 @@ private fun MerchantRouteEditor(profiles: List<Profile>, frequent: List<String>,
         primaryEnabled = com.midinero.control.domain.Categorizer.merchantKey(merchant).isNotBlank(),
         onPrimary = { onSave(merchant.trim(), profileId) },
     ) {
-        OutlinedTextField(
+        AppField(
             value = merchant, onValueChange = { merchant = it.take(40) },
             label = { Text(tr("Comercio", "Merchant")) },
             placeholder = { Text(tr("Ej.: Mercadona, Makro…", "E.g. Tesco, Makro…")) },
@@ -583,14 +565,14 @@ private fun MerchantRouteEditor(profiles: List<Profile>, frequent: List<String>,
             Text(tr("Tus comercios más habituales", "Your most frequent merchants"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 frequent.forEach { m ->
-                    FilterChip(selected = merchant == m, onClick = { merchant = m }, label = { Text(m, maxLines = 1, overflow = TextOverflow.Ellipsis) }, colors = sheetChipColors(), border = null)
+                    AppChip(selected = merchant == m, onClick = { merchant = m }, label = { Text(m, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
         }
         Text(tr("Se apunta en", "Goes to"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             profiles.forEach { p ->
-                FilterChip(selected = profileId == p.id, onClick = { profileId = p.id }, label = { Text("${p.emoji} ${p.name}") }, colors = sheetChipColors(), border = null)
+                AppChip(selected = profileId == p.id, onClick = { profileId = p.id }, label = { Text("${p.emoji} ${p.name}") })
             }
         }
     }

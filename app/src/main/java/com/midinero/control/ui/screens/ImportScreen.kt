@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.ui.DataViewModel
 import com.midinero.control.domain.tr
@@ -14,16 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,7 +61,7 @@ fun ImportScreen(onBack: () -> Unit, vm: DataViewModel = viewModel()) {
     val m = mapping
     val rows = if (p != null && m != null) CsvImport.rows(p, m) else emptyList()
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             ScreenHeader(
                 tr("Importar del banco", "Import from bank"),
@@ -93,7 +88,7 @@ fun ImportScreen(onBack: () -> Unit, vm: DataViewModel = viewModel()) {
             }
         }
         item {
-            Button(onClick = { runCatching { picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "*/*")) }.onFailure { android.widget.Toast.makeText(context, tr("Este móvil no deja abrir archivos desde aquí", "This phone can't open files from here"), android.widget.Toast.LENGTH_LONG).show() } }) {
+            AppButton(onClick = { runCatching { picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "*/*")) }.onFailure { android.widget.Toast.makeText(context, tr("Este móvil no deja abrir archivos desde aquí", "This phone can't open files from here"), android.widget.Toast.LENGTH_LONG).show() } }) {
                 Text(if (p == null) tr("Elegir fichero CSV", "Choose CSV file") else tr("Elegir otro fichero", "Choose another file"))
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
@@ -128,7 +123,7 @@ fun ImportScreen(onBack: () -> Unit, vm: DataViewModel = viewModel()) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(checked = includeIncome, onCheckedChange = { includeIncome = it })
+                            AppSwitch(checked = includeIncome, onCheckedChange = { includeIncome = it })
                         }
                     }
                 }
@@ -160,7 +155,7 @@ fun ImportScreen(onBack: () -> Unit, vm: DataViewModel = viewModel()) {
                 item { Text(tr("…y ${rows.size - 12} más", "…and ${rows.size - 12} more"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             item {
-                Button(
+                AppButton(
                     enabled = rows.isNotEmpty() && !importing,
                     onClick = {
                         importing = true
@@ -193,11 +188,11 @@ private fun ColumnPicker(label: String, header: List<String>, selected: Int, onS
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(0.35f), style = MaterialTheme.typography.bodyMedium)
         Box(Modifier.weight(0.65f)) {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            TonalButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(header.getOrNull(selected) ?: "—", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+                Icon(AppIcons.Down, contentDescription = null)
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AppMenu(expanded = open, onDismissRequest = { open = false }) {
                 header.forEachIndexed { i, name ->
                     DropdownMenuItem(text = { Text(name.ifBlank { tr("Columna ${i + 1}", "Column ${i + 1}") }) }, onClick = { onSelect(i); open = false })
                 }

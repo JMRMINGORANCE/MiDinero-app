@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -13,14 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +51,7 @@ fun CategoriesScreen(vm: MainViewModel, onBack: () -> Unit) {
     fun duplicate() = Toast.makeText(context, tr("Ya hay una categoría con ese nombre", "A category with that name already exists"), Toast.LENGTH_SHORT).show()
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+        LazyColumn(contentPadding = screenPadding(bottom = 96.dp, sides = 0.dp)) {
             item {
                 ScreenHeader(
                     tr("Categorías", "Categories"),
@@ -72,7 +69,7 @@ fun CategoriesScreen(vm: MainViewModel, onBack: () -> Unit) {
                 CategoryOrderRow(cat, i, income, vm::reorderCategories) { editingId = cat.id }
             }
             item {
-                TextButton(onClick = { creatingIncome = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                QuietButton(onClick = { creatingIncome = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(tr("+ Nueva categoría de ingresos", "+ New income category"))
                 }
             }
@@ -153,12 +150,11 @@ private fun CategoryOrderRow(
                 }
             }
             IconButton(onClick = { move(-1) }, enabled = index > 0) {
-                Icon(Icons.Filled.ArrowUpward, contentDescription = tr("Subir ${category.name}", "Move ${category.name} up"))
+                Icon(AppIcons.ArrowUp, contentDescription = tr("Subir ${category.name}", "Move ${category.name} up"))
             }
             IconButton(onClick = { move(1) }, enabled = index < group.lastIndex) {
-                Icon(Icons.Filled.ArrowDownward, contentDescription = tr("Bajar ${category.name}", "Move ${category.name} down"))
+                Icon(AppIcons.ArrowDown, contentDescription = tr("Bajar ${category.name}", "Move ${category.name} down"))
             }
         }
-        GroupDivider(index, group.size)
     }
 }

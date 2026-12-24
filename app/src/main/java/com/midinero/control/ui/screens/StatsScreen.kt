@@ -1,35 +1,36 @@
 package com.midinero.control.ui.screens
 
-import com.midinero.control.domain.tr
-import com.midinero.control.domain.Lang
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,16 +38,27 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.midinero.control.data.Category
 import com.midinero.control.domain.Categorizer
+import com.midinero.control.domain.Lang
 import com.midinero.control.domain.MonthStats
-import com.midinero.control.domain.SPANISH
+import com.midinero.control.domain.Tip
 import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.tr
 import com.midinero.control.ui.MainViewModel
+import com.midinero.control.ui.ReportImage
+import com.midinero.control.ui.theme.AppIcons
+import com.midinero.control.ui.theme.BudgetColors
+import com.midinero.control.ui.theme.Grout
+import com.midinero.control.ui.theme.HeroMoneyStyle
+import com.midinero.control.ui.theme.MoneyStyle
+import com.midinero.control.ui.theme.NoCategory
+import com.midinero.control.ui.theme.TileInner
+import com.midinero.control.ui.theme.app
 import com.midinero.control.ui.theme.parseHexColor
+import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 private val shortMonth get() = Lang.dateFormat("MMM")
@@ -57,229 +69,340 @@ private val weekdayNames get() = if (Lang.english) listOf("Mondays", "Tuesdays",
 /** Nombre corto del mes sin punto: "sept", "oct". */
 fun YearMonth.shortName(): String = format(shortMonth).trimEnd('.')
 
-/** "▲ 12 % vs agosto" / "▼ 5 % vs agosto". Sin color: la flecha y el texto llevan el significado. */
-fun MonthStats.changeLabel(): String? {
-    val pct = changeVsPrevious ?: return null
-    val prev = month.minusMonths(1).format(Lang.dateFormat("LLLL"))
-    return when {
-        pct > 0 -> tr("▲ $pct % más que en $prev", "▲ $pct % more than in $prev")
-        pct < 0 -> tr("▼ ${abs(pct)} % menos que en $prev", "▼ ${abs(pct)} % less than in $prev")
-        else -> tr("Igual que en $prev", "Same as in $prev")
-    }
-}
+/** Nombre del mes: "septiembre"; con el año si no es el actual. */
+fun YearMonth.longName(): String = format(Lang.dateFormat(if (year == currentPeriod().year) "LLLL" else "LLLL yyyy"))
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal fun categoryColor(category: Category?): Color = category?.let { parseHexColor(it.colorHex) } ?: NoCategory
+internal fun categoryName(category: Category?): String = category?.name ?: tr("Sin categoría", "Uncategorised")
+
+/** Análisis: el mes por dentro, el calendario de gasto y el año. */
 @Composable
 fun StatsScreen(vm: MainViewModel, onOpenCategory: (Long) -> Unit, onOpenMerchant: (String) -> Unit, onOpenMerchants: () -> Unit = {}) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val month by vm.month.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val categoryById = remember(categories) { categories.associateBy { it.id } }
-    var selectedWeekday by rememberSaveable { mutableStateOf<Int?>(null) }
-    var view by rememberSaveable { mutableIntStateOf(0) }
     val year by vm.year.collectAsStateWithLifecycle()
     val yearSummary by vm.yearSummary.collectAsStateWithLifecycle()
     val expenses by vm.expenses.collectAsStateWithLifecycle()
     val tips by vm.tips.collectAsStateWithLifecycle()
+    var view by rememberSaveable { mutableIntStateOf(0) }
+    var day by rememberSaveable(month) { mutableStateOf<Long?>(null) }
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    ScrollToTopOnReselect("stats", listState)
-    LazyColumn(
-        state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            ScreenHeader(tr("Análisis", "Insights"), subtitle = tr("En qué se va tu dinero y cómo cambia", "Where your money goes and how it changes"))
-            SegmentedTabs(
-                listOf(tr("Mes", "Month"), tr("Calendario", "Calendar"), tr("Año", "Year")),
-                selected = view,
-                onSelect = { view = it },
-                modifier = Modifier.padding(vertical = 8.dp),
-            )
-            if (view != 2) MonthSelector(month, vm::previousMonth, vm::nextMonth)
-        }
-
-        item { HintCard(vm, "hint_stats", tr("Toca las barras para ver cada mes y usa Calendario o Año para otras vistas.", "Tap the bars to see each month and use Calendar or Year for other views.")) }
-
-        if (view == 2) {
-            item {
-                YearSummaryView(
-                    year = year,
-                    summary = yearSummary,
-                    categoryById = categoryById,
-                    canGoNext = year < currentPeriod().year,
-                    onPrevious = vm::previousYear,
-                    onNext = vm::nextYear,
-                    onOpenMonth = { m -> vm.setMonth(m); view = 0 },
-                    onShare = {
-                        vm.yearReportData()?.let { data ->
-                            runCatching { com.midinero.control.ui.ReportImage.share(context, com.midinero.control.ui.ReportImage.renderYear(context, data)) }
-                        }
-                    },
-                    onOpenMerchants = onOpenMerchants,
-                )
+    val grid = rememberLazyStaggeredGridState()
+    ScrollToTopOnReselect("stats", grid)
+    ScreenGrid(grid) { wide ->
+        fullLine("header") {
+            val tabs: @Composable (Modifier) -> Unit = { modifier ->
+                SegmentedTabs(listOf(tr("Mes", "Month"), tr("Calendario", "Calendar"), tr("Año", "Year")), view, { view = it }, modifier)
             }
-            return@LazyColumn
-        }
-        if (view == 1) {
-            item { SpendingCalendarCard(month, expenses, categoryById) }
-            return@LazyColumn
-        }
-
-        val s = stats
-        if (s == null || s.month != month) {
-            item { Spacer(Modifier.height(80.dp)) }
-            return@LazyColumn
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatTile(tr("Total del mes", "Month total"), formatCents(s.totalCents), s.changeLabel(), Modifier.weight(1f))
-                StatTile(
-                    tr("Media al día", "Daily average"),
-                    formatCents(s.dailyAverageCents),
-                    "${s.count} ${if (s.count == 1) tr("movimiento", "transaction") else tr("movimientos", "transactions")}",
-                    Modifier.weight(1f),
-                )
+            val period: @Composable () -> Unit = {
+                if (view == 2) YearSwitcher(year, vm::previousYear, vm::nextYear) else MonthSwitcher(month, vm::previousMonth, vm::nextMonth)
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (s.projectionCents != null) {
-                    StatTile(tr("Previsión a fin de mes", "Month-end forecast"), formatCents(s.projectionCents), tr("Al ritmo actual", "At the current pace"), Modifier.weight(1f))
+            Column {
+                ScreenHeader(tr("Análisis", "Insights")) {
+                    if (view == 2 && (yearSummary?.count ?: 0) > 0) {
+                        RoundAction(AppIcons.Share, tr("Compartir resumen del año", "Share year summary"), {
+                            vm.yearReportData()?.let { data -> runCatching { ReportImage.share(context, ReportImage.renderYear(context, data)) } }
+                        })
+                    }
+                }
+                if (wide) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    tabs(Modifier.weight(1f))
+                    period()
                 } else {
-                    StatTile(tr("Mes anterior", "Previous month"), formatCents(s.previousTotalCents), null, Modifier.weight(1f))
+                    tabs(Modifier.padding(top = 6.dp, bottom = 10.dp))
+                    period()
                 }
-                val fixedPct = if (s.totalCents > 0) s.recurringCents * 100 / s.totalCents else 0
-                StatTile(
-                    tr("Gastos fijos", "Recurring costs"),
-                    formatCents(s.recurringCents),
-                    if (s.pendingRecurringCents > 0) tr("Faltan ${formatCents(s.pendingRecurringCents)} por cobrar", "${formatCents(s.pendingRecurringCents)} still to come")
-                    else tr("$fixedPct % del total", "$fixedPct % of the total"),
-                    Modifier.weight(1f),
-                )
             }
         }
-
-        if (s.vsAverage.isNotEmpty()) {
-            item { VersusAverageCard(s, categoryById, onOpenCategory) }
+        fullLine("hint") {
+            HintCard(vm, "hint_stats", tr("Toca las barras para ver cada mes y usa Calendario o Año para otras vistas.", "Tap the bars to see each month and use Calendar or Year for other views."))
         }
-
-        if (s.incomeCents > 0 || s.incomeTrend.any { it.second > 0 }) {
-            item { IncomeVsSpending(s) }
-        }
-
-        if (s.totalCents == 0L) {
-            item {
-                EmptyState(
-                    emoji = "📊",
-                    title = tr("Aún no hay datos", "No data yet"),
-                    text = tr("Cuando apuntes gastos en ${month.shortName()} verás aquí en qué se va tu dinero.", "Once you log expenses in ${month.shortName()} you'll see here where your money goes."),
-                )
+        when (view) {
+            2 -> yearBlocks(
+                year, yearSummary, categoryById,
+                onOpenMonth = { m -> vm.setMonth(m); view = 0 },
+                onOpenMerchant = onOpenMerchant,
+                onOpenMerchants = onOpenMerchants,
+            )
+            1 -> calendarBlocks(month, expenses, categoryById, day?.let(LocalDate::ofEpochDay), { day = it?.toEpochDay() }, onOpenMerchant)
+            else -> stats?.takeIf { it.month == month }?.let { s ->
+                monthBlocks(s, tips, categoryById, vm::setMonth, onOpenCategory, onOpenMerchant, onOpenMerchants)
             }
         }
+    }
+}
 
-        if (tips.isNotEmpty()) {
-            item {
-                AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        SectionHeader(tr("Ideas para ti", "Ideas for you"), action = null)
-                        tips.forEach { tip ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = tip.categoryId != null) { tip.categoryId?.let(onOpenCategory) }
-                                    .padding(top = 10.dp),
-                            ) {
-                                Text(tip.emoji)
-                                Spacer(Modifier.width(10.dp))
-                                Text(tip.text, style = MaterialTheme.typography.bodyMedium)
-                            }
+private fun LazyStaggeredGridScope.monthBlocks(
+    s: MonthStats,
+    tips: List<Tip>,
+    categoryById: Map<Long, Category>,
+    onMonth: (YearMonth) -> Unit,
+    onOpenCategory: (Long) -> Unit,
+    onOpenMerchant: (String) -> Unit,
+    onOpenMerchants: () -> Unit,
+) {
+    if (s.totalCents > 0) item(key = "figures") { MonthFigures(s) }
+    else fullLine("empty") {
+        EmptyState(
+            emoji = "📊",
+            title = tr("Aún no hay datos", "No data yet"),
+            text = tr("Cuando apuntes gastos en ${s.month.longName()} verás aquí en qué se va tu dinero.", "Once you log expenses in ${s.month.longName()} you'll see here where your money goes."),
+        )
+    }
+    if (s.byCategory.isNotEmpty()) item(key = "categories") {
+        CategoryBreakdown(
+            s.byCategory, s.totalCents, categoryById,
+            hint = tr("Toca una categoría para ver su detalle", "Tap a category to see its details"),
+            onOpenCategory = onOpenCategory,
+        )
+    }
+    if (s.vsAverage.isNotEmpty()) item(key = "average") { VersusAverage(s, categoryById, onOpenCategory) }
+    if (tips.isNotEmpty()) item(key = "tips") {
+        Section(tr("Ideas para ti", "Ideas for you")) {
+            TileGroup {
+                tips.forEach { tip ->
+                    val open = tip.categoryId?.let { id -> { onOpenCategory(id) } }
+                    Tile(Modifier.fillMaxWidth(), onClick = open) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            EmojiBadge(tip.emoji, size = 40)
+                            Text(tip.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 13.dp))
+                            if (open != null) Chevron()
                         }
                     }
                 }
             }
         }
-
-        if (s.byCategory.isNotEmpty()) {
-            item { CategoryBreakdown(s, categoryById, onOpenCategory) }
+    }
+    if (s.trend.any { it.second > 0 }) item(key = "trend") {
+        Section(tr("Evolución", "Trend"), hint = tr("Últimos 6 meses · toca un mes para verlo", "Last 6 months · tap a month to see it")) {
+            val withData = s.trend.filter { it.second > 0 }
+            ChartCard {
+                BarChart(
+                    values = s.trend.map { it.second },
+                    labels = s.trend.map { it.first.shortName() },
+                    names = s.trend.map { it.first.longName() },
+                    selected = s.trend.indexOfFirst { it.first == s.month },
+                    valueLabel = ::formatCents,
+                    onSelect = { onMonth(s.trend[it].first) },
+                    average = if (withData.size > 1) withData.sumOf { it.second } / withData.size else null,
+                )
+            }
         }
-
-        item {
-            AppCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    SectionHeader(tr("Evolución", "Trend"), action = tr("Últimos 6 meses · toca un mes para verlo", "Last 6 months · tap a month to see it"))
-                    Spacer(Modifier.height(8.dp))
+    }
+    if (s.incomeCents > 0 || s.incomeTrend.any { it.second > 0 }) item(key = "income") { IncomeAndSavings(s) }
+    if (s.totalCents > 0) {
+        item(key = "weekdays") {
+            var chosen by rememberSaveable(s.month) { mutableStateOf<Int?>(null) }
+            val busiest = s.byWeekday.indices.maxByOrNull { s.byWeekday[it] } ?: 0
+            Section(
+                tr("Por día de la semana", "By day of the week"),
+                hint = tr("Los ${weekdayNames[busiest]} es cuando más gastas", "${weekdayNames[busiest]} are when you spend the most"),
+            ) {
+                ChartCard {
                     BarChart(
-                        values = s.trend.map { it.second },
-                        labels = s.trend.map { it.first.shortName() },
-                        selected = s.trend.indexOfFirst { it.first == month },
-                        valueLabel = { formatCents(it) },
-                        onSelect = { vm.setMonth(s.trend[it].first) },
+                        values = s.byWeekday,
+                        labels = weekdayLabels,
+                        names = weekdayNames,
+                        selected = chosen ?: busiest,
+                        valueLabel = ::formatCents,
+                        onSelect = { chosen = it },
+                        barAreaHeight = 92,
                     )
-                    val withData = s.trend.filter { it.second > 0 }
-                    if (withData.size > 1) {
-                        Text(
-                            tr("Media: ${formatCents(withData.sumOf { it.second } / withData.size)} al mes", "Average: ${formatCents(withData.sumOf { it.second } / withData.size)} a month"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
+                }
+            }
+        }
+        item(key = "merchants") {
+            Section(tr("Dónde más gastas", "Where you spend the most"), action = tr("Ver todos", "See all"), onAction = onOpenMerchants) {
+                TileGroup {
+                    MerchantRanking(s.topMerchants, onOpenMerchant)
+                    s.biggest?.let { b ->
+                        ListTile(
+                            title = tr("Gasto más alto", "Biggest expense"),
+                            detail = "${b.merchant} · ${dateOf(b.timestamp).shortLabel()}",
+                            value = formatCents(b.amountCents),
+                            onClick = { onOpenMerchant(Categorizer.merchantKey(b.merchant)) },
+                        ) { IconBadge(AppIcons.TrendUp, MaterialTheme.colorScheme.error, size = 40.dp) }
                     }
                 }
             }
         }
+    }
+}
 
-        if (s.totalCents > 0) {
-            item {
-                AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        val maxDay = s.byWeekday.indices.maxByOrNull { s.byWeekday[it] }
-                        SectionHeader(
-                            tr("Por día de la semana", "By day of the week"),
-                            action = maxDay?.let { tr("Los ${weekdayNames[it]} es cuando más gastas", "${weekdayNames[it]} are when you spend the most") },
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        BarChart(
-                            values = s.byWeekday,
-                            labels = weekdayLabels,
-                            selected = selectedWeekday ?: maxDay,
-                            valueLabel = { formatCents(it) },
-                            onSelect = { selectedWeekday = it },
-                            barAreaHeight = 80,
+/** Tesela con el margen que necesita un gráfico. */
+@Composable
+internal fun ChartCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    AppCard(modifier.fillMaxWidth()) { Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp)) { content() } }
+}
+
+/** Las cifras del mes: el total en cobalto y, alrededor, la media, los fijos y la previsión. */
+@Composable
+private fun MonthFigures(s: MonthStats) {
+    TileGroup {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Grout)) {
+            HeroTile(tr("Total del mes", "Month total"), s.totalCents, Modifier.weight(1.45f)) {
+                val change = s.changeVsPrevious
+                if (change != null) {
+                    val previous = s.month.minusMonths(1).longName()
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        if (change != 0) Icon(if (change > 0) AppIcons.ArrowUp else AppIcons.ArrowDown, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Text(
+                            when {
+                                change > 0 -> tr("$change % más que en $previous", "$change % more than in $previous")
+                                change < 0 -> tr("${-change} % menos que en $previous", "${-change} % less than in $previous")
+                                else -> tr("Igual que en $previous", "Same as in $previous")
+                            },
+                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 }
             }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Grout)) {
+                val side = Modifier.fillMaxWidth().weight(1f)
+                StatTile(
+                    tr("Media al día", "Daily average"), formatCents(s.dailyAverageCents),
+                    if (s.count == 1) tr("1 movimiento", "1 transaction") else tr("${s.count} movimientos", "${s.count} transactions"),
+                    side,
+                )
+                val fixed = if (s.totalCents > 0) s.recurringCents * 100 / s.totalCents else 0
+                StatTile(
+                    tr("Gastos fijos", "Recurring costs"), formatCents(s.recurringCents),
+                    if (s.pendingRecurringCents > 0) tr("Faltan ${formatCents(s.pendingRecurringCents)}", "${formatCents(s.pendingRecurringCents)} to come")
+                    else tr("$fixed % del total", "$fixed % of the total"),
+                    side,
+                )
+            }
+        }
+        if (s.projectionCents != null) FigureTile(tr("Previsión a fin de mes", "Month-end forecast"), tr("Al ritmo actual", "At the current pace"), formatCents(s.projectionCents))
+        else FigureTile(tr("Mes anterior", "Previous month"), s.month.minusMonths(1).longName().replaceFirstChar { it.uppercase() }, formatCents(s.previousTotalCents))
+    }
+}
 
-            item {
-                AppCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { SectionHeader(tr("Dónde más gastas", "Where you spend the most"), action = null) }
-                            androidx.compose.material3.TextButton(onClick = onOpenMerchants) { Text(tr("Ver todos", "See all")) }
-                        }
-                        val top = s.topMerchants.firstOrNull()?.second ?: 1L
-                        s.topMerchants.forEachIndexed { i, (name, cents) ->
-                            Column(Modifier.fillMaxWidth().clickable { onOpenMerchant(Categorizer.merchantKey(name)) }.padding(top = 10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "${i + 1}. $name",
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(formatCents(cents), fontWeight = FontWeight.SemiBold)
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                RankBar(cents.toFloat() / top, MaterialTheme.colorScheme.primary)
+/** Tesela protagonista de una rejilla: su cifra en grande sobre cobalto y, debajo, una nota. */
+@Composable
+internal fun HeroTile(title: String, cents: Long, modifier: Modifier = Modifier, note: @Composable () -> Unit = {}) {
+    HeroCard(modifier.fillMaxHeight(), shape = RoundedCornerShape(TileInner)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 15.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.weight(1f).heightIn(min = 34.dp))
+            AnimatedMoney(cents, MaterialTheme.typography.displaySmall.merge(HeroMoneyStyle))
+            note()
+        }
+    }
+}
+
+/** Tesela ancha y baja: qué es a la izquierda y la cifra a la derecha. */
+@Composable
+internal fun FigureTile(title: String, detail: String?, value: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    Tile(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(value, style = MaterialTheme.typography.titleLarge.merge(MoneyStyle), color = color, maxLines = 1)
+        }
+    }
+}
+
+/** Reparto por categoría: la barra con las mayores y, debajo, una fila por categoría que se llena según lo gastado. */
+@Composable
+internal fun CategoryBreakdown(
+    byCategory: List<Pair<Long?, Long>>,
+    totalCents: Long,
+    categoryById: Map<Long, Category>,
+    hint: String? = null,
+    onOpenCategory: ((Long) -> Unit)? = null,
+) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val total = totalCents.coerceAtLeast(1)
+    val top = byCategory.take(5)
+    val rest = byCategory.drop(5).sumOf { it.second }
+    val segments = top.map { (id, v) -> categoryById[id ?: -1L].let { ShareSegment(categoryName(it), v, categoryColor(it)) } } +
+        listOfNotNull(if (rest > 0) ShareSegment(tr("Resto", "Other"), rest, NoCategory) else null)
+    val max = byCategory.maxOf { it.second }.coerceAtLeast(1)
+    // Con muchas, se enseñan las primeras; si solo sobra una, se enseña también
+    val short = byCategory.size > COLLAPSED + 1 && !all
+    val shown = if (short) byCategory.take(COLLAPSED) else byCategory
+    Section(tr("En qué se va", "Where it goes"), hint = hint) {
+        TileGroup {
+            Tile(Modifier.fillMaxWidth()) { ShareBar(segments, Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) }
+            shown.forEach { (id, cents) ->
+                val category = id?.let { categoryById[it] }
+                RankRow(cents.toFloat() / max, categoryColor(category), onClick = category?.let { c -> onOpenCategory?.let { open -> { open(c.id) } } }) {
+                    Text(category?.emoji ?: "❔", style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(30.dp))
+                    Text(categoryName(category), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${cents * 100 / total} %", style = MaterialTheme.typography.bodySmall)
+                    Text(formatCents(cents), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle))
+                }
+            }
+            if (short) MoreTile(tr("Ver las ${byCategory.size - COLLAPSED} restantes", "See the other ${byCategory.size - COLLAPSED}")) { all = true }
+        }
+    }
+}
+
+private const val COLLAPSED = 7
+
+/** Última tesela de una lista recortada: enseña lo que falta. */
+@Composable
+internal fun MoreTile(text: String, onClick: () -> Unit) {
+    Tile(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 50.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(AppIcons.Down, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 6.dp).size(15.dp))
+        }
+    }
+}
+
+/** Comercios de más a menos gasto, cada uno en su fila. */
+@Composable
+internal fun MerchantRanking(merchants: List<Pair<String, Long>>, onOpen: (String) -> Unit) {
+    val top = merchants.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1L
+    merchants.forEach { (name, cents) ->
+        RankRow(cents.toFloat() / top, MaterialTheme.colorScheme.primary, onClick = { onOpen(Categorizer.merchantKey(name)) }) {
+            MerchantBadge(name, null, size = 36)
+            Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(formatCents(cents), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle))
+        }
+    }
+}
+
+/** Cada categoría frente a su media de los 6 meses anteriores (en el mes en curso, lo previsto a fin de mes). */
+@Composable
+private fun VersusAverage(s: MonthStats, categoryById: Map<Long, Category>, onOpenCategory: (Long) -> Unit) {
+    val isCurrent = s.month == currentPeriod()
+    val rows = s.vsAverage.take(6)
+    val max = rows.maxOf { maxOf(it.projectedCents, it.averageCents) }.coerceAtLeast(1)
+    Section(
+        tr("Frente a tu media", "Versus your average"),
+        hint = if (isCurrent) tr("La barra es lo que llevarás a fin de mes a este ritmo; la muesca, tu media de los 6 meses anteriores.", "The bar is what you'll reach by month-end at this pace; the notch, your average of the previous 6 months.")
+        else tr("La barra es lo que gastaste; la muesca, tu media de los 6 meses anteriores.", "The bar is what you spent; the notch, your average of the previous 6 months."),
+    ) {
+        TileGroup {
+            rows.forEach { c ->
+                val category = c.categoryId?.let { categoryById[it] }
+                val delta = c.deltaPercent
+                Tile(Modifier.fillMaxWidth(), onClick = category?.let { { onOpenCategory(it.id) } }) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CategoryBadge(category)
+                        Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(categoryName(category), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Pill(
+                                    if (c.averageCents <= 0) tr("nueva", "new") else (if (delta > 0) "+" else if (delta < 0) "−" else "") + "${abs(delta)} %",
+                                    when {
+                                        c.averageCents <= 0 || abs(delta) < 10 -> NoCategory
+                                        delta > 0 -> BudgetColors.over
+                                        else -> BudgetColors.ok
+                                    },
+                                )
                             }
-                        }
-                        s.biggest?.let { b ->
-                            Spacer(Modifier.height(12.dp))
+                            NotchBar(c.projectedCents.toFloat() / max, if (c.averageCents > 0) c.averageCents.toFloat() / max else null, categoryColor(category), Modifier.padding(top = 5.dp, bottom = 3.dp))
                             Text(
-                                tr("Gasto más alto: ${formatCents(b.amountCents)} en ${b.merchant} (${dateOf(b.timestamp).shortLabel()})", "Biggest expense: ${formatCents(b.amountCents)} at ${b.merchant} (${dateOf(b.timestamp).shortLabel()})"),
+                                (if (isCurrent) tr("Previsto ", "Expected ") else "") + formatCents(c.projectedCents) + tr(" · media ", " · average ") + formatCents(c.averageCents),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -291,107 +414,43 @@ fun StatsScreen(vm: MainViewModel, onOpenCategory: (Long) -> Unit, onOpenMerchan
     }
 }
 
-/** Tabla de los últimos meses: ingresos, gastos y lo que queda. Dos medidas del mismo tipo: mejor como tabla que como gráfico doble. */
+/** Lo que se ahorra este mes y la tabla de los últimos: dos medidas del mismo tipo se leen mejor en columnas que en un gráfico doble. */
 @Composable
-private fun IncomeVsSpending(s: MonthStats) {
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            SectionHeader(
-                tr("Ingresos y ahorro", "Income and savings"),
-                action = s.savingsRate?.let { rate ->
-                    if (rate >= 0) tr("Este mes ahorras el $rate % de lo que ingresas", "This month you're saving $rate % of your income") else tr("Este mes gastas más de lo que ingresas", "This month you're spending more than you earn")
-                },
-            )
-            Spacer(Modifier.height(8.dp))
-            Row {
-                Text(tr("Mes", "Month"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                listOf(tr("Ingresos", "Income"), tr("Gastos", "Expenses"), tr("Queda", "Left")).forEach {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1.3f),
-                    )
-                }
-            }
-            s.trend.zip(s.incomeTrend).reversed().forEach { (spent, income) ->
-                val bold = if (spent.first == s.month) FontWeight.SemiBold else FontWeight.Normal
-                Row(Modifier.padding(top = 6.dp)) {
-                    Text(spent.first.shortName(), fontWeight = bold, modifier = Modifier.weight(1f))
-                    Text(formatCents(income.second), fontWeight = bold, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f), maxLines = 1)
-                    Text(formatCents(spent.second), fontWeight = bold, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f), maxLines = 1)
-                    Text(
-                        formatCents(income.second - spent.second),
-                        fontWeight = bold,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1.3f),
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionHeader(title: String, subtitle: String?) {
-    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.asHeading())
-    if (subtitle != null) {
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** Reparto por categoría: barra apilada con las 5 mayores + tr("Resto", "Other"), y lista completa ordenada. */
-@Composable
-private fun CategoryBreakdown(s: MonthStats, categoryById: Map<Long, Category>, onOpenCategory: (Long) -> Unit) {
-    val uncategorizedColor = MaterialTheme.colorScheme.outline
-    val restColor = MaterialTheme.colorScheme.outlineVariant
-    fun colorOf(id: Long?): Color = id?.let { categoryById[it] }?.let { parseHexColor(it.colorHex) } ?: uncategorizedColor
-    val top = s.byCategory.take(5)
-    val rest = s.byCategory.drop(5).sumOf { it.second }
-    val segments = top.map { (id, v) -> ShareSegment(categoryById[id ?: -1]?.name ?: tr("Sin categoría", "Uncategorised"), v, colorOf(id)) } +
-        listOfNotNull(if (rest > 0) ShareSegment(tr("Resto", "Other"), rest, restColor) else null)
-    val max = s.byCategory.first().second.coerceAtLeast(1L)
-
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            SectionHeader(tr("En qué se va", "Where it goes"), action = tr("Toca una categoría para ver su detalle", "Tap a category to see its details"))
-            Spacer(Modifier.height(12.dp))
-            ShareBar(segments)
-            Spacer(Modifier.height(8.dp))
-            s.byCategory.forEach { (id, cents) ->
-                val cat = id?.let { categoryById[it] }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = id != null) { id?.let(onOpenCategory) }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CategoryBadge(cat, size = 32)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row {
-                            Text(
-                                cat?.name ?: tr("Sin categoría", "Uncategorised"),
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(formatCents(cents), fontWeight = FontWeight.SemiBold)
-                        }
-                        Spacer(Modifier.height(4.dp))
+private fun IncomeAndSavings(s: MonthStats) {
+    Section(tr("Ingresos y ahorro", "Income and savings")) {
+        TileGroup {
+            s.savingsRate?.let { rate ->
+                val ok = rate >= 0
+                val ink = if (ok) BudgetColors.ok else BudgetColors.over
+                Tile(Modifier.fillMaxWidth(), color = if (ok) MaterialTheme.app.okWash else MaterialTheme.app.overWash) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            RankBar(cents.toFloat() / max, colorOf(id), Modifier.weight(1f))
-                            Text(
-                                "${cents * 100 / s.totalCents.coerceAtLeast(1)} %",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(44.dp),
-                                textAlign = TextAlign.End,
-                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(if (ok) tr("Este mes ahorras", "This month you're saving") else tr("Este mes gastas de más", "This month you're overspending"), style = MaterialTheme.typography.labelMedium)
+                                FitText(formatCents(abs(s.balanceCents)), MaterialTheme.typography.headlineSmall.merge(MoneyStyle))
+                            }
+                            if (ok) Text("$rate %", style = MaterialTheme.typography.headlineLarge.merge(HeroMoneyStyle), color = ink)
                         }
+                        if (ok) BudgetBar(animatedRatio(rate / 100f), ink, Modifier.padding(top = 10.dp))
+                        Text(
+                            if (ok) tr("de lo que ingresas", "of what you earn") else tr("Gastas más de lo que ingresas", "You're spending more than you earn"),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 5.dp),
+                        )
+                    }
+                }
+            }
+            Tile(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+                    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                    TableRow(null, listOf(tr("Mes", "Month"), tr("Ingresos", "Income"), tr("Gastos", "Expenses"), tr("Queda", "Left")), quiet)
+                    s.trend.zip(s.incomeTrend).reversed().forEach { (spent, income) ->
+                        val left = income.second - spent.second
+                        TableRow(
+                            if (spent.first == s.month) MaterialTheme.app.wash else null,
+                            listOf(spent.first.shortName(), formatCents(income.second), formatCents(spent.second), (if (left < 0) "−" else "") + formatCents(abs(left))),
+                            Color.Unspecified,
+                        )
                     }
                 }
             }
@@ -399,57 +458,25 @@ private fun CategoryBreakdown(s: MonthStats, categoryById: Map<Long, Category>, 
     }
 }
 
-/** Cada categoría frente a su media de los 6 meses anteriores (en el mes en curso, lo previsto a fin de mes). */
 @Composable
-private fun VersusAverageCard(s: MonthStats, categoryById: Map<Long, com.midinero.control.data.Category>, onOpenCategory: (Long) -> Unit) {
-    val isCurrent = s.month == currentPeriod()
-    AppCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(tr("Frente a tu media", "Versus your average"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.asHeading())
+private fun TableRow(background: Color?, cells: List<String>, color: Color) {
+    val header = color != Color.Unspecified
+    Row(
+        Modifier.fillMaxWidth()
+            .background(background ?: Color.Transparent, MaterialTheme.shapes.extraSmall)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        cells.forEachIndexed { i, cell ->
             Text(
-                if (isCurrent) tr("Lo que llevarás a fin de mes a este ritmo, comparado con la media de los 6 meses anteriores.", "What you'll reach by month-end at this pace, compared with the average of the previous 6 months.")
-                else tr("Lo gastado comparado con la media de los 6 meses anteriores.", "Spending compared with the average of the previous 6 months."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                cell,
+                style = if (header || i == 0) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium.merge(MoneyStyle).copy(fontWeight = if (background != null) FontWeight.Bold else FontWeight.SemiBold),
+                color = color,
+                textAlign = if (i == 0) TextAlign.Start else TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier.weight(if (i == 0) 0.7f else 1.25f),
             )
-            val max = s.vsAverage.take(6).maxOf { maxOf(it.projectedCents, it.averageCents) }.coerceAtLeast(1)
-            s.vsAverage.take(6).forEach { c ->
-                val cat = c.categoryId?.let { categoryById[it] }
-                val color = cat?.let { com.midinero.control.ui.theme.parseHexColor(it.colorHex) } ?: MaterialTheme.colorScheme.error
-                val delta = c.deltaPercent
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 14.dp)
-                        .then(if (cat != null) Modifier.clickable { onOpenCategory(cat.id) } else Modifier),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${cat?.emoji ?: "❔"} ${cat?.name ?: tr("Sin categoría", "Uncategorised")}", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        if (c.averageCents > 0) {
-                            Pill(
-                                (if (delta > 0) "+" else "") + "$delta %",
-                                when {
-                                    delta >= 10 -> com.midinero.control.ui.theme.BudgetColors.over
-                                    delta <= -10 -> com.midinero.control.ui.theme.BudgetColors.ok
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            )
-                        } else {
-                            Pill(tr("nueva", "new"), MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    BudgetBar(animatedRatio(c.projectedCents.toFloat() / max), color, height = 8)
-                    Spacer(Modifier.height(3.dp))
-                    BudgetBar(animatedRatio(c.averageCents.toFloat() / max), MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), height = 4)
-                    Text(
-                        (if (isCurrent) tr("Previsto ", "Expected ") else "") + formatCents(c.projectedCents) + tr(" · media ", " · average ") + formatCents(c.averageCents),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
-                }
-            }
         }
     }
 }

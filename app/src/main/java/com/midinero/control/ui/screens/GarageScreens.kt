@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,19 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +72,7 @@ fun VehiclesScreen(onBack: () -> Unit, onOpenVehicle: (Long) -> Unit, hvm: House
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { ScreenHeader(tr("🚗 Coches", "🚗 Cars"), subtitle = tr("Gastos, km, ITV y mantenimientos de cada coche", "Costs, km, MOT and servicing for each car"), onBack = onBack) }
@@ -195,7 +187,7 @@ fun VehicleDetailScreen(vehicleId: Long, vm: MainViewModel, onBack: () -> Unit, 
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -203,7 +195,7 @@ fun VehicleDetailScreen(vehicleId: Long, vm: MainViewModel, onBack: () -> Unit, 
                     "${vehicle.emoji} ${vehicle.name}",
                     subtitle = listOfNotNull(vehicle.plate.ifBlank { null }, s.lastOdometer?.let { formatQuantity(it.toDouble(), 0) + " km" }).joinToString(" · ").ifBlank { null },
                     onBack = onBack,
-                    actions = { RoundAction(Icons.Filled.Edit, tr("Editar coche", "Edit car"), { editing = true }) },
+                    actions = { RoundAction(AppIcons.Edit, tr("Editar coche", "Edit car"), { editing = true }) },
                 )
             }
             item { RangeSelector(selection) }
@@ -233,7 +225,7 @@ fun VehicleDetailScreen(vehicleId: Long, vm: MainViewModel, onBack: () -> Unit, 
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            TextButton(onClick = { pickingItv = true }) { Text(if (itv == null) tr("Poner fecha", "Set date") else tr("Cambiar", "Change")) }
+                            QuietButton(onClick = { pickingItv = true }) { Text(if (itv == null) tr("Poner fecha", "Set date") else tr("Cambiar", "Change")) }
                         }
                         val oil = reminders.firstOrNull { it.kind == ReminderKind.OIL }
                         Column {
@@ -258,8 +250,8 @@ fun VehicleDetailScreen(vehicleId: Long, vm: MainViewModel, onBack: () -> Unit, 
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { adding = "fuel" }, enabled = fuelCategory != null, modifier = Modifier.weight(1f)) { Text(tr("⛽ Repostaje", "⛽ Refuel")) }
-                    OutlinedButton(onClick = { adding = "car" }, enabled = carCategory != null, modifier = Modifier.weight(1f)) { Text(tr("🔧 Mantenimiento", "🔧 Service")) }
+                    TonalButton(onClick = { adding = "fuel" }, enabled = fuelCategory != null, modifier = Modifier.weight(1f)) { Text(tr("⛽ Repostaje", "⛽ Refuel")) }
+                    TonalButton(onClick = { adding = "car" }, enabled = carCategory != null, modifier = Modifier.weight(1f)) { Text(tr("🔧 Mantenimiento", "🔧 Service")) }
                 }
                 if (fuelCategory == null || carCategory == null) {
                     Text(
@@ -360,10 +352,10 @@ internal fun VehicleEditor(
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (if (home) homeEmojis else vehicleEmojis).forEach { e ->
-                FilterChip(selected = emoji == e, onClick = { emoji = e }, label = { Text(e) }, shape = CircleShape, colors = sheetChipColors(), border = null)
+                AppChip(selected = emoji == e, onClick = { emoji = e }, label = { Text(e) })
             }
         }
-        OutlinedTextField(
+        AppField(
             value = name, onValueChange = { name = it.take(40) }, label = { Text(tr("Nombre", "Name")) },
             placeholder = { Text(if (home) tr("Ej.: Piso, Casa de la playa…", "E.g. Flat, Beach house…") else tr("Ej.: León, el de papá…", "E.g. León, Dad's car…")) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -371,7 +363,7 @@ internal fun VehicleEditor(
         )
         if (!home) {
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = plate, onValueChange = { plate = it.take(12) }, label = { Text(tr("Matrícula (opcional)", "Plate (optional)")) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
@@ -379,10 +371,10 @@ internal fun VehicleEditor(
         FieldLabel(tr("Avisos", "Reminders"))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Avisar del cambio de aceite", "Remind me about the oil change"), Modifier.weight(1f))
-            Switch(checked = oilOn, onCheckedChange = { oilOn = it })
+            AppSwitch(checked = oilOn, onCheckedChange = { oilOn = it })
         }
         if (oilOn) {
-            OutlinedTextField(
+            AppField(
                 value = oilMonths, onValueChange = { oilMonths = it.filter(Char::isDigit).take(2) },
                 label = { Text(tr("Meses después del último cambio", "Months after the last change")) },
                 isError = months == null, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -390,7 +382,7 @@ internal fun VehicleEditor(
             )
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        AppField(
             value = itvDays, onValueChange = { itvDays = it.filter(Char::isDigit).take(3) },
             label = { Text(tr("Avisar de la ITV estos días antes", "Remind me about the MOT this many days before")) },
             isError = days == null, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -404,15 +396,15 @@ internal fun VehicleEditor(
                     Text(tr("Archivado", "Archived"))
                     Text(tr("Ya no lo tienes: no avisa ni se ofrece al apuntar", "You no longer have it: no reminders and not offered when logging"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = archived, onCheckedChange = { archived = it })
+                AppSwitch(checked = archived, onCheckedChange = { archived = it })
             }
         }
         if (onDelete != null) {
-            TextButton(onClick = { confirmDelete = true }) { Text(if (home) tr("Eliminar vivienda", "Delete home") else tr("Eliminar coche", "Delete car"), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onClick = { confirmDelete = true }) { Text(if (home) tr("Eliminar vivienda", "Delete home") else tr("Eliminar coche", "Delete car"), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Eliminar «${vehicle?.name}»?", "Delete “${vehicle?.name}”?")) },
             text = {
@@ -421,8 +413,8 @@ internal fun VehicleEditor(
                     else tr("Sus repostajes y mantenimientos no se borran: siguen en sus categorías, sin coche.", "Its refuels and services aren't deleted: they stay in their categories, with no car.")
                 )
             },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; onDismiss(); onDelete() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            confirmButton = { QuietButton(onClick = { confirmDelete = false; onDismiss(); onDelete() }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }

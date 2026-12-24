@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.domain.signedAmount
 import com.midinero.control.domain.tr
 import androidx.compose.foundation.clickable
@@ -15,16 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,17 +65,17 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+    LazyColumn(contentPadding = screenPadding()) {
         item {
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Volver", "Back")) }
-                OutlinedTextField(
+                IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = tr("Volver", "Back")) }
+                AppField(
                     value = text,
                     onValueChange = vm::setSearch,
                     placeholder = { Text(tr("Comercio, importe o fecha", "Merchant, amount or date")) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                     trailingIcon = {
-                        if (text.isNotEmpty()) IconButton(onClick = { vm.setSearch("") }) { Icon(Icons.Filled.Close, contentDescription = tr("Borrar búsqueda", "Clear search")) }
+                        if (text.isNotEmpty()) IconButton(onClick = { vm.setSearch("") }) { Icon(AppIcons.Close, contentDescription = tr("Borrar búsqueda", "Clear search")) }
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -101,7 +96,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
                     if (recent.isNotEmpty()) {
                         Text(tr("Recientes", "Recent"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            recent.forEach { r -> SuggestionChip(onClick = { vm.setSearch(r) }, label = { Text(r) }) }
+                            recent.forEach { r -> HintChip(onClick = { vm.setSearch(r) }, label = { Text(r) }) }
                         }
                     }
                 }

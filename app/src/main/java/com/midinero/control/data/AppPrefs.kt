@@ -97,6 +97,11 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getString("theme_mode", "system") ?: "system"
         set(value) = edit { putString("theme_mode", value) }
 
+    /** En Inicio, las categorías del mes en lista en vez de en mosaico. */
+    var categoriesAsList: Boolean
+        get() = prefs.getBoolean("categories_as_list", false)
+        set(value) = edit { putBoolean("categories_as_list", value) }
+
     var hideAmounts: Boolean
         get() = prefs.getBoolean("hide_amounts", false)
         set(value) = edit { putBoolean("hide_amounts", value) }

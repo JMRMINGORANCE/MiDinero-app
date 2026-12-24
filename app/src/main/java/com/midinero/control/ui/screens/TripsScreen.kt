@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.domain.signedAmount
 import com.midinero.control.domain.tr
 import androidx.compose.foundation.layout.Arrangement
@@ -16,21 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +67,7 @@ fun TripsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTrip: (Long) -> Uni
     val groups = trips.groupBy { TripStats.status(it, today) }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = screenPadding(bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 ScreenHeader(
                     tr("Viajes y eventos", "Trips and events"),
@@ -151,16 +143,10 @@ private fun TripCard(trip: Trip, spentCents: Long, onClick: () -> Unit) {
             }
             if (budget != null && budget > 0) {
                 val ratio = spentCents.toFloat() / budget
-                RankBar(ratio, tripColor(ratio), Modifier.padding(top = 10.dp))
+                RankBar(ratio, limitColor(ratio), Modifier.padding(top = 10.dp))
             }
         }
     }
-}
-
-private fun tripColor(ratio: Float) = when {
-    ratio > 1f -> BudgetColors.over
-    ratio >= 0.8f -> BudgetColors.warning
-    else -> BudgetColors.ok
 }
 
 /** Detalle de un viaje: cuánto va, a qué ritmo, en qué, y sus movimientos. */
@@ -179,7 +165,7 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
 
     if (trip == null) {
         Column(Modifier.padding(16.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Volver", "Back")) }
+            IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = tr("Volver", "Back")) }
             Text(tr("Este viaje ya no existe.", "This trip no longer exists."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
@@ -188,10 +174,10 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
     val byId = categories.associateBy { it.id }
     val status = TripStats.status(trip)
 
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(contentPadding = screenPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Volver", "Back")) }
+                IconButton(onClick = onBack) { Icon(AppIcons.Back, contentDescription = tr("Volver", "Back")) }
                 Text(
                     "${trip.emoji} ${trip.name}",
                     style = MaterialTheme.typography.headlineSmall,
@@ -200,7 +186,7 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).asHeading(),
                 )
-                IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, contentDescription = tr("Editar viaje", "Edit trip")) }
+                IconButton(onClick = { editing = true }) { Icon(AppIcons.Edit, contentDescription = tr("Editar viaje", "Edit trip")) }
             }
             Text(
                 TripStats.dateLabel(trip) + when (status) {
@@ -238,7 +224,7 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
                             Text(tr("Presupuesto", "Budget"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text(formatCents(budget), fontWeight = FontWeight.SemiBold)
                         }
-                        RankBar(ratio, tripColor(ratio), Modifier.padding(vertical = 8.dp))
+                        RankBar(ratio, limitColor(ratio), Modifier.padding(vertical = 8.dp))
                         val remaining = summary.remainingCents ?: 0L
                         Text(
                             if (remaining >= 0) tr("Te quedan ${formatCents(remaining)}", "${formatCents(remaining)} left") else tr("Te has pasado ${formatCents(-remaining)}", "You're over by ${formatCents(-remaining)}"),
@@ -296,7 +282,7 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
                     .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = { editingId = e.id }, modifier = Modifier.weight(1f)) {
+                QuietButton(onClick = { editingId = e.id }, modifier = Modifier.weight(1f)) {
                     Column(Modifier.fillMaxWidth()) {
                         Text(
                             listOfNotNull(e.categoryId?.let { byId[it]?.emoji }, e.merchant).joinToString(" "),
@@ -319,7 +305,7 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
             HorizontalDivider()
         }
         item {
-            TextButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar viaje", "Delete trip"), color = MaterialTheme.colorScheme.error) }
+            QuietButton(onClick = { confirmDelete = true }) { Text(tr("Eliminar viaje", "Delete trip"), color = MaterialTheme.colorScheme.error) }
         }
     }
 
@@ -368,18 +354,18 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
         )
     }
     if (confirmDelete) {
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("¿Eliminar ${trip.name}?", "Delete ${trip.name}?")) },
             text = { Text(tr("Sus gastos no se borran: siguen en su mes y su categoría, solo dejan de estar agrupados en este viaje.", "Its expenses aren't deleted: they stay in their month and category, they're just no longer grouped in this trip.")) },
             confirmButton = {
-                TextButton(onClick = {
+                QuietButton(onClick = {
                     confirmDelete = false
                     vm.deleteTrip(trip)
                     onBack()
                 }) { Text(tr("Eliminar", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
+            dismissButton = { QuietButton(onClick = { confirmDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
     }
 }
@@ -424,7 +410,7 @@ private fun TripDialog(trip: Trip?, onDismiss: () -> Unit, onSave: (Trip, collec
             )
         },
     ) {
-        OutlinedTextField(
+        AppField(
             value = name,
             onValueChange = { name = it.take(40) },
             label = { Text(tr("Nombre (ej. Verano en Lisboa)", "Name (e.g. Summer in Lisbon)")) },
@@ -434,7 +420,7 @@ private fun TripDialog(trip: Trip?, onDismiss: () -> Unit, onSave: (Trip, collec
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             tripEmojis.forEach { e ->
-                TextButton(
+                QuietButton(
                     onClick = { emoji = e },
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(0.dp),
@@ -445,12 +431,12 @@ private fun TripDialog(trip: Trip?, onDismiss: () -> Unit, onSave: (Trip, collec
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { picking = "start" }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Filled.DateRange, contentDescription = null)
+            TonalButton(onClick = { picking = "start" }, modifier = Modifier.weight(1f)) {
+                Icon(AppIcons.Calendar, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text(start.shortLabel(), maxLines = 1)
             }
-            OutlinedButton(onClick = { picking = "end" }, modifier = Modifier.weight(1f)) {
+            TonalButton(onClick = { picking = "end" }, modifier = Modifier.weight(1f)) {
                 Text(end?.shortLabel() ?: tr("Sin fin", "No end"), maxLines = 1)
             }
         }
@@ -461,7 +447,7 @@ private fun TripDialog(trip: Trip?, onDismiss: () -> Unit, onSave: (Trip, collec
         if (!validDates) {
             Text(tr("La fecha de fin es anterior a la de inicio", "The end date is before the start date"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
-        OutlinedTextField(
+        AppField(
             value = budgetText,
             onValueChange = { budgetText = it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(10) },
             label = { Text(tr("Presupuesto (${com.midinero.control.domain.Currencies.symbol()}, opcional)", "Budget (${com.midinero.control.domain.Currencies.symbol()}, optional)")) },
@@ -480,7 +466,7 @@ private fun TripDialog(trip: Trip?, onDismiss: () -> Unit, onSave: (Trip, collec
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = autoAssign, onCheckedChange = { autoAssign = it })
+            AppSwitch(checked = autoAssign, onCheckedChange = { autoAssign = it })
         }
         if (startsInPast) {
             Row(verticalAlignment = Alignment.CenterVertically) {

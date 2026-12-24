@@ -1,5 +1,6 @@
 package com.midinero.control.ui.screens
 
+import com.midinero.control.ui.theme.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +56,7 @@ fun HomesScreen(onBack: () -> Unit, onOpenHome: (Long) -> Unit, hvm: HouseholdVi
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -137,14 +135,14 @@ fun HomeDetailScreen(homeId: Long, vm: MainViewModel, onBack: () -> Unit, hvm: H
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            contentPadding = screenPadding(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
                 ScreenHeader(
                     "${home.emoji} ${home.name}",
                     onBack = onBack,
-                    actions = { RoundAction(Icons.Filled.Edit, tr("Editar vivienda", "Edit home"), { editing = true }) },
+                    actions = { RoundAction(AppIcons.Edit, tr("Editar vivienda", "Edit home"), { editing = true }) },
                 )
             }
             item { RangeSelector(selection) }
@@ -160,7 +158,7 @@ fun HomeDetailScreen(homeId: Long, vm: MainViewModel, onBack: () -> Unit, hvm: H
                 if (choices.isNotEmpty()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         choices.forEach { (k, c) ->
-                            OutlinedButton(onClick = { adding = k.name }, modifier = Modifier.weight(1f)) { Text(c.emoji, maxLines = 1) }
+                            TonalButton(onClick = { adding = k.name }, modifier = Modifier.weight(1f)) { Text(c.emoji, maxLines = 1) }
                         }
                     }
                     Text(
