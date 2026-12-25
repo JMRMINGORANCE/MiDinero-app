@@ -243,10 +243,10 @@ def canvas(w, h, color):
     return im, ImageDraw.Draw(im)
 
 
-def save(im, *targets):
+def save(im, mode, *targets):
     im = im.resize((im.width // S, im.height // S), Image.LANCZOS)
     for t in targets:
-        im.convert("RGBA").save(t, optimize=True)
+        im.convert(mode).save(t, optimize=True)
         print("→", t)
 
 
@@ -275,7 +275,7 @@ def play_icon():
         d.polygon([(x * S, y * S) for x, y in contours], fill=LEAF)
     start, cell, gap = mark(320, 256)
     draw_mark(d, 0, 0, start, cell, gap)
-    save(im, *[PLAY / lang / "images/icon.png" for lang in ("es-ES", "en-US")])
+    save(im, "RGBA", *[PLAY / lang / "images/icon.png" for lang in ("es-ES", "en-US")])
 
 
 def feature(lang, title, line1, line2):
@@ -296,7 +296,7 @@ def feature(lang, title, line1, line2):
     d.text((60 * S, 206 * S), title, font=font("gabarito_extrabold", 92), fill=WHITE)
     d.text((64 * S, 322 * S), line1, font=font("gabarito_bold", 38), fill=WHITE)
     d.text((64 * S, 378 * S), line2, font=font("figtree_medium", 25), fill="#D5DEFF")
-    save(im, PLAY / lang / "images/featureGraphic.png")
+    save(im, "RGB", PLAY / lang / "images/featureGraphic.png")  # Play no admite transparencia aquí
 
 
 STORE = [

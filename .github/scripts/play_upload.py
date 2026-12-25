@@ -25,6 +25,13 @@ def check(response):
     return response.json()
 
 
+def play_session():
+    info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
+    return AuthorizedSession(service_account.Credentials.from_service_account_info(
+        info, scopes=["https://www.googleapis.com/auth/androidpublisher"],
+    ))
+
+
 def release_notes():
     notes = []
     for path in sorted(Path("fastlane/metadata/android").glob("*/changelogs/default.txt")):
@@ -46,12 +53,7 @@ def pick_wear_track(tracks, wanted):
 
 def main():
     phone_aab, wear_aab = sys.argv[1], sys.argv[2]
-    info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
-    credentials = service_account.Credentials.from_service_account_info(
-        info, scopes=["https://www.googleapis.com/auth/androidpublisher"],
-    )
-    session = AuthorizedSession(credentials)
-
+    session = play_session()
     edit = check(session.post(f"{API}/edits"))["id"]
     tracks = {
         t["track"]: t.get("releases", [])

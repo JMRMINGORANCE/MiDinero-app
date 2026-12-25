@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -37,6 +38,9 @@ jobs:
       # La versión sale de gradle.properties (midinero.version), la misma que usa Gradle
       - name: Leer la versión
         run: echo "MIDINERO_VERSION=$(grep '^midinero.version=' gradle.properties | cut -d= -f2).$((${{ github.run_number }} + 200))" >> "$GITHUB_ENV"
+
+      - name: Comprobar la ficha de Google Play
+        run: python3 .github/scripts/play_listing.py comprobar
 
       # Firma opcional con una clave privada guardada en los secretos del repositorio.
       - name: Preparar clave de firma
@@ -125,8 +129,23 @@ jobs:
           name: MiDinero-apk
           path: dist/*
 
+      # Si desde la última compilación buena de main solo cambian la ficha, la documentación, las herramientas o los tests,
+      # la app es la misma y no se publica otra versión. Lanzando el workflow a mano se publica siempre.
+      - name: Ver si la app ha cambiado
+        id: app
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || last=
+          if [ -n "$last" ] && git fetch -q --depth 1 origin "$last" && git diff --quiet "$last" HEAD -- . \
+            ':!fastlane' ':!tools' ':!.github' ':(exclude,glob)*.md' ':!app/src/test' ':!wear/src/test'; then
+            echo "igual=si" >> "$GITHUB_OUTPUT"
+            echo "::notice::La app es la misma que en ${last::7}: no se publica otra versión"
+          fi
+
       - name: Publicar versión descargable
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.app.outputs.igual != 'si'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -140,7 +159,7 @@ jobs:
 
       # Con la cuenta de servicio en los secretos, cada versión de main se sube sola a producción en Play (mira PLAY_STORE.md)
       - name: Subir a Google Play
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.PLAY_SERVICE_ACCOUNT_JSON != '' && hashFiles('dist/*.aab') != ''
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.app.outputs.igual != 'si' && env.PLAY_SERVICE_ACCOUNT_JSON != '' && hashFiles('dist/*.aab') != ''
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           PLAY_TRACK: ${{ vars.PLAY_TRACK }}
@@ -148,3 +167,22 @@ jobs:
         run: |
           pip install -q google-auth requests
           python3 .github/scripts/play_upload.py "dist/MiDinero-${MIDINERO_VERSION}.aab" "dist/MiDinero-Reloj-${MIDINERO_VERSION}.aab"
+
+  # Deja la ficha de Play (textos, icono, gráfico y capturas) como está en fastlane/metadata/android. Va aparte y después
+  # de subir la app: si falla, la versión ya está enviada y se puede repetir solo esto (mira PLAY_STORE.md, apartado 3).
+  # En otra rama, con «[ensayar ficha]» en el mensaje del commit, dice qué cambiaría sin publicar nada.
+  ficha:
+    name: Ficha de Google Play
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[ensayar ficha]'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Poner la ficha al día
+        if: env.PLAY_SERVICE_ACCOUNT_JSON != ''
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          pip install -q google-auth requests
+          python3 .github/scripts/play_listing.py ${{ github.ref == 'refs/heads/main' && 'publicar' || 'ensayar' }}
