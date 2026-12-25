@@ -101,7 +101,8 @@ internal fun Dock(currentRoute: String?, onSelect: (Tab) -> Unit, onAdd: () -> U
     Row(
         modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas.copy(alpha = 0.88f), canvas))) }
+            // Del todo opaco antes de que acabe la barra: nada se transparenta detrás de los botones del sistema
+            .drawBehind { drawRect(Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas.copy(alpha = 0.85f), canvas), endY = 80.dp.toPx())) }
             .navigationBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

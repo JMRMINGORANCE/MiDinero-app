@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -318,6 +319,8 @@ private fun MiDineroRoot(openRequest: String?, onOpenHandled: () -> Unit) {
     val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
     val dock = !wide && rootScreen && !typing
     val systemBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    // Con los botones clásicos de Android (atrás, inicio, recientes); con gestos no hay nada que tapar.
+    val systemButtons = WindowInsets.tappableElement.getBottom(density) > 0
     val canvas = MaterialTheme.colorScheme.background
 
     CompositionLocalProvider(
@@ -346,6 +349,11 @@ private fun MiDineroRoot(openRequest: String?, onOpenHandled: () -> Unit) {
                     Box(
                         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(10.dp)
                             .background(Brush.verticalGradient(listOf(canvas, canvas.copy(alpha = 0f)))),
+                    )
+                    // Donde no está la barra de la app, un velo para que la lista no se lea por detrás de los botones del sistema
+                    if (systemButtons && !dock && !typing) Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(systemBottom + 16.dp)
+                            .background(Brush.verticalGradient(0f to canvas.copy(alpha = 0f), 0.4f to canvas)),
                     )
                     // Con nombre completo: dentro de una fila, el nombre corto sería el de sus elementos
                     androidx.compose.animation.AnimatedVisibility(

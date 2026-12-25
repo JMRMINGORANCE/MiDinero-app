@@ -1,8 +1,9 @@
 <resources>
-    <!-- Android 12+: pantalla de arranque con el color de la marca. -->
+    <!-- Android 12+: pantalla de arranque con el color de la marca (los iconos de las barras, blancos sobre él). -->
     <style name="Theme.MiDinero" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:windowSplashScreenBackground">@color/brand</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>

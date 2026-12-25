@@ -230,12 +230,15 @@ fun GhostMosaic(height: Dp, modifier: Modifier = Modifier) {
     }
 }
 
+/** Junta entre los azulejos del mural de la marca. */
+internal val MuralGap = 4.dp
+
 /**
  * Mural de la marca: [rows] filas de piezas de azulejo que se colocan una a una. Es decorativo.
  * [columns] se ajustan al ancho para que las piezas sean cuadradas.
  */
 @Composable
-fun BrandMural(rows: Int, columns: Int, modifier: Modifier = Modifier, seed: Int = 0, gap: Dp = 4.dp, radius: Dp = 12.dp) {
+fun BrandMural(rows: Int, columns: Int, modifier: Modifier = Modifier, seed: Int = 0, gap: Dp = MuralGap, radius: Dp = 12.dp) {
     val laid = remember { Animatable(0f) }
     LaunchedEffect(Unit) { laid.animateTo(1f, tween(1100, easing = LinearOutSlowInEasing)) }
     Canvas(modifier.clearAndSetSemantics { }) {

@@ -75,6 +75,7 @@ import com.midinero.control.data.VehiclesState
 import com.midinero.control.domain.Categorizer
 import com.midinero.control.domain.Currencies
 import com.midinero.control.domain.CustomMerchants
+import com.midinero.control.domain.Lang
 import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.Meters
 import com.midinero.control.domain.ReceiptReading
@@ -175,7 +176,6 @@ fun ExpenseEditorDialog(
             } ?: "",
         )
     }
-    var currencyMenu by remember { mutableStateOf(false) }
     var moveMenu by remember { mutableStateOf(false) }
     var askingRefund by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -369,41 +369,22 @@ fun ExpenseEditorDialog(
             )
         }
 
-        Spacer(Modifier.height(6.dp))
+        val currencySign = if (foreign) currency else Currencies.symbol()
         AmountField(
             value = amountText,
             onValueChange = { amountText = it },
             isError = (amountText.isNotEmpty() && typed == null) || tooBig,
-            suffix = if (foreign) currency else Currencies.symbol(),
+            suffix = currencySign,
             label = tr("Importe", "Amount"),
             focusRequester = amountFocus,
             supportingText = if (tooBig) tr("Importe demasiado alto", "Amount too high") else null,
-        )
-        Box(Modifier.align(Alignment.CenterHorizontally)) {
-            AppChip(
-                selected = false,
-                onClick = { currencyMenu = true },
-                label = { Text(tr("Moneda: $currency", "Currency: $currency")) },
-                trailingIcon = { Icon(AppIcons.Down, contentDescription = null, Modifier.size(14.dp)) },
-                modifier = Modifier.semantics { contentDescription = tr("Moneda: $currency. Cambiar moneda", "Currency: $currency. Change currency") },
-            )
-            AppMenu(expanded = currencyMenu, onDismissRequest = { currencyMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text(tr("EUR · Euro", "EUR · Euro")) },
-                    onClick = { currency = Currencies.base; rateText = ""; currencyMenu = false },
-                )
-                Currencies.all.forEach { c ->
-                    DropdownMenuItem(
-                        text = { Text("${c.code} · ${c.name}") },
-                        onClick = {
-                            currency = c.code
-                            rateText = rateToInput(rateFor(c.code) ?: Currencies.approxRate(c.code))
-                            currencyMenu = false
-                        },
-                    )
+            currencyButton = { style ->
+                CurrencyButton(currency, currencySign, style) { code ->
+                    currency = code
+                    rateText = if (code == Currencies.base) "" else rateToInput(rateFor(code) ?: Currencies.approxRate(code))
                 }
-            }
-        }
+            },
+        )
         if (foreign) {
             Spacer(Modifier.height(8.dp))
             AppField(
@@ -700,6 +681,6 @@ private fun RefundDialog(maxCents: Long, onDismiss: () -> Unit, onConfirm: (Long
 /** Importe máximo razonable para un gasto (1 millón de euros). */
 const val MAX_AMOUNT_CENTS = 100_000_000L
 
-/** "0.92" → "0,92": el cambio con coma decimal y sin ceros sobrantes. */
+/** El cambio con cuatro decimales como mucho y sin ceros sobrantes: «0,92» («0.92» en inglés). */
 private fun rateToInput(rate: Double): String =
-    BigDecimal(rate).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
+    BigDecimal(rate).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().let { if (Lang.english) it else it.replace('.', ',') }

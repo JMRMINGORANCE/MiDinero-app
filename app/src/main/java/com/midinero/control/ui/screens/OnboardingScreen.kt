@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -49,12 +52,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.midinero.control.MiDineroApp
@@ -67,6 +73,8 @@ import com.midinero.control.ui.theme.TileInner
 import com.midinero.control.ui.theme.app
 import com.midinero.control.ui.theme.tileMotif
 import com.midinero.control.ui.theme.toneOf
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** Pasos de la configuración inicial (después de la presentación). */
 private const val STEP_LANDING = 0
@@ -122,7 +130,7 @@ private fun Landing(onStart: () -> Unit, onSkip: () -> Unit, onTryDemo: (() -> U
         val height = maxHeight
         if (maxWidth >= WIDE) {
             Row(Modifier.fillMaxSize()) {
-                Mural(columns = 5, height = height, Modifier.weight(0.8f), fade = false)
+                Mural(columns = 5, height = height, Modifier.weight(0.8f).statusBarsPadding(), fade = false)
                 Column(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))) {
                     Column(Modifier.weight(1f).fadeBottom(canvas).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp)) {
                         Spacer(Modifier.height(72.dp))
@@ -134,23 +142,41 @@ private fun Landing(onStart: () -> Unit, onSkip: () -> Unit, onTryDemo: (() -> U
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))) {
                 Column(Modifier.weight(1f).fadeBottom(canvas).verticalScroll(rememberScrollState())) {
-                    // El mural llega hasta el borde de arriba y se funde con el lienzo por abajo
-                    Mural(columns = 6, height = (height * 0.36f).coerceIn(200.dp, 340.dp), Modifier.fillMaxWidth(), fade = true)
+                    // El mural empieza justo bajo la barra de estado (encima de él no se leería la hora) y por abajo se funde con el lienzo
+                    Mural(columns = PHONE_COLUMNS, height = (height * 0.36f).coerceIn(200.dp, 340.dp), Modifier.statusBarsPadding().fillMaxWidth(), fade = true)
                     Column(Modifier.padding(horizontal = 20.dp)) { Pitch() }
                 }
                 LandingActions(onStart, onTryDemo)
             }
         }
-        // «Saltar», siempre a mano, sobre el mural
-        Row(
-            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            QuietButton(onClick = onSkip, modifier = Modifier.background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.small)) {
-                Text(tr("Saltar", "Skip"))
-            }
-        }
+        // «Saltar», siempre a mano: en el móvil ocupa justo el azulejo de la esquina del mural
+        val skipSize = if (maxWidth >= WIDE) Modifier.padding(10.dp).sizeIn(minWidth = 64.dp, minHeight = 48.dp) else Modifier.wholeTiles((maxWidth + MuralGap) / PHONE_COLUMNS)
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .then(skipSize)
+                .background(canvas)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClick = onSkip)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(tr("Saltar", "Skip"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1) }
     }
+}
+
+/** Azulejos por fila del mural en el móvil. */
+private const val PHONE_COLUMNS = 6
+
+/** Ocupa azulejos enteros del mural (los que haga falta para que quepa el contenido); [step] es lo que hay de uno al siguiente. */
+private fun Modifier.wholeTiles(step: Dp) = layout { measurable, _ ->
+    val gap = MuralGap.toPx()
+    // Acaba a media junta: tapa el azulejo entero, sin que asome su borde
+    fun whole(px: Int) = (ceil((px + gap) / step.toPx()) * step.toPx() - gap / 2).roundToInt()
+    val width = whole(measurable.maxIntrinsicWidth(Constraints.Infinity))
+    val height = whole(measurable.maxIntrinsicHeight(width))
+    val placeable = measurable.measure(Constraints.fixed(width, height))
+    layout(width, height) { placeable.place(0, 0) }
 }
 
 /** El mural de azulejos de la marca, con su moneda en el centro. */

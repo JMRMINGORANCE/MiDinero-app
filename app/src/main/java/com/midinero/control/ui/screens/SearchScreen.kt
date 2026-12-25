@@ -154,7 +154,7 @@ private fun SearchTips(recent: List<String>, onPick: (String) -> Unit) {
                 SettingText(
                     tr("Por comercio, nota o categoría, y también por importe y por fecha. Todo se combina: «amazon >30 septiembre».", "By merchant, note or category, and also by amount and date. Everything combines: “amazon >30 september”."),
                 )
-                SearchExamples(tr("Importes", "Amounts"), listOf("12,50", ">50", "<10", "20-40"), onPick)
+                SearchExamples(tr("Importes", "Amounts"), listOf(tr("12,50", "12.50"), ">50", "<10", "20-40"), onPick)
                 SearchExamples(tr("Fechas", "Dates"), listOf(tr("ayer", "yesterday"), tr("septiembre", "september"), "12/09", tr("mes pasado", "last month")), onPick)
             }
         }

@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -83,12 +84,15 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midinero.control.data.Category
@@ -485,7 +489,8 @@ fun EditorSheet(
                 modifier = Modifier.padding(horizontal = 22.dp).padding(bottom = 12.dp).asHeading(),
             )
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                Modifier.weight(1f, fill = false).fadeBottom(MaterialTheme.app.sheet, 20.dp).verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
                 content = content,
             )
             AppButton(
@@ -495,13 +500,19 @@ fun EditorSheet(
                     if (closeOnPrimary) scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
                 },
                 enabled = primaryEnabled,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(58.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp).height(58.dp),
             ) { Text(primaryText, style = MaterialTheme.typography.titleLarge) }
         }
     }
 }
 
-/** Importe enorme y centrado, sin marco: la cifra es la protagonista. [suffix] es la moneda. */
+/** Lo que mide la moneda respecto a la cifra en un [AmountField]: un símbolo («€») va más grande que un código («USD»). */
+private fun suffixScale(suffix: String) = if (suffix.length > 1) 0.36f else 0.55f
+
+/**
+ * Importe enorme y centrado, sin marco: la cifra es la protagonista y encoge lo justo para caber entera.
+ * [suffix] es la moneda; [currencyButton] la sustituye por un botón para cambiarla (recibe su estilo de letra).
+ */
 @Composable
 fun AmountField(
     value: String,
@@ -512,57 +523,74 @@ fun AmountField(
     label: String = tr("Importe", "Amount"),
     focusRequester: FocusRequester? = null,
     supportingText: String? = null,
+    currencyButton: (@Composable (TextStyle) -> Unit)? = null,
 ) {
     val focus = focusRequester ?: remember { FocusRequester() }
     val scheme = MaterialTheme.colorScheme
-    // Cuanto más larga la cifra, más pequeña, para que quepa entera
-    val size = when { value.length <= 6 -> 72.sp; value.length <= 8 -> 58.sp; else -> 44.sp }
-    val style = HeroMoneyStyle.copy(fontSize = size, color = if (isError) scheme.error else scheme.onSurface)
-    Column(
+    val placeholder = if (Lang.english) "0.00" else "0,00"
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             // Tocar cerca de la cifra también la edita (sin semántica: para los lectores de pantalla solo existe el campo)
             .pointerInput(Unit) { detectTapGestures { runCatching { focus.requestFocus() } } },
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(
-                value = value,
-                onValueChange = { onValueChange(it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12)) },
-                textStyle = style,
-                singleLine = true,
-                cursorBrush = SolidColor(scheme.primary),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                modifier = Modifier
-                    .alignByBaseline()
-                    .width(IntrinsicSize.Min)
-                    .focusRequester(focus)
-                    .semantics { contentDescription = label },
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (value.isEmpty()) {
-                            Text(
-                                if (Lang.english) "0.00" else "0,00",
-                                style = style.copy(color = scheme.onSurfaceVariant.copy(alpha = 0.4f)),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
+        val around = if (currencyButton != null) 58.dp else 16.dp
+        val size = amountSize(value.ifEmpty { placeholder }, suffix, maxWidth - around)
+        val style = HeroMoneyStyle.copy(fontSize = size, color = if (isError) scheme.error else scheme.onSurface)
+        val suffixStyle = style.copy(fontSize = size * suffixScale(suffix), color = scheme.primary)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = { onValueChange(it.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(12)) },
+                    textStyle = style,
+                    singleLine = true,
+                    cursorBrush = SolidColor(scheme.primary),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                    modifier = Modifier
+                        .alignByBaseline()
+                        .width(IntrinsicSize.Min)
+                        .focusRequester(focus)
+                        .semantics { contentDescription = label },
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (value.isEmpty()) {
+                                Text(
+                                    placeholder,
+                                    style = style.copy(color = scheme.onSurfaceVariant.copy(alpha = 0.4f)),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                            inner()
                         }
-                        inner()
-                    }
-                },
-            )
-            Text(suffix, style = style.copy(fontSize = size * 0.55f, color = scheme.primary), modifier = Modifier.alignByBaseline())
-        }
-        if (supportingText != null) {
-            Text(
-                supportingText,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isError) scheme.error else scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+                    },
+                )
+                Box(Modifier.alignByBaseline()) {
+                    if (currencyButton != null) currencyButton(suffixStyle) else Text(suffix, style = suffixStyle)
+                }
+            }
+            if (supportingText != null) {
+                Text(
+                    supportingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isError) scheme.error else scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
+}
+
+/** Tamaño de letra con el que la cifra y su moneda caben en [width]: 72 sp o, si no llega, lo que quepa. */
+@Composable
+private fun amountSize(value: String, suffix: String, width: Dp): TextUnit {
+    val measurer = rememberTextMeasurer()
+    val full = 72.sp
+    val natural = measurer.measure(value, HeroMoneyStyle.copy(fontSize = full), softWrap = false, maxLines = 1).size.width +
+        measurer.measure(suffix, HeroMoneyStyle.copy(fontSize = full * suffixScale(suffix)), softWrap = false, maxLines = 1).size.width
+    val room = with(LocalDensity.current) { width.toPx() }
+    return full * (room / natural).coerceIn(0.3f, 1f)
 }
 
 /** Explicación corta bajo un campo, un grupo de píldoras o una acción de una hoja. */

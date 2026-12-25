@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -42,8 +43,12 @@ fun LockScreen(onUnlock: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val columns = if (maxWidth >= 600.dp) 10 else 6
             val wall = maxHeight * 0.45f
-            BrandMural(rows = (wall / (maxWidth / columns)).toInt() + 1, columns = columns, Modifier.fillMaxWidth().height(wall), seed = 3, radius = 10.dp)
-            Box(Modifier.fillMaxWidth().height(wall).background(Brush.verticalGradient(0.35f to canvas.copy(alpha = 0f), 1f to canvas)))
+            val rows = (wall / (maxWidth / columns)).toInt() + 1
+            // Empieza bajo la barra de estado: encima del mosaico no se leería la hora
+            Box(Modifier.statusBarsPadding()) {
+                BrandMural(rows = rows, columns = columns, Modifier.fillMaxWidth().height(wall), seed = 3, radius = 10.dp)
+                Box(Modifier.fillMaxWidth().height(wall).background(Brush.verticalGradient(0.35f to canvas.copy(alpha = 0f), 1f to canvas)))
+            }
             Column(
                 Modifier.align(Alignment.BottomCenter).safeDrawingPadding().widthIn(max = 480.dp).fillMaxWidth().heightIn(min = maxHeight * 0.62f).padding(horizontal = 28.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.Center,

@@ -398,9 +398,10 @@ internal fun SpendingCurve(month: YearMonth, expenses: List<Expense>, budget: Lo
 
 internal fun greeting(): String {
     val hour = java.time.LocalTime.now().hour
-    return when (hour) {
-        in 6..13 -> tr("Buenos días", "Good morning")
-        in 14..20 -> tr("Buenas tardes", "Good afternoon")
-        else -> tr("Buenas noches", "Good evening")
+    val noon = if (Lang.english) 12 else 14
+    return when {
+        hour < 6 || hour > 20 -> tr("Buenas noches", "Good evening")
+        hour < noon -> tr("Buenos días", "Good morning")
+        else -> tr("Buenas tardes", "Good afternoon")
     }
 }

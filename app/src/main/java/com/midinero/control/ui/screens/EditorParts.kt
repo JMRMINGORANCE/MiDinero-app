@@ -32,8 +32,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -226,3 +228,36 @@ fun ConfirmDialog(
 @Composable
 internal fun SheetSwitch(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) =
     SwitchRow(title, subtitle, checked, color = MaterialTheme.controlSurface, onChange = onChange)
+
+/** La moneda de un importe ([sign]: «€», «USD»), como botón: se toca para elegir otra. */
+@Composable
+internal fun CurrencyButton(currency: String, sign: String, style: TextStyle, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val description = tr("Moneda: $currency. Cambiar moneda", "Currency: $currency. Change currency")
+    Box {
+        Row(
+            Modifier
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.controlSurface)
+                .clickable(role = Role.Button) { open = true }
+                .semantics { contentDescription = description }
+                .heightIn(min = 48.dp)
+                .padding(start = 12.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(sign, style = style, maxLines = 1, softWrap = false)
+            Icon(AppIcons.Down, contentDescription = null, tint = style.color, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+        }
+        AppMenu(expanded = open, onDismissRequest = { open = false }) {
+            (listOf(Currencies.base to Currencies.mainName()) + Currencies.all.map { it.code to it.name }).forEach { (code, name) ->
+                DropdownMenuItem(
+                    text = { Text("$code · $name") },
+                    onClick = {
+                        onPick(code)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}

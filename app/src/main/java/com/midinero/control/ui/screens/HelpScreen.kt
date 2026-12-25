@@ -37,7 +37,7 @@ private val topicsEs = listOf(
                 "en Actividad verás la marca «Ticket» y puedes filtrar «Con ticket». Tócala para verla en grande (con zoom) o compartirla, " +
                 "útil para garantías y devoluciones. Las fotos no van dentro de la copia en fichero.",
         "Estoy de viaje y pago en otra moneda" to
-            "Al apuntar un gasto, toca «Moneda: EUR» debajo del importe y elige la moneda. Escribe lo que pagaste y el cambio " +
+            "Al apuntar un gasto, toca el símbolo de la moneda, a la derecha del importe, y elige otra. Escribe lo que pagaste y el cambio " +
                 "(se propone uno aproximado y se recuerda el último que uses). Se guarda en euros para tus límites y estadísticas, " +
                 "y en la lista verás también el importe original. Si Google Wallet avisa de un pago en dólares o libras, " +
                 "MiDinero lo convierte con ese mismo cambio.",
@@ -101,7 +101,7 @@ private val topicsEn = listOf(
                 "in Activity you'll see a “Receipt” tag and can filter “With receipt”. Tap it to view it full size (with zoom) or share it, " +
                 "handy for warranties and returns. Photos aren't included in the backup file.",
         "I'm travelling and paying in another currency" to
-            "When adding an expense, tap “Currency: EUR” below the amount and choose the currency. Enter what you paid and the rate " +
+            "When adding an expense, tap the currency symbol to the right of the amount and choose another one. Enter what you paid and the rate " +
                 "(an approximate one is suggested and the last one you use is remembered). It's saved in euros for your limits and insights, " +
                 "and the list also shows the original amount. If Google Wallet reports a payment in dollars or pounds, " +
                 "MiDinero converts it with that same rate.",
