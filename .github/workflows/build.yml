@@ -26,6 +26,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      # El Android de los tests lo baja Robolectric por su cuenta: se guarda para no pedírselo a Maven Central cada vez
+      # (si hay muchas peticiones responde con un error 429 y no pasa ningún test)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts', 'wear/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       # La versión sale de gradle.properties (midinero.version), la misma que usa Gradle
       - name: Leer la versión
         run: echo "MIDINERO_VERSION=$(grep '^midinero.version=' gradle.properties | cut -d= -f2).$((${{ github.run_number }} + 200))" >> "$GITHUB_ENV"
