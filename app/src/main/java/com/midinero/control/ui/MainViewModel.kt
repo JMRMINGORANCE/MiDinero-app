@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -72,11 +74,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _month = MutableStateFlow(currentPeriod())
     val month: StateFlow<YearMonth> = _month.asStateFlow()
 
+    /** Lo que falta por leer la primera vez para pintar Inicio entero. */
+    private val unread = MutableStateFlow(setOf("categories", "expenses", "totals", "stats", "recurring"))
+    /** Apunta [read] como leído cuando su valor ya se ha entregado, no antes: así nada se pinta a medias. */
+    private fun <T> Flow<T>.marking(read: String): Flow<T> = transform { value -> emit(value); unread.update { it - read } }
+
+    /** Si ya se han leído los datos. Antes, las listas están vacías porque aún no han llegado, no porque no haya gastos. */
+    val loaded: StateFlow<Boolean> = unread.map { it.isEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val categories: StateFlow<List<Category>> =
         repo.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Categorías de gasto (sin las de ingresos), para selectores y límites. */
     val expenseCategories: StateFlow<List<Category>> = repo.categories.map { list -> list.filter { !it.isIncome } }
+        .marking("categories")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val incomeCategories: StateFlow<List<Category>> = repo.categories.map { list -> list.filter { it.isIncome } }
@@ -84,6 +95,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val expenses: StateFlow<List<Expense>> = _month
         .flatMapLatest { repo.expensesIn(it) }
+        .marking("expenses")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _activityRange = MutableStateFlow<com.midinero.control.domain.DateRange?>(null)
@@ -98,6 +110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val totals: StateFlow<List<CategoryTotal>> = _month
         .flatMapLatest { repo.totalsIn(it) }
+        .marking("totals")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Estadísticas del mes visto, con los 6 meses anteriores para la tendencia. */
@@ -108,6 +121,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         .flowOn(Dispatchers.Default)
+        .marking("stats")
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Gastos de los 6 meses anteriores al visto, para sugerir límites y ver cuántos se cumplieron. */
@@ -329,7 +343,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.learnedRulesCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val recurring: StateFlow<List<RecurringExpense>> =
-        repo.recurring.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        repo.recurring.marking("recurring").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun saveRecurring(recurring: RecurringExpense) {
         viewModelScope.launch {

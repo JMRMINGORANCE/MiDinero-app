@@ -48,12 +48,25 @@ fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = 0.965f)
     }
 }
 
-/** Progreso de 0 a 1 de la entrada de una pantalla; se reinicia cada vez que la pantalla aparece. */
+/**
+ * Progreso de 0 a 1 de la entrada de una pantalla; se reinicia cada vez que la pantalla aparece y no empieza hasta que
+ * tiene qué enseñar ([ready]).
+ */
 @Composable
-fun rememberEntrance(): State<Float> {
+fun rememberEntrance(ready: Boolean = true): State<Float> {
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(durationMillis = 620, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(ready) { if (ready) progress.animateTo(1f, tween(durationMillis = 620, easing = FastOutSlowInEasing)) }
     return progress.asState()
+}
+
+/**
+ * Aparece un instante después que el resto. Para los avisos de «aún no hay nada»: si la lista solo está terminando de
+ * leerse, no da tiempo a verlos. Solo toca el dibujo.
+ */
+fun Modifier.appearLate(): Modifier = composed {
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, tween(durationMillis = 220, delayMillis = 160)) }
+    graphicsLayer { alpha = shown.value }
 }
 
 /**

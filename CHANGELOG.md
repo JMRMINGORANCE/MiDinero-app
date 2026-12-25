@@ -9,6 +9,7 @@
 - **Widgets nuevos**, a juego con la app, con vista previa al elegirlos.
 - **App del reloj rediseñada**: la pantalla redonda es la moneda de MiDinero partida en teselas (lo de hoy, el mes, hablar y apuntar), con un teclado más grande y las dos tarjetas nuevas.
 - **Más fácil de leer**: textos con más contraste, botones más grandes y todo se adapta a la letra grande del móvil.
+- **Al abrir la app** ya no asoma un momento «Empieza aquí» con el mes a cero, ni vibra cada vez si tienes una categoría pasada de su límite.
 - **Cambian de sitio**: «Pausar» un cargo fijo y borrar un viaje están ahora dentro de su editor (tócalo para abrirlo); las categorías de ingresos, en Más → Categorías; y los seguros archivados tienen su propio apartado.
 
 ## 4.26

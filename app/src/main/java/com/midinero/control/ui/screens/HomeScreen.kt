@@ -82,6 +82,8 @@ fun HomeScreen(
     debtsVm: DebtsViewModel = viewModel(),
 ) {
     val month by vm.month.collectAsStateWithLifecycle()
+    // Como valor y no como estado («by»): la cuadrícula relee los estados al medirse y mezclaría lo de antes con lo de ahora
+    val loaded = vm.loaded.collectAsStateWithLifecycle().value
     val categories by vm.expenseCategories.collectAsStateWithLifecycle()
     val totals by vm.totals.collectAsStateWithLifecycle()
     val expenses by vm.expenses.collectAsStateWithLifecycle()
@@ -126,9 +128,10 @@ fun HomeScreen(
             limit > 0 && (totalByCategory[c.id] ?: 0L) > limit + (rollover[c.id] ?: 0L)
         }
     }
-    var lastOverLimit by remember { mutableIntStateOf(overLimit) }
-    LaunchedEffect(overLimit) {
-        if (overLimit > lastOverLimit) haptics.reject()
+    var lastOverLimit by remember { mutableIntStateOf(if (loaded) overLimit else -1) }
+    LaunchedEffect(loaded, overLimit) {
+        if (!loaded) return@LaunchedEffect
+        if (lastOverLimit in 0 until overLimit) haptics.reject()
         lastOverLimit = overLimit
     }
     // Categorías del mes, de más a menos gasto; al final, las que tienen límite pero aún ningún gasto
@@ -144,7 +147,7 @@ fun HomeScreen(
     }
     fun openSpend(category: Category?) = if (category == null) onOpenUncategorized() else onOpenCategoryMovements(category.id)
 
-    val entrance = rememberEntrance()
+    val entrance = rememberEntrance(loaded)
     val recent = remember(expenses) { expenses.sortedByDescending { it.timestamp }.take(5) }
     val categoryById = remember(categories, incomeCategories) { (categories + incomeCategories).associateBy { it.id } }
     val gridState = rememberLazyStaggeredGridState()
@@ -162,6 +165,8 @@ fun HomeScreen(
             item(key = "header", span = StaggeredGridItemSpan.FullLine) {
                 HomeHeader({ vm.prefs.hideAmounts = it }, onOpenSearch, onOpenSettings, onOpenProfiles)
             }
+            // Hasta leer los datos no se sabe si hay gastos: mientras tanto, ni ceros ni «Empieza aquí»
+            if (!loaded) return@LazyVerticalStaggeredGrid
 
             item(key = "total") {
                 Column(Modifier.entrance(entrance, 0), verticalArrangement = Arrangement.spacedBy(14.dp)) {
