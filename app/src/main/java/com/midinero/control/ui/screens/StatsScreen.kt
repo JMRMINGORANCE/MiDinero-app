@@ -254,7 +254,7 @@ private fun MonthFigures(s: MonthStats) {
                             if (change != 0) Icon(if (change > 0) AppIcons.ArrowUp else AppIcons.ArrowDown, contentDescription = null, modifier = Modifier.size(15.dp))
                             Text(
                                 when {
-                                    change > 0 -> tr("$change % más que en $previous", "$change % more than in $previous")
+                                    change > 0 -> tr("$change % más que en $previous", "$change% more than in $previous")
                                     change < 0 -> tr("${-change} % menos que en $previous", "${-change}% less than in $previous")
                                     else -> tr("Igual que en $previous", "Same as in $previous")
                                 },
@@ -274,7 +274,7 @@ private fun MonthFigures(s: MonthStats) {
             StatTile(
                 tr("Gastos fijos", "Recurring costs"), formatCents(s.recurringCents),
                 if (s.pendingRecurringCents > 0) tr("Faltan ${formatCents(s.pendingRecurringCents)}", "${formatCents(s.pendingRecurringCents)} to come")
-                else tr("$fixed % del total", "$fixed % of the total"),
+                else tr("$fixed % del total", "$fixed% of the total"),
                 side,
             )
         }

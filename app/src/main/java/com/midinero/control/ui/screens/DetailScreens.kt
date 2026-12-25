@@ -111,7 +111,7 @@ private fun CategoryFigures(c: CategoryInsight, category: Category?) {
                 val change = ((c.totalCents - c.previousCents) * 100 / c.previousCents).toInt()
                 Text(
                     when {
-                        change > 0 -> tr("$change % más que el mes anterior", "$change % more than the previous month")
+                        change > 0 -> tr("$change % más que el mes anterior", "$change% more than the previous month")
                         change < 0 -> tr("${abs(change)} % menos que el mes anterior", "${abs(change)}% less than the previous month")
                         else -> tr("Igual que el mes anterior", "Same as the previous month")
                     },

@@ -262,7 +262,7 @@ private fun YearFigures(s: YearSummary) {
                     tr("${s.count} movimientos", "${s.count} transactions"),
                     when {
                         change == null -> null
-                        change > 0 -> tr("$change % más que en $previous", "$change % more than in $previous") + soFar
+                        change > 0 -> tr("$change % más que en $previous", "$change% more than in $previous") + soFar
                         change < 0 -> tr("${-change} % menos que en $previous", "${-change}% less than in $previous") + soFar
                         else -> tr("igual que en $previous", "same as in $previous") + soFar
                     },

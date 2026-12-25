@@ -248,7 +248,7 @@ fun HomeScreen(
                         MenuRow(
                             AppIcons.Shapes, BudgetColors.warning,
                             if (uncategorized == 1) tr("1 gasto sin categoría", "1 uncategorised expense") else tr("$uncategorized gastos sin categoría", "$uncategorized uncategorised expenses"),
-                            tr("Toca para asignarles una", "Tap to assign one"),
+                            if (uncategorized == 1) tr("Toca para asignarle una", "Tap to assign one") else tr("Toca para asignarles una", "Tap to assign them one"),
                             onClick = onOpenUncategorized,
                         )
                     }

@@ -102,7 +102,7 @@ object Tips {
                 if (pct >= 30) {
                     tips += Tip(
                         "📈",
-                        (if (isCurrent) tr("A este ritmo gastarás", "At this pace you'll spend") else tr("Gastaste", "You spent")) + tr(" un $pct % más de lo habitual en ${cat.name}", " $pct % more than usual on ${cat.name}"),
+                        (if (isCurrent) tr("A este ritmo gastarás", "At this pace you'll spend") else tr("Gastaste", "You spent")) + tr(" un $pct % más de lo habitual en ${cat.name}", " $pct% more than usual on ${cat.name}"),
                         catId, important = pct >= 60,
                     )
                 } else if (pct <= -30 && !isCurrent) {

@@ -190,7 +190,7 @@ object AppNotifications {
             append(tr("La semana pasada gastaste ${formatCents(lastWeekCents)}", "Last week you spent ${formatCents(lastWeekCents)}"))
             when {
                 change == null -> append(".")
-                change > 0 -> append(tr(", un $change % más que la anterior.", ", $change % more than the week before."))
+                change > 0 -> append(tr(", un $change % más que la anterior.", ", $change% more than the week before."))
                 change < 0 -> append(tr(", un ${-change} % menos que la anterior. ¡Bien!", ", ${-change}% less than the week before. Nice!"))
                 else -> append(tr(", lo mismo que la anterior.", ", the same as the week before."))
             }
@@ -217,7 +217,7 @@ object AppNotifications {
             text = tr("Llevas ${formatCents(spentCents)} de ${formatCents(limitCents)} (te has pasado ${formatCents(over)})", "You've spent ${formatCents(spentCents)} of ${formatCents(limitCents)} (over by ${formatCents(over)})")
         } else {
             val pct = (spentCents * 100 / limitCents)
-            title = tr("${category.emoji} ${category.name}: $pct % del límite", "${category.emoji} ${category.name}: $pct % of the limit")
+            title = tr("${category.emoji} ${category.name}: $pct % del límite", "${category.emoji} ${category.name}: $pct% of the limit")
             text = tr("Llevas ${formatCents(spentCents)} de ${formatCents(limitCents)}. Te quedan ${formatCents(-over)}", "You've spent ${formatCents(spentCents)} of ${formatCents(limitCents)}. ${formatCents(-over)} left")
         }
         notify(
