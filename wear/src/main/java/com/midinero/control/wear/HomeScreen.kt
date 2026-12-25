@@ -187,25 +187,26 @@ private fun MonthTile(state: WatchState, modifier: Modifier) {
         state.budget.isNotBlank() -> tr(" de ${state.budget}, el $percent", " of ${state.budget}, $percent")
         else -> percent
     }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(TileInner))
-            .background(W.Tile)
-            .drawBehind {
-                if (shown > 0f) drawRoundRect(fill, size = Size(size.width * shown, size.height), cornerRadius = CornerRadius(TileInner.toPx()))
-                if (ratio >= 0 && state.pace in 0.04f..0.96f) {
-                    val x = size.width * state.pace
-                    val notch = 5.dp.toPx()
-                    drawLine(W.Text, Offset(x, 0f), Offset(x, notch), 2.dp.toPx(), StrokeCap.Round)
-                    drawLine(W.Text, Offset(x, size.height), Offset(x, size.height - notch), 2.dp.toPx(), StrokeCap.Round)
+    val tile = RoundedCornerShape(TileInner)
+    Row(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }, horizontalArrangement = Arrangement.spacedBy(Grout)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(tile)
+                .background(W.Tile)
+                .drawBehind {
+                    if (shown > 0f) drawRoundRect(fill, size = Size(size.width * shown, size.height), cornerRadius = CornerRadius(TileInner.toPx()))
+                    if (ratio >= 0 && state.pace in 0.04f..0.96f) {
+                        val x = size.width * state.pace
+                        val notch = 5.dp.toPx()
+                        drawLine(W.Text, Offset(x, 0f), Offset(x, notch), 2.dp.toPx(), StrokeCap.Round)
+                        drawLine(W.Text, Offset(x, size.height), Offset(x, size.height - notch), 2.dp.toPx(), StrokeCap.Round)
+                    }
                 }
-            }
-            .clearAndSetSemantics { contentDescription = description }
-            .padding(start = 20.dp.s(), end = 18.dp.s()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+                .padding(start = 20.dp.s(), end = if (percent.isBlank()) 18.dp.s() else 6.dp.s()),
+            verticalArrangement = Arrangement.Center,
+        ) {
             FitText(state.spent.ifBlank { state.monthLabel }, title(18.sp.s()), align = TextAlign.Start)
             val detail = when {
                 state.spent.isBlank() -> ""
@@ -214,9 +215,12 @@ private fun MonthTile(state: WatchState, modifier: Modifier) {
             }
             if (detail.isNotBlank()) FitText(detail, label(12.sp.s(), W.Text.copy(alpha = 0.85f)), align = TextAlign.Start)
         }
+        // El tanto por ciento va en su propia tesela: así el relleno nunca lo corta
         if (percent.isNotBlank()) {
-            Spacer(Modifier.width(8.dp))
-            Text(percent, style = title(16.sp.s()), maxLines = 1)
+            Box(
+                Modifier.fillMaxHeight().clip(tile).background(if (ratio > 1f) W.OverWash else W.Tile).padding(start = 9.dp.s(), end = 14.dp.s()),
+                contentAlignment = Alignment.Center,
+            ) { Text(percent, style = title(16.sp.s()), maxLines = 1) }
         }
     }
 }

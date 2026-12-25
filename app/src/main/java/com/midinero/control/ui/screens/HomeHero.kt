@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -83,6 +85,7 @@ import com.midinero.control.ui.theme.Figtree
 import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.HeroMoneyStyle
 import com.midinero.control.ui.theme.MoneyStyle
+import com.midinero.control.ui.theme.TileInner
 import com.midinero.control.ui.theme.app
 import java.time.LocalDate
 import java.time.YearMonth
@@ -258,20 +261,28 @@ internal fun BudgetStrip(pace: BudgetPace, daily: DailyBudget?, onClick: () -> U
         else -> tr("${formatCents(pace.spentCents)} de ${formatCents(pace.limitCents)}", "${formatCents(pace.spentCents)} of ${formatCents(pace.limitCents)}")
     }
     val monthGone = tr("Hoy va el ${(pace.monthFraction * 100).toInt()} % del mes", "${(pace.monthFraction * 100).toInt()}% of the month has gone by")
+    val tile = RoundedCornerShape(TileInner)
+    val empty = MaterialTheme.colorScheme.surfaceContainerLowest
     Row(
         modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .pressScale(source)
             .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .budgetFill(shown, budgetWash(pace), pace.monthFraction, ink)
             .clickable(interactionSource = source, indication = ripple(), role = Role.Button, onClickLabel = tr("Ver límites", "See limits"), onClick = onClick)
-            .semantics { stateDescription = monthGone }
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 18.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .semantics { stateDescription = monthGone },
+        horizontalArrangement = Arrangement.spacedBy(Grout),
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(tile)
+                .background(empty)
+                .budgetFill(shown, budgetWash(pace), pace.monthFraction, ink)
+                .heightIn(min = 72.dp)
+                .padding(start = 18.dp, end = 12.dp, top = 13.dp, bottom = 13.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(
                 buildAnnotatedString {
                     append(title)
@@ -286,8 +297,11 @@ internal fun BudgetStrip(pace: BudgetPace, daily: DailyBudget?, onClick: () -> U
             )
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.82f))
         }
-        Spacer(Modifier.width(12.dp))
-        Text(percentLabel((pace.ratio * 100).toInt()), style = MaterialTheme.typography.titleLarge.merge(MoneyStyle))
+        // El tanto por ciento va en su propia tesela: así el relleno nunca lo corta
+        Box(
+            Modifier.fillMaxHeight().clip(tile).background(if (pace.ratio > 1f) MaterialTheme.app.overWash else empty).padding(start = 14.dp, end = 17.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(percentLabel((pace.ratio * 100).toInt()), style = MaterialTheme.typography.titleLarge.merge(MoneyStyle), maxLines = 1) }
     }
 }
 
