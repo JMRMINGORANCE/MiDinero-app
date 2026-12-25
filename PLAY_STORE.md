@@ -24,14 +24,21 @@ la misma ficha:
 1. Play Console → *Configuración avanzada → Factores de forma* → añade **Wear OS**.
 2. Sube `MiDinero-Reloj-4.9.x.aab` en el canal de Wear OS (o en el mismo canal, según lo que pida Play Console).
    Su `versionCode` empieza en 100000 para no chocar con el del móvil: Play exige números distintos en cada bundle.
-3. Añade capturas del reloj (redondas, 384×384 como mínimo) y revisa los requisitos de calidad de Wear OS.
-   Las capturas de `WatchScreenshotTest` sirven de base.
+3. Añade las capturas del reloj (`images/wearScreenshots`, en la carpeta de cada idioma; apartado 3) y revisa los
+   requisitos de calidad de Wear OS.
 
 ## 3. Ficha de la tienda
 
-Textos, novedades, icono (512×512) y gráfico destacado (1024×500) en español e inglés en
-`fastlane/metadata/android/`. Faltan las **capturas de pantalla** (mínimo 2 por idioma, del móvil):
-Inicio, Movimientos, Estadísticas, un viaje y la bienvenida.
+Textos, novedades, icono (512×512), gráfico destacado (1024×500) y capturas del móvil (1080×1920) y del reloj (450×450),
+en español e inglés, en `fastlane/metadata/android/`. El CI solo sube los .aab y las novedades: los textos y las imágenes
+**se cambian a mano** en Play Console → *Presencia en Play Store → Ficha de Play Store principal*.
+
+Si cambia el diseño, las imágenes se rehacen con las pantallas de verdad y los datos de ejemplo:
+
+```
+SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*StoreScreenshotTest' :wear:testDebugUnitTest --tests '*WatchScreenshotTest'
+python3 tools/brand/brand.py
+```
 
 ## 4. Política de privacidad
 

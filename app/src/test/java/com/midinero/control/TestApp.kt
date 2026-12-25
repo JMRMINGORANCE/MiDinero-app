@@ -1,6 +1,7 @@
 package com.midinero.control
 
 import android.util.Log
+import androidx.lifecycle.ViewModelProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -12,6 +13,9 @@ class TestApp : MiDineroApp() {
     override val databaseName: String = "test-${java.util.UUID.randomUUID()}.db"
 
     override fun onCreate() {
+        // AndroidX guarda en un estático la primera aplicación con la que crea un ViewModel: si no se suelta, las pantallas
+        // del segundo test de un mismo proceso enseñan los datos del primero
+        ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
         // Los tests comprueban los textos en español, aunque el sistema de pruebas esté en inglés
         com.midinero.control.data.AppPrefs(this).language = "es"
         WorkManagerTestInitHelper.initializeTestWorkManager(

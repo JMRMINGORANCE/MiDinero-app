@@ -1,7 +1,8 @@
 """Genera la identidad de MiDinero: los iconos vectoriales de Android (móvil y reloj), el icono de la ficha de Google
 Play (512×512), el gráfico de funciones (1024×500) y una hoja para revisarlos. Si se han pintado las vistas previas de
 los widgets o de las tarjetas del reloj (`SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*OutsideAppTest'` y
-`:wear:testDebugUnitTest --tests '*WatchScreenshotTest'`), las lleva a los recursos.
+`:wear:testDebugUnitTest --tests '*WatchScreenshotTest'`), las lleva a los recursos. Y si se han pintado las pantallas de la
+ficha (`--tests '*StoreScreenshotTest'`), hace con ellas las capturas de Google Play (1080×1920).
 
 La marca es una moneda hecha de cuatro teselas, con la última girada, como recién colocada. En la app la dibuja
 `drawBrandMark` (shared, ui/theme/Motifs.kt) y el mural, `BrandWall`: si se cambia algo aquí, hay que cambiarlo allí.
@@ -298,6 +299,59 @@ def feature(lang, title, line1, line2):
     save(im, PLAY / lang / "images/featureGraphic.png")
 
 
+STORE = [
+    # Fondo, dibujo, color de la letra y titular en español y en inglés
+    (COBALT, "flower", LIFTED, WHITE, ("Tus gastos se", "apuntan solos"), ("Your spending", "logs itself")),
+    ("#FFE9B8", "ring", "#FFD67A", NAVY, ("Mira en qué", "se va tu dinero"), ("See where your", "money goes")),
+    ("#C9F2DF", "sail", "#9FE8C6", NAVY, ("Límites que", "avisan a tiempo"), ("Limits that warn", "you in time")),
+    ("#D5E2FF", "star", "#AFC8FF", NAVY, ("Cada día,", "de un vistazo"), ("Every day", "at a glance")),
+    ("#E2DDFF", "pinwheel", "#C6BDFF", NAVY, ("Viajes, metas,", "casa y coche"), ("Trips, goals,", "home and car")),
+    (NAVY, "scales", "#1C1F52", WHITE, ("Precioso", "también de noche"), ("Just as good", "in the dark")),
+]
+
+
+def store(lang, folder):
+    """Capturas de la ficha: una pantalla de verdad en su marco, con el titular y un azulejo gigante detrás."""
+    source = ROOT / "app/build/screenshots"
+    target = PLAY / folder / "images/phoneScreenshots"
+    for i, (color, name, figure, ink, spanish, english) in enumerate(STORE, 1):
+        shot = source / f"tienda_{lang}_{i}.png"
+        if not shot.exists():
+            continue
+        target.mkdir(parents=True, exist_ok=True)
+        k, w, h = 2, 1080, 1920
+        im = Image.new("RGB", (w * k, h * k), color)
+        d = ImageDraw.Draw(im)
+        side = 620
+        for layer, contours in enumerate(motif(name, side)):
+            for points in contours:
+                d.polygon([((w - side + 60 + x) * k, (y - 90) * k) for x, y in points], fill=figure if layer % 2 == 0 else color)
+        face = ImageFont.truetype(str(APP / "font/gabarito_extrabold.ttf"), 104 * k)
+        for line, text in enumerate(spanish if lang == "es" else english):
+            d.text((72 * k, (64 + line * 112) * k), text, font=face, fill=ink)
+        # El móvil: la pantalla con sus esquinas y un marco fino
+        width, top, frame, radius = 700, 336, 14, 64
+        screen = Image.open(shot).convert("RGB")
+        height = round(screen.height * width / screen.width)
+        x = (w - width) // 2
+        d.rounded_rectangle([(x - frame) * k, (top - frame) * k, (x + width + frame) * k, (top + height + frame) * k], (radius + frame) * k, fill="#2A2E66" if color == NAVY else NAVY)
+        mask = Image.new("L", (width * k, height * k), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, mask.width - 1, mask.height - 1], radius * k, fill=255)
+        im.paste(screen.resize(mask.size, Image.LANCZOS), (x * k, top * k), mask)
+        out = target / f"{i}.png"
+        im.resize((w, h), Image.LANCZOS).quantize(256, dither=Image.Dither.NONE).convert("RGB").save(out, optimize=True)
+        print("→", out.relative_to(ROOT))
+
+
+def watch_store(lang, folder):
+    """Las del reloj van tal cual: Google Play las pide cuadradas, sin marco y sin letreros."""
+    for shot in sorted((ROOT / "app/build/screenshots").glob(f"tienda_reloj_{lang}_*.png")):
+        out = PLAY / folder / "images/wearScreenshots" / f"{shot.stem[-1]}.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        Image.open(shot).convert("RGB").save(out, optimize=True)
+        print("→", out.relative_to(ROOT))
+
+
 def review(folder):
     folder.mkdir(parents=True, exist_ok=True)
     im, d = canvas(980, 260, "#E9EAF1")
@@ -336,5 +390,9 @@ if __name__ == "__main__":
     play_icon()
     feature("es-ES", "MiDinero", "Tus gastos se apuntan solos.", "Sin cuentas. Sin anuncios. Sin Internet.")
     feature("en-US", "MiDinero", "Your spending logs itself.", "No account. No ads. No Internet.")
+    store("es", "es-ES")
+    store("en", "en-US")
+    watch_store("es", "es-ES")
+    watch_store("en", "en-US")
     if len(sys.argv) > 1:
         review(Path(sys.argv[1]))

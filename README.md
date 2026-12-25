@@ -66,7 +66,7 @@ Kotlin 2.2 · Jetpack Compose (Material 3) · Room · WorkManager · Glance · N
 | `ui/` | Pantallas: Inicio, Movimientos, Análisis, Fijos, Límites, Ajustes, búsqueda, viajes, metas, cuentas, reglas, importar, ayuda, bienvenida y bloqueo |
 | `schemas/` | Esquemas de la base de datos por versión (para comprobar migraciones) |
 | `shared/` | Lo que usan el móvil y el reloj: datos que se envían, colores y dibujos de las categorías, marca, licencias |
-| `tools/brand/` | `brand.py` dibuja el icono, el arranque, el icono y el gráfico de Google Play y las vistas previas de widgets y tarjetas |
+| `tools/brand/` | `brand.py` dibuja el icono, el arranque, las imágenes de la ficha de Google Play y las vistas previas de widgets y tarjetas |
 
 ### Diseño
 

@@ -13,6 +13,9 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.click
@@ -129,10 +132,14 @@ class WatchScreenshotTest {
     private fun shot(name: String) {
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
+        save(name, picture())
+    }
+
+    private fun picture(): Bitmap {
         val view = compose.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { view.draw(Canvas(bitmap)) }
-        save(name, bitmap)
+        return bitmap
     }
 
     private val saving = System.getenv("SCREENSHOTS") == "1"
@@ -154,13 +161,17 @@ class WatchScreenshotTest {
         val (w, h) = bitmap.width.toFloat() to bitmap.height.toFloat()
         val bezel = Path().apply { fillType = Path.FillType.EVEN_ODD; addRect(0f, 0f, w, h, Path.Direction.CW); addCircle(w / 2, h / 2, w / 2, Path.Direction.CW) }
         Canvas(bitmap).drawPath(bezel, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF3A3A40.toInt() })
+        write("reloj_$name", bitmap)
+    }
+
+    private fun write(name: String, bitmap: Bitmap) {
         val dir = File("../app/build/screenshots").apply { mkdirs() }
-        FileOutputStream(File(dir, "reloj_$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** El borde redondo corta las teclas de las esquinas: se tocan por donde se ven. */
     private fun type(vararg keys: String) = keys.forEach { key ->
-        compose.onNodeWithContentDescription(key).performTouchInput { click(Offset(width * (if (key == "Coma") 0.75f else 0.5f), height * 0.4f)) }
+        compose.onNodeWithContentDescription(key).performTouchInput { click(Offset(width * (if (key.length > 1) 0.75f else 0.5f), height * 0.4f)) }
     }
 
     @Test
@@ -265,6 +276,34 @@ class WatchScreenshotTest {
         type("1", "2", "Coma", "5")
         shot("9_pequeno_teclado")
     }
+
+    /** Las de la ficha de Google Play, que las pide cuadradas y sin marco (tools/brand/brand.py las lleva a su sitio). */
+    private fun store(lang: String, state: WatchState, coffee: String) {
+        use(state)
+        var step by mutableIntStateOf(1)
+        show {
+            when (step) {
+                1 -> HomeScreen(state, emptyList(), System.currentTimeMillis(), {}, {}, {}, onVoice = {})
+                2 -> AmountScreen {}
+                3 -> CategoryScreen(1250, state.quick, coffee) {}
+                else -> DoneScreen(1250, state.quick[1].run { "$emoji $name" }) {}
+            }
+        }
+        for (i in 1..4) {
+            step = i
+            compose.waitForIdle()
+            if (i == 2) type("1", "2", tr("Coma", "Decimal point"), "5")
+            compose.mainClock.advanceTimeBy(1_500)
+            compose.waitForIdle()
+            if (saving) write("tienda_reloj_${lang}_$i", picture())
+        }
+    }
+
+    @Test
+    fun ficha() = store("es", sample, "Café")
+
+    @Test
+    fun fichaEnIngles() = store("en", english, "Coffee")
 
     @Test
     fun tarjetas() {
