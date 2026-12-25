@@ -185,4 +185,4 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           pip install -q google-auth requests
-          python3 .github/scripts/play_listing.py ${{ github.ref == 'refs/heads/main' && 'publicar' || 'ensayar' }}
+          python3 -u .github/scripts/play_listing.py ${{ github.ref == 'refs/heads/main' && 'publicar' || 'ensayar' }}

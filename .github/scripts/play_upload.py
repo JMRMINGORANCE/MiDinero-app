@@ -13,6 +13,8 @@ from urllib.parse import quote
 
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 PACKAGE = "com.midinero.control"
 API = f"https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{PACKAGE}"
@@ -27,9 +29,13 @@ def check(response):
 
 def play_session():
     info = json.loads(os.environ["PLAY_SERVICE_ACCOUNT_JSON"])
-    return AuthorizedSession(service_account.Credentials.from_service_account_info(
+    session = AuthorizedSession(service_account.Credentials.from_service_account_info(
         info, scopes=["https://www.googleapis.com/auth/androidpublisher"],
     ))
+    # A veces Play responde un momento «The service is currently unavailable» (503): se insiste durante un minuto
+    retry = Retry(total=5, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504), allowed_methods=None, raise_on_status=False)
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    return session
 
 
 def release_notes():

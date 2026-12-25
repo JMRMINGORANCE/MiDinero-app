@@ -116,13 +116,17 @@ def sync(publish):
             if before == hashes:
                 continue
             print(f"{lang} · {kind}: cambia ({len(before)} en Play, {len(files)} en la carpeta, {len(set(before) & set(hashes))} iguales)")
-            check(session.delete(f"{play.API}/{place}"))
-            for path in files:
-                check(session.post(
-                    f"{play.UPLOAD}/{place}", params={"uploadType": "media"}, data=path.read_bytes(),
-                    headers={"Content-Type": "image/png"}, timeout=120,
-                ))
-            if published() != hashes:
+            # Al insistir tras un error de Play una captura puede quedar repetida: si no cuadran, se empieza de nuevo
+            for _ in range(3):
+                check(session.delete(f"{play.API}/{place}"))
+                for path in files:
+                    check(session.post(
+                        f"{play.UPLOAD}/{place}", params={"uploadType": "media"}, data=path.read_bytes(),
+                        headers={"Content-Type": "image/png"}, timeout=120,
+                    ))
+                if published() == hashes:
+                    break
+            else:
                 sys.exit(f"{lang} · {kind}: lo que ha guardado Play no es lo que se ha subido")
             changes += 1
 
