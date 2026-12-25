@@ -106,7 +106,7 @@ object Tips {
                         catId, important = pct >= 60,
                     )
                 } else if (pct <= -30 && !isCurrent) {
-                    tips += Tip("👏", tr("Gastaste un ${-pct} % menos de lo habitual en ${cat.name}", "You spent ${-pct} % less than usual on ${cat.name}"), catId)
+                    tips += Tip("👏", tr("Gastaste un ${-pct} % menos de lo habitual en ${cat.name}", "You spent ${-pct}% less than usual on ${cat.name}"), catId)
                 }
             }
         }
@@ -114,7 +114,7 @@ object Tips {
         PriceChanges.detect(expenses, today).take(2).forEach { c ->
             tips += Tip(
                 "💸",
-                tr("${c.merchant} ha subido de ${formatCents(c.oldCents)} a ${formatCents(c.newCents)} (+${c.percent} %)", "${c.merchant} went up from ${formatCents(c.oldCents)} to ${formatCents(c.newCents)} (+${c.percent} %)"),
+                tr("${c.merchant} ha subido de ${formatCents(c.oldCents)} a ${formatCents(c.newCents)} (+${c.percent} %)", "${c.merchant} went up from ${formatCents(c.oldCents)} to ${formatCents(c.newCents)} (+${c.percent}%)"),
                 important = true,
             )
         }

@@ -45,6 +45,7 @@ import com.midinero.control.domain.Tip
 import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.MainViewModel
@@ -93,7 +94,7 @@ fun StatsScreen(vm: MainViewModel, onOpenCategory: (Long) -> Unit, onOpenMerchan
 
     val grid = rememberLazyStaggeredGridState()
     ScrollToTopOnReselect("stats", grid)
-    ScreenGrid(grid) { wide ->
+    ScreenGrid(state = grid) { wide ->
         fullLine("header") {
             val tabs: @Composable (Modifier) -> Unit = { modifier ->
                 SegmentedTabs(listOf(tr("Mes", "Month"), tr("Calendario", "Calendar"), tr("Año", "Year")), view, { view = it }, modifier)
@@ -254,7 +255,7 @@ private fun MonthFigures(s: MonthStats) {
                             Text(
                                 when {
                                     change > 0 -> tr("$change % más que en $previous", "$change % more than in $previous")
-                                    change < 0 -> tr("${-change} % menos que en $previous", "${-change} % less than in $previous")
+                                    change < 0 -> tr("${-change} % menos que en $previous", "${-change}% less than in $previous")
                                     else -> tr("Igual que en $previous", "Same as in $previous")
                                 },
                                 style = MaterialTheme.typography.labelMedium,
@@ -349,7 +350,7 @@ internal fun CategoryBreakdown(
                 RankRow(cents.toFloat() / max, categoryColor(category), onClick = category?.let { c -> onOpenCategory?.let { open -> { open(c.id) } } }) {
                     Text(category?.emoji ?: "❔", style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(30.dp))
                     Text(categoryName(category), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${cents * 100 / total} %", style = MaterialTheme.typography.bodySmall)
+                    Text(percentLabel(cents * 100 / total), style = MaterialTheme.typography.bodySmall)
                     Text(formatCents(cents), style = MaterialTheme.typography.titleMedium.merge(MoneyStyle))
                 }
             }
@@ -395,7 +396,7 @@ private fun VersusAverage(s: MonthStats, categoryById: Map<Long, Category>, onOp
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(categoryName(category), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Pill(
-                                    if (c.averageCents <= 0) tr("nueva", "new") else (if (delta > 0) "+" else if (delta < 0) "−" else "") + "${abs(delta)} %",
+                                    if (c.averageCents <= 0) tr("nueva", "new") else (if (delta > 0) "+" else if (delta < 0) "−" else "") + percentLabel(abs(delta)),
                                     when {
                                         c.averageCents <= 0 || abs(delta) < 10 -> NoCategory
                                         delta > 0 -> BudgetColors.over
@@ -432,7 +433,7 @@ private fun IncomeAndSavings(s: MonthStats) {
                                 Text(if (ok) tr("Este mes ahorras", "This month you're saving") else tr("Este mes gastas de más", "This month you're overspending"), style = MaterialTheme.typography.labelMedium)
                                 FitText(formatCents(abs(s.balanceCents)), MaterialTheme.typography.headlineSmall.merge(MoneyStyle))
                             }
-                            if (ok) Text("$rate %", style = MaterialTheme.typography.headlineLarge.merge(HeroMoneyStyle), color = ink)
+                            if (ok) Text(percentLabel(rate), style = MaterialTheme.typography.headlineLarge.merge(HeroMoneyStyle), color = ink)
                         }
                         if (ok) BudgetBar(animatedRatio(rate / 100f), ink, Modifier.padding(top = 10.dp))
                         Text(

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.ui.graphics.toArgb
 
 /** Avisos de límite que manda el móvil: vibran en la muñeca y se abren en MiDinero. */
 object WatchAlerts {
@@ -32,8 +33,8 @@ object WatchAlerts {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_euro)
-            .setColor(0xFFD4F54A.toInt())
+            .setSmallIcon(R.drawable.ic_brand)
+            .setColor(W.Action.toArgb())
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

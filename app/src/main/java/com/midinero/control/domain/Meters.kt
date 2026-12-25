@@ -226,7 +226,7 @@ object Meters {
             formatCents(total.cents),
         ).joinToString(" · ")
         if (total.kwhConsumed > 0) {
-            val pct = { v: Double -> formatQuantity(v / total.kwhConsumed * 100, 0) + " %" }
+            val pct = { v: Double -> percentLabel(formatQuantity(v / total.kwhConsumed * 100, 0)) }
             lines += tr("Reparto", "Split") + ": " + tr("punta", "peak") + " ${pct(total.kwhPeak)} · " +
                 tr("llano", "flat") + " ${pct(total.kwhFlat)} · " + tr("valle", "off-peak") + " ${pct(total.kwhValley)}"
         }

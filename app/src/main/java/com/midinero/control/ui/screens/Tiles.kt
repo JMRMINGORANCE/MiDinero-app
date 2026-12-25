@@ -75,8 +75,8 @@ fun screenPadding(top: Dp = 0.dp, bottom: Dp = 28.dp, sides: Dp = 16.dp): Paddin
  */
 @Composable
 fun ScreenGrid(
-    state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     modifier: Modifier = Modifier,
+    state: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
     bottom: Dp = 28.dp,
     content: LazyStaggeredGridScope.(wide: Boolean) -> Unit,
 ) {

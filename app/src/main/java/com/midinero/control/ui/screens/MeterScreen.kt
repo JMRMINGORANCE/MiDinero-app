@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.domain.ExpenseDetails
@@ -40,6 +40,7 @@ import com.midinero.control.domain.TrackerKind
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.formatQuantity
 import com.midinero.control.domain.formatUnitPrice
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.shortMoney
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.HouseholdViewModel
@@ -161,7 +162,7 @@ private fun MeterFigures(kind: TrackerKind, entries: List<MeterEntry>, months: L
         TileRows(tiles.size, columns = 2) { i, tile -> StatTile(tiles[i].first, tiles[i].second, tiles[i].third, tile) }
         fuel?.let { Meters.consumptionAlert(it.fills) }?.let { over ->
             NoticeTile(
-                tr("El último repostaje gastó un ${formatQuantity(over * 100, 0)} % más", "The last refuel used ${formatQuantity(over * 100, 0)} % more"),
+                tr("El último repostaje gastó un ${formatQuantity(over * 100, 0)} % más", "The last refuel used ${formatQuantity(over * 100, 0)}% more"),
                 tr("Si se repite, puede ser buen momento para un limpiainyectores o una revisión (presión de ruedas, filtros…).", "If it happens again, it may be time for an injector cleaner or a check-up (tyre pressure, filters…)."),
             )
         }
@@ -272,7 +273,7 @@ private fun ElectricitySplit(months: List<MeterMonth>) {
                     title = name,
                     detail = null,
                     value = formatQuantity(kwh, 0) + " kWh",
-                    valueDetail = if (total > 0) formatQuantity(kwh / total * 100, 0) + " %" else null,
+                    valueDetail = if (total > 0) percentLabel(formatQuantity(kwh / total * 100, 0)) else null,
                 ) { ShareSwatch(color) }
             }
             PlainTile {
@@ -295,6 +296,6 @@ private fun copySummary(context: Context, text: String) {
 }
 
 private fun openTariffs(context: Context) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.luzfija.es")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.luzfija.es".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { Toast.makeText(context, tr("No hay navegador para abrirlo", "No browser to open it"), Toast.LENGTH_SHORT).show() }
 }

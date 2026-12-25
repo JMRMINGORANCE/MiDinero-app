@@ -1,5 +1,16 @@
 # Cambios
 
+## 5.0
+
+- **Diseño nuevo de arriba abajo**, en claro y en oscuro: la app es ahora un mosaico de teselas de color, con otros colores (azul cobalto con coral, menta y amarillo), otra letra, otros dibujos y otro icono. Tus datos, tus categorías y tus ajustes siguen igual.
+- **Inicio**: el gasto del mes en grande, el presupuesto en una franja que se llena, con una marca de por dónde tocaría ir hoy, y las categorías en un mosaico: cuanto más gastas en una, más grande es su tesela. Si las prefieres en lista, cámbialo con el botón de al lado del título y se queda así.
+- **Cada categoría, con su color y su dibujo**, los mismos en toda la app, en los widgets, en la imagen del resumen y en el reloj.
+- **Barra flotante** con las cuatro secciones y el botón de añadir. En el plegable abierto, en tablets y en horizontal va a un lado y, si hay sitio, las pantallas usan dos columnas.
+- **Widgets nuevos**, a juego con la app, con vista previa al elegirlos.
+- **App del reloj rediseñada**: la pantalla redonda es la moneda de MiDinero partida en teselas (lo de hoy, el mes, hablar y apuntar), con un teclado más grande y las dos tarjetas nuevas.
+- **Más fácil de leer**: textos con más contraste, botones más grandes y todo se adapta a la letra grande del móvil.
+- **Cambian de sitio**: «Pausar» un cargo fijo y borrar un viaje están ahora dentro de su editor (tócalo para abrirlo); las categorías de ingresos, en Más → Categorías; y los seguros archivados tienen su propio apartado.
+
 ## 4.26
 
 - **Actividad por años o por fechas**: junto al mes, el botón «Mes ▾» deja ver este año, el año pasado, los últimos 3 o 12 meses o las fechas que elijas. Con el filtro de categoría ves, por ejemplo, todo lo gastado en una categoría en el año.

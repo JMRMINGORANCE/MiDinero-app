@@ -161,7 +161,7 @@ object AppNotifications {
 
     fun globalBudgetAlert(context: Context, spentCents: Long, budgetCents: Long) {
         val over = spentCents - budgetCents
-        val title = if (over >= 0) tr("Has superado tu presupuesto del mes", "You've gone over your monthly budget") else tr("Llevas el ${spentCents * 100 / budgetCents} % de tu presupuesto", "You've used ${spentCents * 100 / budgetCents} % of your budget")
+        val title = if (over >= 0) tr("Has superado tu presupuesto del mes", "You've gone over your monthly budget") else tr("Llevas el ${spentCents * 100 / budgetCents} % de tu presupuesto", "You've used ${spentCents * 100 / budgetCents}% of your budget")
         val text = if (over >= 0) {
             tr("Llevas ${formatCents(spentCents)} de ${formatCents(budgetCents)} (te has pasado ${formatCents(over)})", "You've spent ${formatCents(spentCents)} of ${formatCents(budgetCents)} (over by ${formatCents(over)})")
         } else {
@@ -175,7 +175,7 @@ object AppNotifications {
     fun tripBudgetAlert(context: Context, trip: Trip, spentCents: Long, budgetCents: Long) {
         val over = spentCents - budgetCents
         val title = if (over >= 0) tr("${trip.emoji} Has superado el presupuesto de ${trip.name}", "${trip.emoji} You've gone over the budget for ${trip.name}")
-        else tr("${trip.emoji} ${trip.name}: ${spentCents * 100 / budgetCents} % del presupuesto", "${trip.emoji} ${trip.name}: ${spentCents * 100 / budgetCents} % of the budget")
+        else tr("${trip.emoji} ${trip.name}: ${spentCents * 100 / budgetCents} % del presupuesto", "${trip.emoji} ${trip.name}: ${spentCents * 100 / budgetCents}% of the budget")
         val text = if (over >= 0) {
             tr("Llevas ${formatCents(spentCents)} de ${formatCents(budgetCents)} (te has pasado ${formatCents(over)})", "You've spent ${formatCents(spentCents)} of ${formatCents(budgetCents)} (over by ${formatCents(over)})")
         } else {
@@ -191,7 +191,7 @@ object AppNotifications {
             when {
                 change == null -> append(".")
                 change > 0 -> append(tr(", un $change % más que la anterior.", ", $change % more than the week before."))
-                change < 0 -> append(tr(", un ${-change} % menos que la anterior. ¡Bien!", ", ${-change} % less than the week before. Nice!"))
+                change < 0 -> append(tr(", un ${-change} % menos que la anterior. ¡Bien!", ", ${-change}% less than the week before. Nice!"))
                 else -> append(tr(", lo mismo que la anterior.", ", the same as the week before."))
             }
         }

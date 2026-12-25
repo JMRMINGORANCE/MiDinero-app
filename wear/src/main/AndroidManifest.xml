@@ -52,18 +52,18 @@
             android:exported="true"
             android:label="@string/tile_label"
             android:description="@string/tile_description"
-            android:icon="@drawable/ic_euro"
+            android:icon="@drawable/ic_brand"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
-            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview" />
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview_hoy" />
         </service>
 
         <service
             android:name=".WeekComplicationService"
             android:exported="true"
-            android:icon="@drawable/ic_euro"
+            android:icon="@drawable/ic_brand"
             android:label="@string/complication_week"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter>
@@ -80,7 +80,7 @@
         <service
             android:name=".CategoryComplicationService"
             android:exported="true"
-            android:icon="@drawable/ic_euro"
+            android:icon="@drawable/ic_brand"
             android:label="@string/complication_category"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter>
@@ -97,7 +97,7 @@
         <service
             android:name=".LastExpenseComplicationService"
             android:exported="true"
-            android:icon="@drawable/ic_euro"
+            android:icon="@drawable/ic_brand"
             android:label="@string/complication_last"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter>
@@ -117,19 +117,19 @@
             android:exported="true"
             android:label="@string/tile_week_label"
             android:description="@string/tile_week_description"
-            android:icon="@drawable/ic_euro"
+            android:icon="@drawable/ic_brand"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
-            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview" />
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_preview_semana" />
         </service>
 
         <!-- Complicación para las esferas: lo que queda hoy, o el mes como anillo -->
         <service
             android:name=".TodayComplicationService"
             android:exported="true"
-            android:icon="@drawable/ic_euro"
+            android:icon="@drawable/ic_brand"
             android:label="@string/complication_label"
             android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
             <intent-filter>

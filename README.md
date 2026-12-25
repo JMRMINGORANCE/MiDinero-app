@@ -46,7 +46,7 @@ Cada cambio en `main` compila la app con GitHub Actions y publica el APK en **Re
 
 ## Galaxy Watch / Wear OS
 
-App para el reloj (módulo `wear`): esfera con lo que puedes gastar hoy y el anillo del presupuesto del mes, últimos movimientos, gasto por categoría, apuntar gastos con un teclado pensado para pantalla redonda, tarjeta (tile) y complicación para la esfera. Los apuntes se guardan en el móvil, una sola vez aunque el reloj los reenvíe. Instalación en [RELOJ.md](RELOJ.md).
+App para el reloj (módulo `wear`): lo que puedes gastar hoy y cómo va el presupuesto del mes, últimos movimientos, gasto por categoría, apuntar gastos con un teclado pensado para pantalla redonda, dos tarjetas (hoy y semana) y complicaciones para la esfera. Los apuntes se guardan en el móvil, una sola vez aunque el reloj los reenvíe. Instalación en [RELOJ.md](RELOJ.md).
 
 ## Desarrollo
 
@@ -62,9 +62,18 @@ Kotlin 2.2 · Jetpack Compose (Material 3) · Room · WorkManager · Glance · N
 | `data/` | Base de datos Room, migraciones, copias de seguridad, preferencias y repositorio |
 | `domain/` | Lógica pura y testeada: lectura de notificaciones, categorizador, reglas, recurrencias, presupuestos, estadísticas, periodos, monedas, viajes, búsqueda, CSV |
 | `service/` | Detección de pagos, avisos, tareas en segundo plano y acciones de las notificaciones |
-| `widget/` | Widget de la pantalla de inicio |
+| `widget/` | Widgets de la pantalla de inicio |
 | `ui/` | Pantallas: Inicio, Movimientos, Análisis, Fijos, Límites, Ajustes, búsqueda, viajes, metas, cuentas, reglas, importar, ayuda, bienvenida y bloqueo |
 | `schemas/` | Esquemas de la base de datos por versión (para comprobar migraciones) |
+| `shared/` | Lo que usan el móvil y el reloj: datos que se envían, colores y dibujos de las categorías, marca, licencias |
+| `tools/brand/` | `brand.py` dibuja el icono, el arranque, el icono y el gráfico de Google Play y las vistas previas de widgets y tarjetas |
+
+### Diseño
+
+La app es un mosaico: cada pantalla se compone de teselas juntas, con una junta de 3 dp y las esquinas de fuera más redondas. Las piezas están en `ui/theme` (colores, tipografías Gabarito y Figtree, iconos Phosphor) y en `ui/screens` (`Tiles.kt`, `Rows.kt`, `Design.kt`, `Controls.kt`, `Charts.kt`, `EditorParts.kt`).
+
+- El color de una categoría sale de `toneOf(color)`: a partir del que elige el usuario calcula fondo, dibujo, texto y barra con contraste suficiente en claro y en oscuro (`TileTonesTest` lo comprueba).
+- `SCREENSHOTS=1 ./gradlew testDebugUnitTest --tests '*Screenshot*'` pinta todas las pantallas del móvil (claro, oscuro, letra grande, inglés, plegable y tablet) y del reloj en `app/build/screenshots`.
 
 ### Firma de la app
 

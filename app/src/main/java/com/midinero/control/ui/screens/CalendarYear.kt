@@ -56,7 +56,6 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.startDate
 import com.midinero.control.domain.timeLabel
 import com.midinero.control.domain.tr
-import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.MoneyStyle
 import com.midinero.control.ui.theme.TileInner
@@ -264,7 +263,7 @@ private fun YearFigures(s: YearSummary) {
                     when {
                         change == null -> null
                         change > 0 -> tr("$change % más que en $previous", "$change % more than in $previous") + soFar
-                        change < 0 -> tr("${-change} % menos que en $previous", "${-change} % less than in $previous") + soFar
+                        change < 0 -> tr("${-change} % menos que en $previous", "${-change}% less than in $previous") + soFar
                         else -> tr("igual que en $previous", "same as in $previous") + soFar
                     },
                 ).joinToString(" · "),
@@ -281,7 +280,7 @@ private fun YearFigures(s: YearSummary) {
                     StatTile(
                         if (s.balanceCents >= 0) tr("Ahorrado", "Saved") else tr("Déficit", "Deficit"),
                         formatCents(kotlin.math.abs(s.balanceCents)),
-                        tr("${kotlin.math.abs(s.balanceCents) * 100 / s.incomeCents} % de los ingresos", "${kotlin.math.abs(s.balanceCents) * 100 / s.incomeCents} % of income"),
+                        tr("${kotlin.math.abs(s.balanceCents) * 100 / s.incomeCents} % de los ingresos", "${kotlin.math.abs(s.balanceCents) * 100 / s.incomeCents}% of income"),
                         it,
                     )
                 }

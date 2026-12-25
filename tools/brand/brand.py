@@ -1,9 +1,10 @@
 """Genera la identidad de MiDinero: los iconos vectoriales de Android (móvil y reloj), el icono de la ficha de Google
 Play (512×512), el gráfico de funciones (1024×500) y una hoja para revisarlos. Si se han pintado las vistas previas de
-los widgets (`SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*OutsideAppTest'`), las lleva a los recursos.
+los widgets o de las tarjetas del reloj (`SCREENSHOTS=1 ./gradlew :app:testDebugUnitTest --tests '*OutsideAppTest'` y
+`:wear:testDebugUnitTest --tests '*WatchScreenshotTest'`), las lleva a los recursos.
 
 La marca es una moneda hecha de cuatro teselas, con la última girada, como recién colocada. En la app la dibuja
-`drawBrandMark` (ui/theme/Motifs.kt) y el mural, `BrandWall`: si se cambia algo aquí, hay que cambiarlo allí.
+`drawBrandMark` (shared, ui/theme/Motifs.kt) y el mural, `BrandWall`: si se cambia algo aquí, hay que cambiarlo allí.
 
 Uso: python3 tools/brand/brand.py [carpeta para la hoja de revisión]      (necesita Pillow)
 """
@@ -101,6 +102,7 @@ def android():
     circle = "M54,0a54,54 0,1 1,0 108a54,54 0,1 1,0 -108z"
     write(WEAR, "ic_launcher.xml", vector(108, 108, shape(circle, COBALT) + "\n" + pieces(*mark(58, 54), PIECES), "Icono del reloj: la marca sobre un círculo de cobalto"))
     write(WEAR, "ic_brand.xml", vector(24, 24, pieces(2.2, 8.9, 1.8, ["#FFFFFFFF"] * 4), "Icono de la tarjeta, la complicación y los avisos"))
+    write(WEAR, "ic_coin.xml", vector(48, 48, pieces(*mark(48, 24), PIECES), "La moneda de la marca en las tarjetas del reloj, sobre negro"))
 
 
 def leaf_background(side):
@@ -311,18 +313,26 @@ def review(folder):
     save(im, folder / "revision.png")
 
 
-def widget_previews():
-    """Vistas previas del selector de widgets: de día y de noche, en español y en inglés."""
-    for image in sorted((ROOT / "app/build/widget_previews").glob("*/*.png")):
-        target = APP / image.parent.name / f"{image.stem}.webp"
+def previews(folder, resources, side=None):
+    """Vistas previas del selector de widgets o de tarjetas, en español, en inglés y (los widgets) de día y de noche."""
+    for image in sorted((ROOT / folder).glob("*/*.png")):
+        target = resources / image.parent.name / f"{image.stem}.{'png' if side else 'webp'}"
         target.parent.mkdir(exist_ok=True)
-        Image.open(image).save(target, lossless=True, quality=100, method=6)
+        im = Image.open(image)
+        if side:
+            # Las del reloj, en PNG y de al menos 384 px (lo comprueba lint); con paleta ocupan la cuarta parte
+            im = im.resize((side, side), Image.LANCZOS)
+            im = im.quantize(256, Image.Quantize.FASTOCTREE) if im.getextrema()[-1][0] < 255 else im.convert("RGB").quantize(256)
+            im.save(target, optimize=True)
+        else:
+            im.save(target, lossless=True, quality=100, method=6)
         print("→", target.relative_to(ROOT))
 
 
 if __name__ == "__main__":
     android()
-    widget_previews()
+    previews("app/build/widget_previews", APP)
+    previews("wear/build/tile_previews", WEAR, 384)
     play_icon()
     feature("es-ES", "MiDinero", "Tus gastos se apuntan solos.", "Sin cuentas. Sin anuncios. Sin Internet.")
     feature("en-US", "MiDinero", "Your spending logs itself.", "No account. No ads. No Internet.")

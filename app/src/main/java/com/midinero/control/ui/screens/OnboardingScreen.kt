@@ -243,7 +243,7 @@ private fun LandingActions(onStart: () -> Unit, onTryDemo: (() -> Unit)?, sides:
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
-        if (onTryDemo != null) QuietButton(onClick = onTryDemo) { Text(tr("Probar con datos de ejemplo", "Try with sample data")) }
+        if (onTryDemo != null) QuietButton(onClick = onTryDemo) { Text(tr("Probar con datos de ejemplo", "Try with sample data"), textAlign = TextAlign.Center) }
     }
 }
 
@@ -294,7 +294,7 @@ private fun SetupStep(step: Int, onBack: () -> Unit, onNext: () -> Unit, onTryDe
             }
         }
         if (step == STEP_DONE && onTryDemo != null) {
-            QuietButton(onClick = onTryDemo, modifier = Modifier.padding(bottom = 8.dp)) { Text(tr("Probar con datos de ejemplo", "Try with sample data")) }
+            QuietButton(onClick = onTryDemo, modifier = Modifier.padding(bottom = 8.dp)) { Text(tr("Probar con datos de ejemplo", "Try with sample data"), textAlign = TextAlign.Center) }
         }
     }
 }

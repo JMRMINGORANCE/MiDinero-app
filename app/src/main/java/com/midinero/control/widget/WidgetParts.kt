@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
@@ -85,10 +84,11 @@ internal fun WidgetText(text: String, size: TextUnit, color: ColorProvider, modi
 /** Cifra con la letra de la app: los widgets solo admiten las del sistema, así que se dibuja aparte y se tiñe. */
 @Composable
 internal fun WidgetMoney(text: String, size: Int, color: ColorProvider, modifier: GlanceModifier = GlanceModifier) {
-    val context = LocalContext.current
-    val pixels = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.toFloat(), context.resources.displayMetrics)
-    Image(ImageProvider(TypeCanvas(context).moneyBitmap(text, pixels)), contentDescription = text, modifier = modifier, colorFilter = ColorFilter.tint(color))
+    Image(ImageProvider(moneyBitmap(LocalContext.current, text, size)), contentDescription = text, modifier = modifier, colorFilter = ColorFilter.tint(color))
 }
+
+private fun moneyBitmap(context: Context, text: String, size: Int): Bitmap =
+    TypeCanvas(context).moneyBitmap(text, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.toFloat(), context.resources.displayMetrics))
 
 /** Relleno de una tesela de [size] con las esquinas [corners] (dp: ↖, ↗, ↘, ↙) hasta [ratio], en blanco para teñirlo. */
 internal fun fillBitmap(context: Context, size: DpSize, corners: List<Int>, ratio: Float): Bitmap {

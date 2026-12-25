@@ -23,6 +23,7 @@ import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.TripStats
 import com.midinero.control.domain.TripStatus
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.GoalWithProgress
@@ -93,7 +94,7 @@ internal fun GoalsPlanCard(goals: List<GoalWithProgress>, onOpenGoals: () -> Uni
             PlanRow(
                 g.goal.name,
                 tr("${formatCents(g.progress.savedCents)} ahorrado", "${formatCents(g.progress.savedCents)} saved"),
-                "${(g.progress.ratio * 100).toInt().coerceAtMost(100)} %",
+                percentLabel((g.progress.ratio * 100).toInt().coerceAtMost(100)),
                 onOpenGoals,
                 bar = { RankBar(g.progress.ratio, SectionColors.goals) },
             ) { Emoji(g.goal.emoji) }

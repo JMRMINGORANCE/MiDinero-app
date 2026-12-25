@@ -55,6 +55,22 @@ class TreemapTest {
     }
 
     @Test
+    fun `las juntas que casi coinciden se alinean sin dejar huecos`() {
+        val random = java.util.Random(7)
+        repeat(300) { round ->
+            val pieces = Treemap.mosaic(List(3 + round % 12) { 5_00L + random.nextInt(400_00) }, 364f, 306f, minSide = 52f)
+            val rects = pieces.map { it.rect }
+            for (edges in listOf(rects.flatMap { listOf(it.x, it.right) }, rects.flatMap { listOf(it.y, it.bottom) })) {
+                // En centésimas: la misma junta, vista desde dos piezas, difiere en el redondeo
+                val gaps = edges.map { Math.round(it * 100) }.distinct().sorted().zipWithNext { a, b -> b - a }
+                assertTrue("Juntas casi iguales: $gaps", gaps.all { it > 6_00 })
+            }
+            assertEquals("Cubren todo el lienzo", 364f * 306f, rects.sumOf { (it.width * it.height).toDouble() }.toFloat(), 40f)
+            assertTrue(rects.all { it.width >= 52f && it.height >= 52f })
+        }
+    }
+
+    @Test
     fun `una sola categoria suelta conserva su nombre`() {
         val pieces = Treemap.mosaic(listOf(500_00L, 300_00L, 100_00L), 360f, 280f, minSide = 48f, maxPieces = 2)
         assertEquals(setOf(0, 1, 2), pieces.map { it.index }.toSet())

@@ -73,6 +73,7 @@ import com.midinero.control.domain.endDateExclusive
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.lengthInDays
 import com.midinero.control.domain.moneyParts
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.shortMoney
 import com.midinero.control.domain.startDate
 import com.midinero.control.domain.tr
@@ -286,7 +287,7 @@ internal fun BudgetStrip(pace: BudgetPace, daily: DailyBudget?, onClick: () -> U
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.82f))
         }
         Spacer(Modifier.width(12.dp))
-        Text("${(pace.ratio * 100).toInt()} %", style = MaterialTheme.typography.titleLarge.merge(MoneyStyle))
+        Text(percentLabel((pace.ratio * 100).toInt()), style = MaterialTheme.typography.titleLarge.merge(MoneyStyle))
     }
 }
 

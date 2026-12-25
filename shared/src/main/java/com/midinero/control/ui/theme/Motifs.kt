@@ -9,10 +9,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.midinero.control.data.Category
 
 /**
  * Los dibujos de las teselas: geometría de azulejo, en un cuadrado de 2×2 celdas. Cada categoría lleva siempre el
@@ -26,8 +26,6 @@ fun motifFor(emoji: String): Motif {
     val h = emoji.hashCode()
     return Motif.entries[((h xor (h ushr 10)) * 11 ushr 2) and 7]
 }
-
-fun motifFor(category: Category?): Motif = if (category == null) Motif.RING else motifFor(category.emoji)
 
 /** Trazado de [motif] dentro de un cuadrado de lado [side] con origen en (0, 0). */
 fun motifPath(motif: Motif, side: Float): Path {
@@ -180,25 +178,26 @@ val AppBrand = BrandColors(Color(0xFF2B3BF0), listOf(Color.White, Color(0xFFFFC9
  */
 fun DrawScope.drawBrandMark(topLeft: Offset, side: Float, brand: BrandColors = AppBrand, radius: Float = side * 0.3f, inset: Float = 0.21f) {
     drawRoundRect(brand.background, topLeft, Size(side, side), androidx.compose.ui.geometry.CornerRadius(radius))
-    val gap = side * 0.035f
-    val cell = (side * (1f - 2 * inset) - gap) / 2
+    drawCoin(topLeft + Offset(side * inset, side * inset), side * (1f - 2 * inset), brand.pieces, side * 0.035f)
+}
+
+/**
+ * Las cuatro piezas de la moneda en un cuadrado de lado [side], separadas [gap]. La de abajo a la derecha está girada
+ * [turn] grados: 180 como en la marca, 0 cuando encaja y la moneda se completa.
+ */
+fun DrawScope.drawCoin(topLeft: Offset, side: Float, pieces: List<Color> = AppBrand.pieces, gap: Float = side * 0.06f, turn: Float = 180f) {
+    val cell = (side - gap) / 2
     for (row in 0..1) for (col in 0..1) {
-        val x = topLeft.x + side * inset + col * (cell + gap)
-        val y = topLeft.y + side * inset + row * (cell + gap)
-        val turned = row == 1 && col == 1
-        // El vértice de cada cuarto mira al centro de la moneda; el de la pieza girada, hacia fuera
-        val vertex = if (turned) Offset(x + cell, y + cell) else Offset(if (col == 0) x + cell else x, if (row == 0) y + cell else y)
-        val start = when {
-            turned -> 180f
-            row == 0 && col == 0 -> 180f
-            row == 0 -> 270f
-            else -> 90f
-        }
+        val x = topLeft.x + col * (cell + gap)
+        val y = topLeft.y + row * (cell + gap)
+        // El vértice de cada cuarto mira al centro de la moneda
+        val vertex = Offset(if (col == 0) x + cell else x, if (row == 0) y + cell else y)
+        val start = if (row == 0) (if (col == 0) 180f else 270f) else (if (col == 0) 90f else 0f)
         val piece = Path().apply {
             moveTo(vertex.x, vertex.y)
             arcTo(Rect(vertex, cell), start, 90f, forceMoveTo = false)
             close()
         }
-        drawPath(piece, brand.pieces[row * 2 + col])
+        rotate(if (row == 1 && col == 1) turn else 0f, Offset(x + cell / 2, y + cell / 2)) { drawPath(piece, pieces[row * 2 + col]) }
     }
 }

@@ -112,7 +112,7 @@ private fun CategoryFigures(c: CategoryInsight, category: Category?) {
                 Text(
                     when {
                         change > 0 -> tr("$change % más que el mes anterior", "$change % more than the previous month")
-                        change < 0 -> tr("${abs(change)} % menos que el mes anterior", "${abs(change)} % less than the previous month")
+                        change < 0 -> tr("${abs(change)} % menos que el mes anterior", "${abs(change)}% less than the previous month")
                         else -> tr("Igual que el mes anterior", "Same as the previous month")
                     },
                     style = MaterialTheme.typography.bodyMedium,

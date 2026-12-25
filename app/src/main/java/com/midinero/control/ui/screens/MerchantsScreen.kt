@@ -1,8 +1,8 @@
 package com.midinero.control.ui.screens
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +18,7 @@ import com.midinero.control.data.Category
 import com.midinero.control.domain.MerchantStat
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.MoneyStyle
@@ -54,7 +55,7 @@ fun MerchantsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMerchant: (Stri
                 val total = list.sumOf { it.totalCents }.coerceAtLeast(1)
                 TileGrid(count = 2, columns = 2) { i, tile ->
                     if (i == 0) StatTile(tr("Comercios", "Merchants"), list.size.toString(), null, tile)
-                    else StatTile(tr("Donde más", "Top"), top.name, "${formatCents(top.totalCents)} · ${top.totalCents * 100 / total} %", tile)
+                    else StatTile(tr("Donde más", "Top"), top.name, "${formatCents(top.totalCents)} · ${percentLabel(top.totalCents * 100 / total)}", tile)
                 }
             }
             fullLine("ranking") {

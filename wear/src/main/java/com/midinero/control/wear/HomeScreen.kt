@@ -1,7 +1,7 @@
 package com.midinero.control.wear
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,28 +11,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -40,34 +42,39 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.AutoCenteringParams
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumnDefaults
-import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import androidx.wear.compose.material.TimeTextDefaults
+import androidx.wear.compose.material.scrollAway
 import com.midinero.control.link.WatchCategory
 import com.midinero.control.link.WatchMovement
 import com.midinero.control.link.WatchState
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
-
-/** Hueco del anillo arriba, donde va la hora. */
-private const val GAP = 64f
-private const val START = -90f + GAP / 2
-private const val SWEEP = 360f - GAP
+import com.midinero.control.ui.theme.Motif
+import com.midinero.control.ui.theme.drawCoin
+import com.midinero.control.ui.theme.motifFor
+import com.midinero.control.ui.theme.tileMotif
 
 @Composable
 fun HomeScreen(
@@ -81,204 +88,241 @@ fun HomeScreen(
 ) {
     val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
     val screen = LocalConfiguration.current.screenWidthDp.dp
+    val waiting = remember(pending) { pending.sortedByDescending { it.time } }
+    val movements = waiting.size + state.recent.size
     Scaffold(
-        timeText = { TimeText() },
+        // La hora va sobre la tesela de hoy y se va con ella al bajar, para no tapar lo de debajo
+        timeText = {
+            TimeText(
+                Modifier.scrollAway(listState, itemIndex = 0),
+                timeTextStyle = TimeTextDefaults.timeTextStyle(color = if (state.todayOver) W.OnOverTile else W.Text),
+            )
+        },
         positionIndicator = { PositionIndicator(scalingLazyListState = listState) },
     ) {
         ScalingLazyColumn(
             modifier = Modifier.fillMaxSize().background(W.Black),
             state = listState,
             autoCentering = AutoCenteringParams(itemIndex = 0),
-            contentPadding = PaddingValues(bottom = 28.dp),
-            // El anillo ocupa la pantalla entera: sin encoger ni apagar los elementos de los bordes
+            contentPadding = PaddingValues(bottom = 34.dp),
+            // La esfera ocupa la pantalla entera: sin encoger ni apagar mucho lo que toca los bordes
             scalingParams = ScalingLazyColumnDefaults.scalingParams(edgeScale = 0.9f, edgeAlpha = 0.7f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(Grout),
         ) {
             item { Dial(state, Modifier.size(screen), onAdd, onSync, onVoice) }
             if (state.isEmpty) return@ScalingLazyColumn
-            if (state.versus.isNotBlank()) item { VersusPill(state) }
-            if (state.curve.size > 1 && state.spent.isNotBlank()) item { CurveCard(state) }
-            if (pending.isNotEmpty() || state.recent.isNotEmpty()) item { Header(tr("Últimos movimientos", "Latest activity")) }
-            items(pending.sortedByDescending { it.time }) { p ->
+            val curve = state.curve.size > 1 && state.spent.isNotBlank()
+            if (state.versus.isNotBlank()) item { VersusTile(state, last = !curve) }
+            if (curve) item { CurveTile(state, first = state.versus.isBlank()) }
+            if (movements > 0) item { Header(tr("Últimos movimientos", "Latest activity")) }
+            itemsIndexed(waiting) { i, p ->
                 MovementRow(
                     WatchMovement(p.name, formatMoney(p.amountCents), p.emoji.ifBlank { "⌚" }, p.color, "", false),
-                    pendingLabel = tr("Enviando al móvil…", "Sending to phone…"),
+                    i, movements, pendingLabel = tr("Enviando…", "Sending…"),
                 )
             }
-            items(state.recent) { MovementRow(it) }
+            itemsIndexed(state.recent) { i, m -> MovementRow(m, waiting.size + i, movements) }
             if (state.categories.isNotEmpty()) item { Header(tr("Por categorías", "By category")) }
-            items(state.categories) { CategoryRow(it) }
+            itemsIndexed(state.categories) { i, c -> CategoryTile(c, i, state.categories.size) }
             item { Footer(state, now, onSync, onSettings) }
         }
     }
 }
 
-/** Esfera principal: anillo del presupuesto del mes y, dentro, lo que se puede gastar hoy. */
+/** Las filas de la lista dejan un poco de aire a los lados; la esfera, no. */
+private fun Modifier.listRow() = fillMaxWidth().padding(horizontal = 8.dp)
+
+/**
+ * La pantalla, como una moneda partida en teselas: arriba lo que se puede gastar hoy, en medio el presupuesto del mes
+ * llenándose y abajo los botones para apuntar.
+ */
 @Composable
 private fun Dial(state: WatchState, modifier: Modifier, onAdd: () -> Unit, onSync: () -> Unit, onVoice: (() -> Unit)?) {
+    if (state.isEmpty) {
+        Box(modifier, contentAlignment = Alignment.Center) { EmptyDial(onSync) }
+        return
+    }
+    Column(modifier.clip(screenShape()), verticalArrangement = Arrangement.spacedBy(Grout)) {
+        TodayTile(state, Modifier.weight(109f))
+        MonthTile(state, Modifier.weight(46f))
+        Row(Modifier.fillMaxWidth().weight(64f), horizontalArrangement = Arrangement.spacedBy(Grout)) {
+            if (onVoice != null) DialButton(WatchIcons.Mic, tr("Apuntar por voz", "Add by voice"), W.TileHigh, W.Text, side = 1, onVoice)
+            DialButton(WatchIcons.Add, tr("Apuntar gasto", "Add expense"), W.Accent, W.OnAccent, side = if (onVoice != null) -1 else 0, onAdd)
+        }
+    }
+}
+
+/** Lo de hoy: cobalto mientras quede algo y coral al pasarse (y lo dice la nota). */
+@Composable
+private fun TodayTile(state: WatchState, modifier: Modifier) {
+    val ink = if (state.todayOver) W.OnOverTile else W.OnAction
+    val quiet = if (state.todayOver) W.OnOverTile else W.OnActionQuiet
+    val longNote = state.todayNote.length > 36
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = TileInner, bottomEnd = TileInner))
+            .background(if (state.todayOver) W.OverTile else W.Action)
+            .tileMotif(Motif.RIPPLE, if (state.todayOver) W.OverWaves else W.ActionWaves, share = 0.86f)
+            .clearAndSetSemantics { contentDescription = listOf(state.todayLabel, state.todayValue, state.todayNote).filter { it.isNotBlank() }.joinToString(". ") }
+            // Arriba, el sitio de la hora
+            .padding(top = 24.dp.s(), start = 20.dp.s(), end = 20.dp.s(), bottom = 7.dp.s()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        FitText(state.todayLabel, label(13.sp.s(), ink, FontWeight.SemiBold))
+        FitText(styledMoney(state.todayValue), title(if (longNote) 30.sp.s() else 38.sp.s(), ink, FontWeight.ExtraBold), min = 18.sp)
+        if (state.todayNote.isNotBlank()) FitText(state.todayNote, label(12.sp.s(), quiet), lines = if (longNote) 2 else 1)
+    }
+}
+
+/** El presupuesto del mes, que se va llenando. Las muescas marcan por dónde va el mes: si el relleno las pasa, se va rápido. */
+@Composable
+private fun MonthTile(state: WatchState, modifier: Modifier) {
     val ratio = state.budgetRatio
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(ratio) {
-        progress.animateTo(if (ratio < 0) 0f else ratio.coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing))
+    val shown = filling(ratio)
+    val fill = budgetFill(ratio, state.pace)
+    val percent = if (ratio >= 0) percent(ratio) else ""
+    val description = "${state.monthLabel}: ${state.spent}" + when {
+        state.budget.isNotBlank() -> tr(" de ${state.budget}, el $percent", " of ${state.budget}, $percent")
+        else -> percent
     }
-    val ringColor = when {
-        ratio > 1f -> W.Coral
-        ratio >= 0 && ratio > state.pace + 0.1f -> W.Amber
-        else -> W.Lime
-    }
-    val description = if (state.isEmpty) tr("Sin datos del móvil", "No data from phone")
-    else "${state.todayLabel} ${state.todayValue}. ${state.monthLabel}: ${state.spent}" +
-        (if (state.budget.isNotBlank()) tr(" de ${state.budget}", " of ${state.budget}") else "")
-    Box(modifier.semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 9.dp.toPx()
-            val inset = stroke / 2 + 3.dp.toPx()
-            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-            val topLeft = Offset(inset, inset)
-            drawArc(W.Track, START, SWEEP, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-            if (progress.value > 0f) {
-                drawArc(ringColor, START, SWEEP * progress.value, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(TileInner))
+            .background(W.Tile)
+            .drawBehind {
+                if (shown > 0f) drawRoundRect(fill, size = Size(size.width * shown, size.height), cornerRadius = CornerRadius(TileInner.toPx()))
+                if (ratio >= 0 && state.pace in 0.04f..0.96f) {
+                    val x = size.width * state.pace
+                    val notch = 5.dp.toPx()
+                    drawLine(W.Text, Offset(x, 0f), Offset(x, notch), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(W.Text, Offset(x, size.height), Offset(x, size.height - notch), 2.dp.toPx(), StrokeCap.Round)
+                }
             }
-            // Marca de dónde «tocaría» ir a estas alturas del mes
-            if (ratio >= 0 && state.pace in 0.02f..0.98f) {
-                val angle = Math.toRadians((START + SWEEP * state.pace).toDouble())
-                val r = arcSize.width / 2
-                val c = Offset(size.width / 2 + (r * cos(angle)).toFloat(), size.height / 2 + (r * sin(angle)).toFloat())
-                drawCircle(W.Black, stroke * 0.42f, c)
-                drawCircle(W.White, stroke * 0.26f, c)
+            .clearAndSetSemantics { contentDescription = description }
+            .padding(start = 20.dp.s(), end = 18.dp.s()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            FitText(state.spent.ifBlank { state.monthLabel }, title(18.sp.s()), align = TextAlign.Start)
+            val detail = when {
+                state.spent.isBlank() -> ""
+                state.budget.isBlank() -> tr("en ${state.monthLabel.lowercase()}", "in ${state.monthLabel}")
+                else -> tr("de ${state.budget} en ${state.monthLabel.lowercase()}", "of ${state.budget} in ${state.monthLabel}")
             }
+            if (detail.isNotBlank()) FitText(detail, label(12.sp.s(), W.Text.copy(alpha = 0.85f)), align = TextAlign.Start)
         }
-        if (state.isEmpty) {
-            EmptyDial(onSync)
-        } else {
-            // Un poco por encima del centro para dejar sitio al botón + dentro del anillo
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 26.dp.s(), end = 26.dp.s(), bottom = 42.dp.s())) {
-                Text(state.todayLabel, style = label(12.sp), maxLines = 1)
-                val value = state.todayValue
-                val size = when {
-                    value.length > 10 -> 22.sp
-                    value.length > 8 -> 26.sp
-                    else -> 30.sp
-                } * scale()
-                Text(value, style = money(size, if (state.todayOver) W.Coral else W.Lime), maxLines = 1)
-                if (state.todayNote.isNotBlank()) {
-                    Text(
-                        state.todayNote, style = label(11.sp, W.Soft, FontWeight.Normal), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    )
-                }
-                if (state.spent.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Box(Modifier.width(36.dp).height(1.dp).background(W.Track))
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(state.spent, style = money(15.sp * scale(), W.White, FontWeight.Bold), maxLines = 1)
-                    if (state.budget.isNotBlank()) {
-                        Text(" / ${state.budget}", style = label(11.sp, W.Soft), maxLines = 1, modifier = Modifier.padding(bottom = 1.dp))
-                    }
-                }
-                }
-            }
-            Box(Modifier.fillMaxSize().padding(bottom = 32.dp.s()), contentAlignment = Alignment.BottomCenter) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onVoice != null) {
-                        Box(
-                            Modifier.size(28.dp.s()).clip(CircleShape).background(W.CardHigh).clickable(onClick = onVoice)
-                                .semantics { contentDescription = tr("Apuntar por voz", "Add by voice") },
-                            contentAlignment = Alignment.Center,
-                        ) { MicGlyph(W.White, Modifier.size(16.dp)) }
-                    }
-                    RoundButton(Icons.Rounded.Add, tr("Apuntar gasto", "Add expense"), W.Lime, W.OnLime, 40.dp.s(), onAdd)
-                    // Mismo ancho a la derecha para que el + quede centrado
-                    if (onVoice != null) Spacer(Modifier.size(28.dp.s()))
-                }
-            }
+        if (percent.isNotBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(percent, style = title(16.sp.s()), maxLines = 1)
         }
     }
+}
+
+/** Relleno del presupuesto: cobalto aguado, ámbar desde el 80 % (o si se va más deprisa que el mes) y rojo al pasarse. */
+fun budgetFill(ratio: Float, pace: Float): Color = when {
+    ratio > 1f -> W.OverWash
+    ratio >= 0.8f || ratio > pace + 0.1f -> W.WarningWash
+    else -> W.Wash
+}
+
+fun percent(ratio: Float): String = "${(ratio * 100).toInt()}" + tr(" %", "%")
+
+/** Un botón de abajo de la esfera. [side] dice hacia qué lado queda la parte que no corta el borde: 1 derecha, -1 izquierda. */
+@Composable
+private fun RowScope.DialButton(icon: ImageVector, description: String, color: Color, ink: Color, side: Int, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(topStart = TileInner, topEnd = TileInner, bottomStart = if (side < 0) TileInner else 0.dp, bottomEnd = if (side > 0) TileInner else 0.dp))
+            .background(color)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(start = if (side > 0) 30.dp.s() else 0.dp, end = if (side < 0) 30.dp.s() else 0.dp, bottom = 14.dp.s()),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(28.dp.s())) }
+}
+
+/** Parte llena de una tesela, que crece al aparecer. Sin presupuesto (negativo) no hay nada que llenar. */
+@Composable
+private fun filling(ratio: Float): Float {
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    return animateFloatAsState(if (started) ratio.coerceIn(0f, 1f) else 0f, tween(800, delayMillis = 100, easing = FastOutSlowInEasing), label = "filling").value
 }
 
 @Composable
 private fun EmptyDial(onSync: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 30.dp)) {
-        Text("MiDinero", style = money(18.sp, W.Lime))
-        Spacer(Modifier.height(6.dp))
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 28.dp.s(), end = 28.dp.s(), top = 14.dp.s())) {
+        Canvas(Modifier.size(50.dp.s())) { drawCoin(Offset.Zero, size.width) }
+        Spacer(Modifier.height(8.dp))
+        Text("MiDinero", style = title(19.sp.s(), weight = FontWeight.ExtraBold))
         Text(
             tr("Abre MiDinero en el móvil para ver aquí tus gastos", "Open MiDinero on your phone to see your spending here"),
-            style = label(12.sp, W.Soft, FontWeight.Normal), textAlign = TextAlign.Center,
+            style = label(13.sp), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
         )
-        Spacer(Modifier.height(10.dp))
-        Pill(tr("Sincronizar", "Sync"), Icons.Rounded.Refresh, onSync)
-    }
-}
-
-@Composable
-fun RoundButton(icon: ImageVector, description: String, background: Color, tint: Color, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    Box(
-        Modifier.size(size).clip(CircleShape).background(background).clickable(onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.55f))
-    }
-}
-
-@Composable
-fun Pill(text: String, icon: ImageVector?, onClick: () -> Unit, background: Color = W.CardHigh, tint: Color = W.White) {
-    Row(
-        Modifier.clip(RoundedCornerShape(50)).background(background).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+        Row(
+            Modifier.clip(RoundedCornerShape(18.dp)).background(W.Action).clickable(role = Role.Button, onClick = onSync).heightIn(min = 44.dp).padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(WatchIcons.Sync, contentDescription = null, tint = W.OnAction, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(tr("Sincronizar", "Sync"), style = title(15.sp, W.OnAction))
         }
-        Text(text, style = label(13.sp, tint, FontWeight.SemiBold))
     }
 }
 
+/** Frente al mes anterior a estas alturas: verde si se gasta menos y rojo si se gasta más (y lo dice el texto). */
 @Composable
-private fun VersusPill(state: WatchState) {
-    val color = if (state.versusUp) W.Coral else W.Lime
+private fun VersusTile(state: WatchState, last: Boolean) {
+    val ink = if (state.versusUp) W.Over else W.Ok
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.listRow().padding(top = 5.dp).clip(rowShape(0, if (last) 1 else 2)).background(if (state.versusUp) W.OverWash.copy(alpha = 0.6f) else W.OkWash)
+            .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (state.versusUp) "▲" else "▼", style = label(9.sp, color, FontWeight.Bold))
-        Spacer(Modifier.width(5.dp))
-        Text(state.versus, style = label(11.sp, color, FontWeight.SemiBold), maxLines = 1)
+        // «Igual que en septiembre» no va ni a más ni a menos
+        if (state.versus.any { it.isDigit() }) {
+            Icon(if (state.versusUp) WatchIcons.Up else WatchIcons.Down, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(state.versus, style = label(13.5.sp, ink, FontWeight.SemiBold))
     }
 }
 
 /** Curva del gasto acumulado del mes, como en el móvil. */
 @Composable
-private fun CurveCard(state: WatchState) {
+private fun CurveTile(state: WatchState, first: Boolean) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(22.dp)).background(W.Card)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.listRow().padding(top = if (first) 5.dp else 0.dp).clip(rowShape(if (first) 0 else 1, if (first) 1 else 2)).background(W.Tile).padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(tr("Gasto de ${state.monthLabel.lowercase()}", "${state.monthLabel} spending"), style = label(11.sp))
-        Text(state.spent, style = money(18.sp, W.White))
+        Text(state.monthLabel, style = label(13.sp))
+        Text(styledMoney(state.spent), style = title(24.sp, weight = FontWeight.ExtraBold), maxLines = 1)
         Spacer(Modifier.height(6.dp))
-        Canvas(Modifier.fillMaxWidth().height(40.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(46.dp)) {
+            val dot = 4.dp.toPx()
             val curve = state.curve
-            val max = curve.maxOrNull()?.coerceAtLeast(1) ?: 1
-            val steps = (curve.size - 1).coerceAtLeast(1)
-            fun x(i: Int) = size.width * i / steps
-            fun y(v: Long) = size.height - size.height * 0.92f * v / max
+            val max = curve.max().coerceAtLeast(1)
+            val steps = curve.size - 1
+            val area = Size(size.width - dot, size.height - dot)
+            fun point(i: Int) = Offset(area.width * i / steps, dot + area.height * (1f - curve[i].toFloat() / max))
             val line = Path().apply {
-                moveTo(x(0), y(curve[0]))
-                for (i in 1 until curve.size) lineTo(x(i), y(curve[i]))
+                moveTo(point(0).x, point(0).y)
+                for (i in 1..steps) lineTo(point(i).x, point(i).y)
             }
             val fill = Path().apply {
                 addPath(line)
-                lineTo(x(curve.size - 1), size.height)
+                lineTo(area.width, size.height)
                 lineTo(0f, size.height)
                 close()
             }
-            drawPath(fill, Brush.verticalGradient(listOf(W.Lime.copy(alpha = 0.32f), Color.Transparent)))
-            drawPath(line, W.Lime, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawCircle(W.Lime, 3.5.dp.toPx(), Offset(x(curve.size - 1), y(curve.last())))
+            drawPath(fill, W.Accent.copy(alpha = 0.18f))
+            drawPath(line, W.Accent, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawCircle(W.Tile, dot + 2.dp.toPx(), point(steps))
+            drawCircle(W.Accent, dot, point(steps))
         }
     }
 }
@@ -286,73 +330,83 @@ private fun CurveCard(state: WatchState) {
 @Composable
 private fun Header(text: String) {
     Text(
-        text, style = label(12.sp, W.Soft, FontWeight.SemiBold), textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
+        text, style = title(16.sp), textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 5.dp).semantics { heading() },
     )
 }
 
 @Composable
-private fun MovementRow(m: WatchMovement, pendingLabel: String? = null) {
+private fun MovementRow(m: WatchMovement, index: Int, count: Int, pendingLabel: String? = null) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(24.dp)).background(W.Card)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+        Modifier.listRow().clip(rowShape(index, count)).background(W.Tile).heightIn(min = 52.dp).padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        EmojiDot(m.emoji, Color(m.color), 30.dp)
-        Spacer(Modifier.width(8.dp))
+        EmojiBadge(m.emoji, m.color)
+        Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
-            Text(m.title, style = label(13.sp, W.White, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(m.title, style = label(14.sp, W.Text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = pendingLabel ?: m.time
-            if (sub.isNotBlank()) {
-                Text(sub, style = label(10.sp, if (pendingLabel != null) W.Amber else W.Faint), maxLines = 1)
-            }
+            if (sub.isNotBlank()) Text(sub, style = label(12.sp, if (pendingLabel != null) W.Warning else W.Soft), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(6.dp))
-        Text(m.amount, style = money(13.sp, if (m.income) W.Lime else W.White, FontWeight.Bold), maxLines = 1)
+        Text(m.amount, style = title(15.sp, if (m.income) W.Ok else W.Text), maxLines = 1)
     }
 }
 
+/** Una categoría con su color y su dibujo; si tiene límite, la tesela se llena con lo gastado. */
 @Composable
-private fun CategoryRow(c: WatchCategory) {
-    val color = Color(c.color)
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(24.dp)).background(W.Card)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.emoji, fontSize = 15.sp)
-            Spacer(Modifier.width(7.dp))
-            Text(c.name, style = label(13.sp, W.White, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(c.spent, style = money(13.sp, W.White, FontWeight.Bold), maxLines = 1)
-        }
-        if (c.ratio >= 0) {
-            Spacer(Modifier.height(7.dp))
-            val over = c.ratio > 1f
-            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(W.Track)) {
-                Box(
-                    Modifier.fillMaxWidth(min(c.ratio, 1f).coerceAtLeast(0.03f)).height(5.dp).clip(RoundedCornerShape(50))
-                        .background(if (over) W.Coral else color),
-                )
+private fun CategoryTile(c: WatchCategory, index: Int, count: Int) {
+    val tone = tone(c.color)
+    val shown = filling(c.ratio)
+    Row(
+        Modifier
+            .listRow()
+            .clip(rowShape(index, count))
+            .background(tone.container)
+            .drawBehind {
+                if (shown > 0f) drawRoundRect(tone.motif, size = Size(maxOf(size.width * shown, 10.dp.toPx()), size.height), cornerRadius = CornerRadius(TileInner.toPx()))
             }
-            Spacer(Modifier.height(3.dp))
+            .tileMotif(motifFor(c.emoji), tone.content.copy(alpha = 0.09f), share = 1f)
+            .heightIn(min = 58.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(c.emoji, fontSize = 22.sp)
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text(c.name, style = label(14.sp, tone.content, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                tr("de ${c.limit}", "of ${c.limit}"), style = label(10.sp, if (over) W.Coral else W.Faint),
-                modifier = Modifier.align(Alignment.End),
+                buildAnnotatedString {
+                    append(c.spent)
+                    if (c.limit.isNotBlank()) withStyle(SpanStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 0.8.em)) { append(tr(" de ${c.limit}", " of ${c.limit}")) }
+                },
+                style = title(16.sp, tone.content), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        if (c.ratio > 1f) Icon(WatchIcons.Warning, contentDescription = tr("Límite superado", "Over the limit"), tint = tone.content, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
 private fun Footer(state: WatchState, now: Long, onSync: () -> Unit, onSettings: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Text(updatedLabel(state.updated, now), style = label(10.sp, W.Faint), textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RoundButton(Icons.Rounded.Refresh, tr("Sincronizar", "Sync"), W.CardHigh, W.White, 40.dp, onSync)
-            RoundButton(Icons.Rounded.Settings, tr("Ajustes del reloj", "Watch settings"), W.CardHigh, W.White, 40.dp, onSettings)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
+            FooterButton(WatchIcons.Sync, tr("Sincronizar", "Sync"), RoundedCornerShape(TileOuter, TileInner, TileInner, TileOuter), onSync)
+            FooterButton(WatchIcons.Settings, tr("Ajustes del reloj", "Watch settings"), RoundedCornerShape(TileInner, TileOuter, TileOuter, TileInner), onSettings)
         }
+        Text(updatedLabel(state.updated, now), style = label(12.sp), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
+}
+
+@Composable
+private fun FooterButton(icon: ImageVector, description: String, shape: RoundedCornerShape, onClick: () -> Unit) {
+    Box(
+        Modifier.size(width = 62.dp, height = 48.dp).clip(shape).background(W.TileHigh).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = null, tint = W.Text, modifier = Modifier.size(22.dp)) }
 }
 
 fun updatedLabel(updated: Long, now: Long): String {

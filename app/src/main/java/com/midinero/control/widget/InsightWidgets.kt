@@ -1,6 +1,7 @@
 package com.midinero.control.widget
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
@@ -74,26 +75,30 @@ class CurveWidget : GlanceAppWidget() {
 @Composable
 internal fun CurveContent(monthName: String, curve: List<Long>, days: Int) {
     val context = LocalContext.current
-    val density = context.resources.displayMetrics.density
     // Lo que queda para la curva: el alto del widget menos los bordes, el mes y la cifra
     val width = (LocalSize.current.width - 32.dp).value.coerceAtLeast(80f)
     val height = (LocalSize.current.height - 96.dp).value.coerceAtLeast(30f)
-    val bitmap = createBitmap((width * density).toInt(), (height * density).toInt()).also {
-        ReportImage.drawCurve(Canvas(it), RectF(0f, 0f, it.width.toFloat(), it.height.toFloat()), curve, days, Color.White.toArgb(), strokeWidth = 3f * density)
-    }
     WidgetTile(R.drawable.widget_tile, GlanceTheme.colors.surface, GlanceModifier.fillMaxSize().clickable(openApp(context, "stats"))) {
         Column(GlanceModifier.fillMaxSize().padding(16.dp)) {
             WidgetText(monthName.replaceFirstChar { it.uppercase() }, 13.sp, GlanceTheme.colors.onSurfaceVariant)
             WidgetMoney(formatCents(curve.lastOrNull() ?: 0L), 30, GlanceTheme.colors.onSurface, GlanceModifier.padding(top = 4.dp))
             Spacer(GlanceModifier.height(10.dp))
             Image(
-                ImageProvider(bitmap),
+                ImageProvider(curveBitmap(context, width, height, curve, days)),
                 contentDescription = tr("Curva del gasto del mes", "This month's spending curve"),
                 contentScale = ContentScale.FillBounds,
                 colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
                 modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
             )
         }
+    }
+}
+
+/** La curva en blanco, para teñirla, de [width] × [height] dp. */
+private fun curveBitmap(context: Context, width: Float, height: Float, curve: List<Long>, days: Int): Bitmap {
+    val density = context.resources.displayMetrics.density
+    return createBitmap((width * density).toInt(), (height * density).toInt()).also {
+        ReportImage.drawCurve(Canvas(it), RectF(0f, 0f, it.width.toFloat(), it.height.toFloat()), curve, days, Color.White.toArgb(), strokeWidth = 3f * density)
     }
 }
 

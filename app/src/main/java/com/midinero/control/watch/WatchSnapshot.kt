@@ -18,6 +18,7 @@ import com.midinero.control.link.WatchCategory
 import com.midinero.control.link.WatchMovement
 import com.midinero.control.link.WatchState
 import com.midinero.control.service.PaymentNotificationListener
+import com.midinero.control.ui.theme.NoCategory
 import com.midinero.control.ui.theme.parseHexColor
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
@@ -108,7 +109,7 @@ object WatchSnapshot {
         )
     }
 
-    private fun color(c: Category?) = c?.let { parseHexColor(it.colorHex).toArgb() } ?: 0xFF8A8A93.toInt()
+    private fun color(c: Category?): Int = (c?.let { parseHexColor(it.colorHex) } ?: NoCategory).toArgb()
 
     private fun movement(e: Expense, byId: Map<Long, Category>, today: LocalDate): WatchMovement {
         val c = e.categoryId?.let { byId[it] }

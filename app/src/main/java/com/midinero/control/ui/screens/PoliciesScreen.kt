@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.Policy
@@ -47,6 +47,7 @@ import com.midinero.control.domain.centsToInput
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.formatQuantity
 import com.midinero.control.domain.parseUserAmount
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.theme.AppIcons
@@ -73,7 +74,7 @@ private val longDate get() = Lang.dateFormat("d MMM yyyy")
 
 private fun percentChange(from: Long, to: Long): String {
     val change = (to - from).toDouble() / from * 100
-    return (if (change >= 0) "+" else "−") + formatQuantity(abs(change), 1) + " %"
+    return (if (change >= 0) "+" else "−") + percentLabel(formatQuantity(abs(change), 1))
 }
 
 /** Seguros con su precio, cuánto han subido y el aviso para negociar antes de renovar. */
@@ -172,7 +173,7 @@ private fun PolicyRow(p: Policy, history: List<PolicyPrice>, asset: Vehicle?, on
         title = p.name,
         detail = listOfNotNull(p.company.ifBlank { null }, asset?.name).joinToString(" · ").ifBlank { type.label },
         value = history.lastOrNull()?.let { formatCents(it.amountCents) } ?: "—",
-        valueDetail = change?.let { (if (it > 0) "▲ " else "▼ ") + formatQuantity(abs(it) * 100, 1) + " %" },
+        valueDetail = change?.let { (if (it > 0) "▲ " else "▼ ") + percentLabel(formatQuantity(abs(it) * 100, 1)) },
         onClick = onClick,
     ) { IconBadge(type.icon, asset?.let { itemColor(it.id) } ?: SectionColors.insurance, 44.dp) }
 }
@@ -203,7 +204,7 @@ private fun copy(context: Context, label: String, value: String) {
 }
 
 private fun dial(context: Context, phone: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))) }
+    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, ("tel:" + phone.filter { it.isDigit() || it == '+' }).toUri())) }
 }
 
 /** Apuntar la renovación: el precio nuevo, comparado con el de antes. */

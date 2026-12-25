@@ -42,6 +42,7 @@ import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.label
 import com.midinero.control.domain.lengthInDays
 import com.midinero.control.domain.parseUserAmount
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
@@ -198,7 +199,7 @@ private fun BudgetTile(month: YearMonth, spentCents: Long, budgetCents: Long, ca
         Spacer(Modifier.height(30.dp))
         FitText(formatCents(spentCents), MaterialTheme.typography.displaySmall.merge(HeroMoneyStyle))
         Text(
-            tr("de ${formatCents(pace.limitCents)}", "of ${formatCents(pace.limitCents)}") + " · ${(pace.ratio * 100).toInt()} %",
+            tr("de ${formatCents(pace.limitCents)}", "of ${formatCents(pace.limitCents)}") + " · ${percentLabel((pace.ratio * 100).toInt())}",
             style = MaterialTheme.typography.titleSmall,
         )
         Text(

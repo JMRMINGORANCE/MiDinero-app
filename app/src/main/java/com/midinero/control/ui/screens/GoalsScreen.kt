@@ -36,6 +36,7 @@ import com.midinero.control.domain.centsToInput
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.parseUserAmount
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.GoalWithProgress
@@ -82,7 +83,7 @@ fun GoalsScreen(onBack: () -> Unit, vm: GoalsViewModel = viewModel()) {
                 TileGroup {
                     HeroTile(tr("Ahorrado en tus metas", "Saved in your goals"), saved, Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         Text(
-                            tr("de ${formatCents(target)}", "of ${formatCents(target)}") + if (target > 0) " · ${saved * 100 / target} %" else "",
+                            tr("de ${formatCents(target)}", "of ${formatCents(target)}") + if (target > 0) " · ${percentLabel(saved * 100 / target)}" else "",
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -145,7 +146,7 @@ private fun GoalTile(g: GoalWithProgress, onContribute: () -> Unit, onEdit: () -
         Text(g.goal.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         AnimatedMoney(p.savedCents, MaterialTheme.typography.displaySmall.merge(HeroMoneyStyle))
         Text(
-            tr("de ${formatCents(p.targetCents)}", "of ${formatCents(p.targetCents)}") + " · ${(p.ratio * 100).toInt().coerceAtMost(999)} %",
+            tr("de ${formatCents(p.targetCents)}", "of ${formatCents(p.targetCents)}") + " · ${percentLabel((p.ratio * 100).toInt().coerceAtMost(999))}",
             style = MaterialTheme.typography.titleSmall,
         )
         Text(

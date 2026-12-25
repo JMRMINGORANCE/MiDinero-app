@@ -10,6 +10,7 @@ android {
     namespace = "com.midinero.control.wear"
     compileSdk = 36
     sourceSets["main"].java.srcDir("../shared/src/main/java")
+    sourceSets["main"].assets.srcDir("../shared/src/main/assets")
 
     defaultConfig {
         applicationId = "com.midinero.control"
@@ -59,6 +60,8 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.all {
             it.environment("SCREENSHOTS", System.getenv("SCREENSHOTS") ?: "")
+            // La hora curva de arriba se pinta con una librería nativa que mira dentro de los buffers de Java
+            it.jvmArgs("--add-opens=java.base/java.nio=ALL-UNNAMED")
         }
     }
 }
@@ -70,7 +73,6 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.wear.compose:compose-material:1.6.2")
     implementation("androidx.wear.compose:compose-foundation:1.6.2")
@@ -83,6 +85,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+    // Solo para los tests (necesita sus recursos en la variante): pinta las tarjetas como lo hace el reloj
+    debugImplementation("androidx.wear.tiles:tiles-renderer:1.6.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")

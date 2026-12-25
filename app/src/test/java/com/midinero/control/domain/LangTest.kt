@@ -49,7 +49,7 @@ class LangTest {
     fun `resumen y csv en ingles`() {
         val text = MonthReport.text("September 2026", 90_000, 150_000, 100_000, listOf("Groceries" to 30_000L), 120_000)
         assertTrue(text.startsWith("My spending for September 2026"))
-        assertTrue(text.contains("10 % less than the previous month"))
+        assertTrue(text.contains("10% less than the previous month"))
         val csv = CsvExport.build(listOf(Expense(amountCents = 123456, merchant = "Shop, Ltd", timestamp = 0)), emptyList())
         val lines = csv.removePrefix(CsvExport.BOM).trimEnd().split("\r\n")
         assertTrue(lines[0].startsWith("Date,Time,Type,Amount,Merchant"))

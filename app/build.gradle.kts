@@ -8,6 +8,7 @@ plugins {
 
 android {
     sourceSets["main"].java.srcDir("../shared/src/main/java")
+    sourceSets["main"].assets.srcDir("../shared/src/main/assets")
     namespace = "com.midinero.control"
     compileSdk = 36
 

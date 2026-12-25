@@ -37,6 +37,7 @@ import com.midinero.control.data.Profiles
 import com.midinero.control.data.UnrecognizedNotification
 import com.midinero.control.domain.Currencies
 import com.midinero.control.domain.PaymentApps
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.ui.AppLock
@@ -199,7 +200,7 @@ internal fun NoticesSection(vm: MainViewModel) {
             Text(tr("Avisos de límites", "Limit alerts"), style = MaterialTheme.typography.titleSmall)
             SettingText(tr("Además de al pasarte, MiDinero puede avisarte antes, al llegar a este porcentaje del límite:", "Besides when you go over, MiDinero can warn you earlier, when you reach this percentage of the limit:"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                listOf(0 to tr("Solo al pasarme", "Only when I go over"), 50 to "50 %", 80 to "80 %", 90 to "90 %").forEach { (value, label) ->
+                listOf(0 to tr("Solo al pasarme", "Only when I go over"), 50 to percentLabel(50), 80 to percentLabel(80), 90 to percentLabel(90)).forEach { (value, label) ->
                     AppChip(selected = threshold == value, onClick = { vm.prefs.alertThreshold = value }, label = { Text(label, maxLines = 1) })
                 }
             }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las ondas del azulejo, en la esquina de la tarjeta de hoy -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,0A120,120 0,0 0,120 120L120,90A90,90 0,0 1,30,0ZM60,0A60,60 0,0 0,120 60L120,30A30,30 0,0 1,90,0Z" />
+</vector>

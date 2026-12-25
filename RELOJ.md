@@ -5,13 +5,15 @@ Es la compañera de la app del móvil: los gastos se guardan en el móvil y el r
 
 ## Qué hace
 
-- **Esfera de MiDinero**: lo que puedes gastar hoy en grande, el anillo del presupuesto del mes (lima si vas bien,
-  ámbar si vas por delante del ritmo, rojo si te pasas) y lo gastado frente al presupuesto.
+- **Pantalla de MiDinero**: lo que puedes gastar hoy en grande y, debajo, el mes: una franja que se llena con lo gastado
+  del presupuesto (azul si vas bien, ámbar si vas por delante del ritmo, roja si te pasas) con una marca donde tocaría
+  ir hoy. Si te pasas del día, la parte de arriba se pone coral.
 - Gira el bisel o desliza hacia arriba: comparación con el mes anterior, curva del mes, últimos movimientos y
   gasto por categoría con su límite.
 - **Botón +**: teclado numérico (mantén pulsado ⌫ para borrar todo), eliges la categoría y listo. Si el móvil no
-  está cerca, se queda «Enviando al móvil…» y se guarda en cuanto conecten. Cada apunte se guarda una sola vez.
-- **Tarjeta (tile)**: mantén pulsada la esfera del reloj o desliza a la derecha → añadir tarjeta → «MiDinero · hoy».
+  está cerca, se queda «Enviando…» y se guarda en cuanto conecten. Cada apunte se guarda una sola vez.
+- **Tarjetas (tiles)**: mantén pulsada la esfera del reloj o desliza a la derecha → añadir tarjeta → «MiDinero · hoy»
+  o «MiDinero · semana».
 - **Complicación**: al editar una esfera, elige MiDinero → «Hoy puedes gastar» (texto corto o anillo).
 - **Pagos del reloj (opcional)**: con acceso a notificaciones, los pagos con Google Wallet o Samsung Wallet hechos
   con el reloj se apuntan solos en el móvil. Si el banco también avisa en el móvil, no se duplica.

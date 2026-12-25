@@ -48,7 +48,7 @@ private val topicsEs = listOf(
     Topic(
         "Organizar tu dinero",
         "¿Puedo crear mis propias categorías?" to
-            "Sí. Al apuntar o editar un movimiento (también al tocar uno sin categoría), un cargo fijo o una regla, toca «+ Nueva» junto a las categorías: eliges nombre, icono y color y queda " +
+            "Sí. Al apuntar o editar un movimiento (también al tocar uno sin categoría), un cargo fijo o una regla, toca «Nueva» junto a las categorías: eliges nombre, icono y color y queda " +
                 "elegida. En Más → Categorías puedes editarlas, ordenarlas, ocultarlas o borrarlas (pasando sus movimientos a otra).",
         "¿Qué diferencia hay entre límite y presupuesto?" to
             "El presupuesto es lo máximo para todo el mes. Los límites son por categoría (restaurantes, ocio...). Puedes usar uno, " +
@@ -57,7 +57,7 @@ private val topicsEs = listOf(
             "En Ajustes → Privacidad y aspecto → «Mi mes empieza el día», elige el día que cobras. Los meses irán de nómina a nómina.",
         "¿Para qué sirven los viajes y eventos?" to
             "Para saber cuánto te cuesta algo que no encaja en un mes: unas vacaciones, una boda, la reforma de casa. " +
-                "Crea uno en Inicio › Viajes y eventos con sus fechas y, si quieres, un presupuesto. Lo que apuntes esos días " +
+                "Crea uno en Más → Viajes y eventos con sus fechas y, si quieres, un presupuesto. Lo que apuntes esos días " +
                 "(también lo detectado de Google Wallet) se asigna solo, y te avisamos al llegar al 80 % y al 100 %. " +
                 "Los gastos siguen contando en su mes y su categoría como siempre.",
     ),
@@ -112,7 +112,7 @@ private val topicsEn = listOf(
     Topic(
         "Organising your money",
         "Can I create my own categories?" to
-            "Yes. When adding or editing a transaction (including tapping an uncategorised one), a recurring charge or a rule, tap “+ New” next to the categories: pick a name, icon and colour and it's " +
+            "Yes. When adding or editing a transaction (including tapping an uncategorised one), a recurring charge or a rule, tap “New” next to the categories: pick a name, icon and colour and it's " +
                 "selected straight away. In More → Categories you can edit, reorder, hide or delete them (moving their " +
                 "transactions to another category).",
         "What's the difference between a limit and a budget?" to
@@ -122,8 +122,8 @@ private val topicsEn = listOf(
             "In Settings → Privacy and appearance → “My month starts on day”, choose the day you're paid. Your months will run from payday to payday.",
         "What are trips and events for?" to
             "To know how much something that doesn't fit in a month costs you: a holiday, a wedding, a home renovation. " +
-                "Create one in Home › Trips and events with its dates and, if you like, a budget. What you log on those days " +
-                "(including what's detected from Google Wallet) is assigned automatically, and we warn you at 80 % and 100 %. " +
+                "Create one in More → Trips and events with its dates and, if you like, a budget. What you log on those days " +
+                "(including what's detected from Google Wallet) is assigned automatically, and we warn you at 80% and 100%. " +
                 "Expenses still count in their month and category as usual.",
     ),
     Topic(

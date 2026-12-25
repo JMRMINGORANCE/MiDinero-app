@@ -25,6 +25,7 @@ import com.midinero.control.domain.CompareRow
 import com.midinero.control.domain.DateRange
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.formatQuantity
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.theme.Grout
@@ -177,6 +178,6 @@ private fun changeLabel(a: Long, b: Long): String = when {
     b == 0L -> tr("nuevo", "new")
     else -> {
         val pct = (a - b).toDouble() / b * 100
-        (if (pct > 0) "+" else if (pct < 0) "−" else "") + formatQuantity(abs(pct), 0) + " %"
+        (if (pct > 0) "+" else if (pct < 0) "−" else "") + percentLabel(formatQuantity(abs(pct), 0))
     }
 }

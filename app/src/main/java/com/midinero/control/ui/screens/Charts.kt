@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.midinero.control.domain.TileScale
 import com.midinero.control.domain.amountsHidden
+import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.shortMoney
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.theme.Grout
@@ -216,7 +217,7 @@ fun ShareBar(segments: List<ShareSegment>, modifier: Modifier = Modifier, height
             .fillMaxWidth()
             .height(height)
             .clip(MaterialTheme.shapes.extraSmall)
-            .semantics { contentDescription = segments.joinToString { "${it.label} ${it.value * 100 / total} %" } },
+            .semantics { contentDescription = segments.joinToString { "${it.label} ${percentLabel(it.value * 100 / total)}" } },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         segments.filter { it.value > 0 }.forEach { seg ->

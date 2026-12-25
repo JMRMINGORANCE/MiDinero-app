@@ -111,5 +111,5 @@ object PrivateShare {
     fun percent(spentCents: Long, budgetCents: Long): Int? =
         if (budgetCents <= 0) null else (spentCents * 100 / budgetCents).toInt().coerceAtLeast(0)
 
-    fun label(spentCents: Long, budgetCents: Long): String? = percent(spentCents, budgetCents)?.let { "$it %" }
+    fun label(spentCents: Long, budgetCents: Long): String? = percent(spentCents, budgetCents)?.let { percentLabel(it) }
 }

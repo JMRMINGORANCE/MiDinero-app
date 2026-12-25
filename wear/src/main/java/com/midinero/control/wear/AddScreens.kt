@@ -5,25 +5,25 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,14 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,13 +49,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.itemsIndexed
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import com.midinero.control.link.WatchCategory
+import com.midinero.control.ui.theme.drawCoin
+import com.midinero.control.ui.theme.motifFor
+import com.midinero.control.ui.theme.tileMotif
 import kotlinx.coroutines.delay
 
 /** Lo tecleado («12,5») a céntimos. */
@@ -90,142 +91,139 @@ fun typedLabel(typed: String, english: Boolean = WatchStore.english): String {
     return if (first) "$symbol$number" else "$number $symbol"
 }
 
-/** Teclado numérico pensado para la pantalla redonda. */
+/**
+ * Teclado numérico que llena la pantalla: las teclas son teselas que corta el borde del reloj, y la de seguir, una
+ * columna a la derecha, como el «=» de una calculadora.
+ */
 @Composable
 fun AmountScreen(onNext: (Long) -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
     val view = LocalView.current
     val cents = typedToCents(typed)
-    fun tap() = view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-    val keyW = 52.dp.s()
-    val keyH = 27.dp.s()
-    Column(
-        Modifier.fillMaxSize().background(W.Black).padding(top = 18.dp.s()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.height(30.dp.s()), contentAlignment = Alignment.Center) {
-            val text = typedLabel(typed)
-            Text(
-                text,
-                style = money((if (text.length > 9) 20.sp else 25.sp) * scale(), if (cents > 0) W.Lime else W.Faint),
-                maxLines = 1,
-            )
+    fun type(next: String) {
+        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        typed = next
+    }
+    val joined = Arrangement.spacedBy(Grout)
+    Column(Modifier.fillMaxSize().background(W.Black).clip(screenShape()), verticalArrangement = joined) {
+        Box(Modifier.fillMaxWidth().weight(50f).padding(start = 48.dp.s(), end = 48.dp.s(), bottom = 3.dp.s()), contentAlignment = Alignment.BottomCenter) {
+            FitText(typedLabel(typed), title(29.sp.s(), if (cents > 0) W.Text else W.Soft, FontWeight.ExtraBold), min = 14.sp)
         }
-        Spacer(Modifier.height(3.dp))
-        val rows = listOf("123", "456", "789", if (WatchStore.english) ".0<" else ",0<")
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(vertical = 1.5.dp)) {
-                row.forEach { k ->
-                    when (k) {
-                        '<' -> Key(keyW, keyH, tr("Borrar", "Delete"), W.Ink, onLongClick = { tap(); typed = "" }, onClick = { tap(); typed = typed.dropLast(1) }) {
-                            BackspaceGlyph(Modifier.size(18.dp))
-                        }
-                        ',', '.' -> Key(keyW, keyH, tr("Coma", "Decimal point"), W.Ink, onClick = { tap(); typed = typeKey(typed, '.') }) {
-                            Text(k.toString(), style = money(18.sp, W.White, FontWeight.Bold))
-                        }
-                        else -> Key(keyW, keyH, k.toString(), W.Card, onClick = { tap(); typed = typeKey(typed, k) }) {
-                            Text(k.toString(), style = money(17.sp * scale(), W.White, FontWeight.SemiBold))
-                        }
+        Row(Modifier.fillMaxWidth().weight(126f), horizontalArrangement = joined) {
+            Column(Modifier.weight(174f), verticalArrangement = joined) {
+                listOf("123", "456", "789").forEach { row ->
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = joined) {
+                        row.forEachIndexed { i, digit -> Key(digit.toString(), start = if (i == 0) 9.dp.s() else 0.dp) { type(typeKey(typed, digit)) } }
                     }
                 }
             }
+            val ready = cents > 0
+            Box(
+                Modifier.weight(51f).fillMaxHeight().clip(RoundedCornerShape(TileInner)).background(if (ready) W.Action else W.Tile)
+                    .clickable(enabled = ready, role = Role.Button) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM); onNext(cents) }
+                    .semantics { contentDescription = tr("Siguiente: elegir categoría", "Next: choose category") },
+                contentAlignment = Alignment.Center,
+            ) { Icon(WatchIcons.Check, contentDescription = null, tint = if (ready) W.OnAction else W.Soft, modifier = Modifier.padding(end = 4.dp.s()).size(26.dp.s())) }
         }
-        Spacer(Modifier.height(5.dp))
-        val enabled = cents > 0
-        Box(
-            Modifier.width(84.dp.s()).height(34.dp.s()).clip(RoundedCornerShape(50))
-                .background(if (enabled) W.Lime else W.CardHigh)
-                .clickable(enabled = enabled) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM); onNext(cents) }
-                .semantics { contentDescription = tr("Siguiente: elegir categoría", "Next: choose category") },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = if (enabled) W.OnLime else W.Faint, modifier = Modifier.size(22.dp))
+        // Abajo la pantalla se estrecha: tres teclas centradas en lo que queda a la vista
+        Row(Modifier.fillMaxWidth().weight(41f), horizontalArrangement = joined) {
+            val point = if (WatchStore.english) "." else ","
+            Key(point, description = tr("Coma", "Decimal point"), color = W.TileHigh, weight = 84f, start = 42.dp.s(), bottom = 5.dp.s()) { type(typeKey(typed, '.')) }
+            Key("0", weight = 57f, bottom = 5.dp.s()) { type(typeKey(typed, '0')) }
+            Key("", description = tr("Borrar", "Delete"), color = W.TileHigh, weight = 84f, end = 40.dp.s(), bottom = 5.dp.s(), onLongClick = { type("") }) { type(typed.dropLast(1)) }
         }
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+/** Una tecla. [start], [end] y [bottom] compensan lo que corta el borde redondo; sin [text] es la de borrar. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Key(
-    width: Dp,
-    height: Dp,
-    description: String,
-    background: Color,
+private fun RowScope.Key(
+    text: String,
+    description: String = text,
+    color: Color = W.Tile,
+    weight: Float = 1f,
+    start: Dp = 0.dp,
+    end: Dp = 0.dp,
+    bottom: Dp = 0.dp,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
-    content: @Composable () -> Unit,
 ) {
     Box(
-        Modifier.width(width).height(height).clip(RoundedCornerShape(50)).background(background)
-            .combinedClickable(onLongClick = onLongClick, onClick = onClick)
-            .semantics { contentDescription = description },
+        Modifier.weight(weight).fillMaxHeight().clip(RoundedCornerShape(TileInner)).background(color)
+            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(start = start, end = end, bottom = bottom),
         contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-/** Icono de borrar dibujado a mano (las fuentes del reloj no siempre traen «⌫»). */
-@Composable
-private fun BackspaceGlyph(modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val outline = Path().apply {
-            moveTo(w * 0.32f, h * 0.2f); lineTo(w * 0.92f, h * 0.2f); lineTo(w * 0.92f, h * 0.8f)
-            lineTo(w * 0.32f, h * 0.8f); lineTo(w * 0.06f, h * 0.5f); close()
-        }
-        drawPath(outline, W.White, style = stroke)
-        drawLine(W.White, Offset(w * 0.5f, h * 0.38f), Offset(w * 0.74f, h * 0.62f), stroke.width, StrokeCap.Round)
-        drawLine(W.White, Offset(w * 0.74f, h * 0.38f), Offset(w * 0.5f, h * 0.62f), stroke.width, StrokeCap.Round)
+    ) {
+        if (text.isEmpty()) Icon(WatchIcons.Backspace, contentDescription = null, tint = W.Text, modifier = Modifier.size(20.dp.s()))
+        else Text(text, style = title(21.sp.s()), maxLines = 1)
     }
 }
 
-/** Elegir en qué ha sido el gasto: las categorías más usadas primero. */
+/** Elegir en qué ha sido el gasto: un mosaico con las categorías más usadas primero. */
 @Composable
 fun CategoryScreen(amountCents: Long, categories: List<WatchCategory>, note: String = "", onPick: (WatchCategory?) -> Unit) {
     val listState = rememberScalingLazyListState()
+    val rows = categories.chunked(2)
     Scaffold(positionIndicator = { PositionIndicator(scalingLazyListState = listState) }) {
         ScalingLazyColumn(
             modifier = Modifier.fillMaxSize().background(W.Black),
             state = listState,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(Grout),
         ) {
             item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    Text(formatMoney(amountCents), style = money(22.sp, W.Lime))
-                    if (note.isNotBlank()) Text("«$note»", style = label(12.sp, W.White, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(tr("¿En qué ha sido?", "What was it for?"), style = label(12.sp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)) {
+                    Text(styledMoney(formatMoney(amountCents)), style = title(28.sp, weight = FontWeight.ExtraBold), maxLines = 1)
+                    if (note.isNotBlank()) Text("«$note»", style = label(13.sp, W.Text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("¿En qué ha sido?", "What was it for?"), style = label(13.sp))
                 }
             }
-            items(categories) { c -> CategoryChip(c.emoji, c.name, Color(c.color)) { onPick(c) } }
+            itemsIndexed(rows) { i, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Grout)) {
+                    row.forEachIndexed { j, c ->
+                        val top = if (i == 0) TileOuter else TileInner
+                        PickTile(c, RoundedCornerShape(topStart = if (j == 0) top else TileInner, topEnd = if (j == row.lastIndex) top else TileInner, bottomStart = TileInner, bottomEnd = TileInner)) { onPick(c) }
+                    }
+                }
+            }
             item {
-                CategoryChip("❔", if (note.isNotBlank()) tr("Que la elija el móvil", "Let the phone choose") else tr("Sin categoría", "No category"), W.Faint) { onPick(null) }
+                Box(
+                    Modifier.fillMaxWidth().clip(rowShape(if (rows.isEmpty()) 0 else 1, if (rows.isEmpty()) 1 else 2)).background(W.TileHigh)
+                        .clickable(role = Role.Button) { onPick(null) }.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (note.isNotBlank()) tr("Que la elija el móvil", "Let the phone choose") else tr("Sin categoría", "No category"),
+                        style = label(14.sp, W.Text, FontWeight.SemiBold), textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CategoryChip(emoji: String, name: String, color: Color, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(W.Card).clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun RowScope.PickTile(category: WatchCategory, shape: Shape, onClick: () -> Unit) {
+    val tone = tone(category.color)
+    Column(
+        Modifier.weight(1f).clip(shape).background(tone.container).tileMotif(motifFor(category.emoji), tone.motif, share = 0.8f)
+            .clickable(role = Role.Button, onClick = onClick).padding(start = 11.dp, end = 8.dp, top = 9.dp, bottom = 8.dp),
     ) {
-        EmojiDot(emoji, color, 32.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(name, style = label(14.sp, W.White, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(category.emoji, fontSize = 20.sp)
+        Spacer(Modifier.height(5.dp))
+        FitText(category.name, label(13.sp, tone.content, FontWeight.Bold), Modifier.fillMaxWidth(), align = TextAlign.Start)
     }
 }
 
-/** Confirmación: un círculo lima con el visto que «salta» y vuelta a la esfera. */
+/** Confirmación: la pieza que faltaba gira hasta encajar, la moneda se completa y se vuelve a la esfera. */
 @Composable
 fun DoneScreen(amountCents: Long, category: String, onDone: () -> Unit) {
-    val pop = remember { Animatable(0.4f) }
+    val turn = remember { Animatable(180f) }
     LaunchedEffect(Unit) {
-        pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
-        delay(900)
+        turn.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow))
+        delay(800)
         onDone()
     }
     Column(
@@ -233,26 +231,13 @@ fun DoneScreen(amountCents: Long, category: String, onDone: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(64.dp).scale(pop.value).clip(CircleShape).background(W.Lime), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = W.OnLime, modifier = Modifier.size(38.dp))
+        Canvas(Modifier.size(66.dp.s()).graphicsLayer { val pop = 0.86f + 0.14f * (1f - turn.value / 180f); scaleX = pop; scaleY = pop }) {
+            drawCoin(Offset.Zero, size.width, turn = turn.value)
         }
         Spacer(Modifier.height(10.dp))
-        Text(formatMoney(amountCents), style = money(20.sp, W.White))
-        Text(category, style = label(12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(4.dp))
-        Text(tr("Apuntado · se guarda en el móvil", "Saved · it goes to your phone"), style = label(10.sp, W.Faint), textAlign = TextAlign.Center)
-    }
-}
-
-/** Micrófono dibujado a mano (los iconos básicos no lo traen). */
-@Composable
-fun MicGlyph(color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = Stroke(w * 0.1f, cap = StrokeCap.Round)
-        drawRoundRect(color, Offset(w * 0.36f, h * 0.08f), androidx.compose.ui.geometry.Size(w * 0.28f, h * 0.5f), androidx.compose.ui.geometry.CornerRadius(w * 0.14f))
-        drawArc(color, 0f, 180f, false, Offset(w * 0.22f, h * 0.24f), androidx.compose.ui.geometry.Size(w * 0.56f, h * 0.5f), style = stroke)
-        drawLine(color, Offset(w * 0.5f, h * 0.74f), Offset(w * 0.5f, h * 0.9f), stroke.width, StrokeCap.Round)
+        Text(tr("Apuntado", "Saved"), style = title(16.sp, W.Ok))
+        Text(styledMoney(formatMoney(amountCents)), style = title(30.sp, weight = FontWeight.ExtraBold), maxLines = 1)
+        Text(category, style = label(14.sp, W.Text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tr("Se guarda en el móvil", "It goes to your phone"), style = label(12.sp), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
     }
 }

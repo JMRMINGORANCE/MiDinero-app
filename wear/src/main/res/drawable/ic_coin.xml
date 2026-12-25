@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generado con tools/brand/brand.py -->
+<!-- La moneda de la marca en las tarjetas del reloj, sobre negro -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22.56,22.56L0,22.56A22.56,22.56 0,0 1,22.56,0Z" />
+    <path
+        android:fillColor="#FFC94A"
+        android:pathData="M25.44,22.56L25.44,0A22.56,22.56 0,0 1,48,22.56Z" />
+    <path
+        android:fillColor="#9FE8C6"
+        android:pathData="M22.56,25.44L22.56,48A22.56,22.56 0,0 1,0,25.44Z" />
+    <path
+        android:fillColor="#BFD3FF"
+        android:pathData="M48,48L25.44,48A22.56,22.56 0,0 1,48,25.44Z" />
+</vector>

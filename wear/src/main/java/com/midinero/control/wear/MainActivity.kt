@@ -13,11 +13,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
+import com.midinero.control.ui.theme.NoCategory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -123,7 +125,7 @@ fun WatchAppUi(openAdd: Boolean, onOpened: () -> Unit) {
             CategoryScreen(amount, state.quick, note) { c ->
                 WatchSync.add(
                     context.applicationContext, amount, c?.id, c?.emoji.orEmpty(),
-                    c?.name ?: tr("Gasto desde el reloj", "Expense from watch"), c?.color ?: 0xFF8A8A93.toInt(), note,
+                    c?.name ?: tr("Gasto desde el reloj", "Expense from watch"), c?.color ?: NoCategory.toArgb(), note,
                 )
                 picked = listOfNotNull(note.takeIf { it.isNotBlank() }, c?.let { "${it.emoji} ${it.name}" }).joinToString(" · ")
                     .ifBlank { tr("Sin categoría", "No category") }

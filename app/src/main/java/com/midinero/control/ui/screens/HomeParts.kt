@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,16 +42,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.midinero.control.data.Category
-import com.midinero.control.data.Expense
 import com.midinero.control.data.Profiles
 import com.midinero.control.domain.Lang
-import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
-import com.midinero.control.domain.periodOf
-import com.midinero.control.domain.signedAmount
 import com.midinero.control.domain.tr
-import com.midinero.control.ui.ExtrasViewModel
 import com.midinero.control.ui.PrivacyState
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.BudgetColors

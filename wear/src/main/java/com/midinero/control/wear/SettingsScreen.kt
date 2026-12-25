@@ -1,5 +1,6 @@
 package com.midinero.control.wear
 
+import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -12,10 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,14 +26,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.PositionIndicator
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
@@ -45,7 +52,7 @@ fun SettingsScreen(state: WatchState, initiallyEnabled: Boolean, now: Long, onSy
     var noPermissionScreen by remember { mutableStateOf(false) }
     // Se vuelve a mirar al volver de Ajustes del reloj
     var listenerEnabled by remember { mutableStateOf(initiallyEnabled) }
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         listenerEnabled = WatchPaymentListener.isEnabled(context)
         WatchSync.publishInfo(context)
     }
@@ -56,20 +63,22 @@ fun SettingsScreen(state: WatchState, initiallyEnabled: Boolean, now: Long, onSy
         ScalingLazyColumn(
             modifier = Modifier.fillMaxSize().background(W.Black),
             state = listState,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 26.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(Grout),
         ) {
-            item { Text(tr("Ajustes", "Settings"), style = label(15.sp, W.White, FontWeight.Bold)) }
+            item { Text(tr("Ajustes", "Settings"), style = title(20.sp, weight = FontWeight.ExtraBold), modifier = Modifier.padding(bottom = 6.dp).semantics { heading() }) }
             item {
                 SettingRow(
+                    WatchIcons.Pay,
                     tr("Pagos del reloj", "Watch payments"),
                     if (listenerEnabled) tr("Activado", "On") else tr("Desactivado", "Off"),
-                    if (listenerEnabled) W.Lime else W.Faint,
+                    rowShape(0, 2),
+                    on = listenerEnabled,
                 ) {
                     if (!listenerEnabled) {
                         // Primero la pantalla del permiso de esta app; luego la lista general. Los Galaxy Watch no traen
                         // ninguna de las dos: entonces se explica la alternativa.
-                        val component = android.content.ComponentName(context, WatchPaymentListener::class.java).flattenToString()
+                        val component = ComponentName(context, WatchPaymentListener::class.java).flattenToString()
                         val candidates = listOf(
                             Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
                                 .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component),
@@ -84,60 +93,60 @@ fun SettingsScreen(state: WatchState, initiallyEnabled: Boolean, now: Long, onSy
                 }
             }
             item {
-                Text(
+                Note(
                     tr(
                         "Con acceso a notificaciones, los pagos con Google Wallet o Samsung Wallet del reloj se apuntan solos en el móvil, sin duplicarse con los avisos del banco. Las recargas de Revolut no cuentan.",
                         "With notification access, Google Wallet or Samsung Wallet payments made on the watch are added on your phone automatically, without duplicating your bank's alerts. Revolut top-ups are ignored.",
                     ),
-                    style = label(11.sp, W.Soft, FontWeight.Normal), textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 22.dp),
+                    rowShape(1, 2),
                 )
             }
             if (state.detection.not() && !state.isEmpty) item {
-                Text(
-                    tr("Activa también la detección de pagos en la app del móvil.", "Also turn on payment detection in the phone app."),
-                    style = label(11.sp, W.Amber, FontWeight.Normal), textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 22.dp),
-                )
+                Note(tr("Activa también la detección de pagos en la app del móvil.", "Also turn on payment detection in the phone app."), title = tr("Falta un paso", "One more step"))
             }
             if (noPermissionScreen || !listenerEnabled) item {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(18.dp)).background(W.Ink).padding(12.dp),
-                ) {
-                    Text(
-                        tr("Este reloj no muestra el permiso", "This watch doesn't show the permission"),
-                        style = label(12.sp, W.Amber, FontWeight.SemiBold),
-                    )
-                    Text(
-                        tr(
-                            "Los Galaxy Watch no tienen la pantalla de acceso a notificaciones. En la app del móvil, Ajustes → Reloj → «Pagos del reloj» tienes los pasos para activarlo una sola vez.",
-                            "Galaxy Watches have no notification access screen. In the phone app, Settings → Watch → “Watch payments” shows the steps to turn it on once.",
-                        ),
-                        style = label(10.sp, W.Soft, FontWeight.Normal),
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
+                Note(
+                    tr(
+                        "Los Galaxy Watch no tienen la pantalla de acceso a notificaciones. En la app del móvil, Ajustes → Reloj → «Pagos del reloj» tienes los pasos para activarlo una sola vez.",
+                        "Galaxy Watches have no notification access screen. In the phone app, Settings → Watch → “Watch payments” shows the steps to turn it on once.",
+                    ),
+                    title = tr("¿El reloj no muestra el permiso?", "Watch doesn't show the permission?"),
+                )
             }
-            item { SettingRow(tr("Sincronizar ahora", "Sync now"), updatedLabel(state.updated, now), W.Faint, onSync) }
-            item {
-                Text("MiDinero $version", style = label(10.sp, W.Faint), modifier = Modifier.padding(top = 6.dp))
-            }
+            item { Box(Modifier.padding(top = 5.dp)) { SettingRow(WatchIcons.Sync, tr("Sincronizar ahora", "Sync now"), updatedLabel(state.updated, now), rowShape(0, 1), onClick = onSync) } }
+            item { Text("MiDinero $version", style = label(12.sp), modifier = Modifier.padding(top = 8.dp)) }
         }
     }
 }
 
+/** Un ajuste. [on] null si no es algo que esté activado o no. */
 @Composable
-private fun SettingRow(title: String, value: String, dot: Color, onClick: () -> Unit) {
+private fun SettingRow(icon: ImageVector, title: String, value: String, shape: Shape, on: Boolean? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(W.Card).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(shape).background(W.Tile).clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp)
+            .padding(start = 11.dp, end = 14.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = label(13.sp, W.White, FontWeight.SemiBold))
-            Text(value, style = label(11.sp, W.Soft, FontWeight.Normal))
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(W.Accent), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = W.OnAccent, modifier = Modifier.size(19.dp))
         }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = label(14.sp, W.Text, FontWeight.Bold))
+            Text(value, style = label(12.sp, if (on == true) W.Ok else W.Soft, FontWeight.SemiBold))
+        }
+        if (on == true) Icon(WatchIcons.Check, contentDescription = null, tint = W.Ok, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Una explicación; con [title], es algo que hay que hacer. */
+@Composable
+private fun Note(text: String, shape: Shape? = null, title: String? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = if (shape == null) 5.dp else 0.dp).clip(shape ?: rowShape(0, 1))
+            .background(if (title != null) W.WarningWash.copy(alpha = 0.6f) else W.Tile).padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        if (title != null) Text(title, style = label(13.sp, W.Warning, FontWeight.Bold), modifier = Modifier.padding(bottom = 3.dp))
+        Text(text, style = label(12.5.sp, if (title != null) W.Text else W.Soft))
     }
 }

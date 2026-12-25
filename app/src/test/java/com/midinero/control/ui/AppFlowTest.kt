@@ -1,24 +1,26 @@
 package com.midinero.control.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.printToString
 import com.midinero.control.TestApp
-import androidx.compose.ui.semantics.getOrNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -155,7 +157,8 @@ class AppFlowTest {
         // y existe con cualquier fecha (las categorías del mes dependen del día en que se ejecute)
         // El aviso de ejemplo sale antes de que terminen de guardarse todos los gastos: se espera a que estén
         compose.waitUntil(10_000) { runCatching { homeList.performScrollToNode(hasText("Ver todos") and hasClickAction()) }.isSuccess }
-        compose.onAllNodes(hasText("Ver todos") and hasClickAction()).onFirst().performClick()
+        // La acción y no un toque: tras desplazar, puede quedar bajo la barra flotante
+        compose.onAllNodes(hasText("Ver todos") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         see(movementsScreen, 5_000)
         fun tapTabOnce(label: String) {
             compose.onAllNodes(hasText(label) and hasClickAction()).onFirst().performClick()

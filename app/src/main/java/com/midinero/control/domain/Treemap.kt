@@ -59,14 +59,14 @@ object Treemap {
     /**
      * Mosaico de un mes: [values] sin ordenar. Todas las piezas se pueden tocar (al menos [minSide] de lado): las muy
      * pequeñas se dibujan un poco más grandes de lo que les toca, aunque su cifra es la real, y las que ni así caben
-     * se juntan en «el resto», que va siempre al final.
+     * se juntan en «el resto», que va siempre al final. Las juntas que casi coinciden se alinean (ver [align]).
      */
     fun mosaic(values: List<Long>, width: Float, height: Float, minSide: Float, maxPieces: Int = 9): List<MosaicPiece> {
         val sorted = values.withIndex().filter { it.value > 0 }.sortedByDescending { it.value }
         val total = sorted.sumOf { it.value }
         var pieces = emptyList<MosaicPiece>()
         for (keep in minOf(sorted.size, maxPieces) downTo 1) for (floor in FLOORS) {
-            pieces = layOut(sorted, keep, total * floor, width, height)
+            pieces = align(layOut(sorted, keep, total * floor, width, height), within = minSide / 8)
             if (pieces.none { it.rect.width < minSide || it.rect.height < minSide }) return pieces
         }
         return pieces
@@ -85,6 +85,35 @@ object Treemap {
                 else -> MosaicPiece(null, restValue, r)
             }
         }
+    }
+
+    /**
+     * Lleva al mismo sitio las juntas que casi coinciden (a [within] o menos): dos piezas vecinas de tamaño parecido quedan
+     * alineadas en vez de parecer un descuadre, y sus áreas apenas cambian.
+     */
+    private fun align(pieces: List<MosaicPiece>, within: Float): List<MosaicPiece> {
+        if (pieces.size < 3) return pieces
+        val x = joints(pieces.flatMap { listOf(it.rect.x, it.rect.right) }, within)
+        val y = joints(pieces.flatMap { listOf(it.rect.y, it.rect.bottom) }, within)
+        return pieces.map { p ->
+            val (left, top) = x(p.rect.x) to y(p.rect.y)
+            p.copy(rect = TileRect(left, top, x(p.rect.right) - left, y(p.rect.bottom) - top))
+        }
+    }
+
+    /** Dónde va cada junta de [edges] tras unir las vecinas, de la pareja más próxima a la más lejana. Los bordes no se mueven. */
+    private fun joints(edges: List<Float>, within: Float): (Float) -> Float {
+        val (first, last) = edges.min() to edges.max()
+        class Joint(val from: Float, val to: Float) {
+            val at = if (from == first) first else if (to == last) last else (from + to) / 2
+        }
+        val joints = edges.distinct().sorted().map { Joint(it, it) }.toMutableList()
+        while (joints.size > 2) {
+            val i = (1 until joints.size).minBy { joints[it].at - joints[it - 1].at }
+            if (joints[i].at - joints[i - 1].at > within) break
+            joints[i - 1] = Joint(joints[i - 1].from, joints.removeAt(i).to)
+        }
+        return { edge -> joints.first { edge <= it.to }.at }
     }
 
     /** Parte del dibujo que ocupa, como poco, una pieza: primero se prueba con la menor. */

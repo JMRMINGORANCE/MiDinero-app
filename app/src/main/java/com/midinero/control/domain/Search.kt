@@ -168,7 +168,7 @@ object MonthReport {
             append(
                 when {
                     pct > 0 -> tr("Un $pct % más que el mes anterior\n", "$pct % more than the previous month\n")
-                    pct < 0 -> tr("Un ${-pct} % menos que el mes anterior\n", "${-pct} % less than the previous month\n")
+                    pct < 0 -> tr("Un ${-pct} % menos que el mes anterior\n", "${-pct}% less than the previous month\n")
                     else -> tr("Igual que el mes anterior\n", "Same as the previous month\n")
                 }
             )

@@ -8,6 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -261,10 +266,23 @@ private val idArgument = listOf(navArgument("id") { type = NavType.LongType })
 
 private val NavBackStackEntry.idArg: Long get() = arguments?.getLong("id") ?: 0L
 
-/** Una pestaña: su lista termina por encima de la barra flotante. */
+/** Una pestaña: su lista termina por encima de la barra flotante, y lo que se enfoca con un teclado no se queda debajo. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AboveDock(content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalBottomInset provides LocalDockInset.current, content = content)
+private fun AboveDock(content: @Composable () -> Unit) {
+    val inset = LocalDockInset.current
+    val covered = with(LocalDensity.current) { inset.toPx() }
+    CompositionLocalProvider(
+        LocalBottomInset provides inset,
+        LocalBringIntoViewSpec provides remember(covered) {
+            object : BringIntoViewSpec {
+                override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
+                    super.calculateScrollDistance(offset, size, maxOf(containerSize - covered, containerSize / 2))
+            }
+        },
+        content = content,
+    )
+}
 
 /** Lo que tapan por abajo la barra flotante y la del sistema. */
 internal val LocalDockInset = compositionLocalOf { 0.dp }
