@@ -20,7 +20,12 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToString
+import com.midinero.control.MiDineroApp
 import com.midinero.control.TestApp
+import com.midinero.control.data.Expense
+import com.midinero.control.data.Features
+import com.midinero.control.data.Profiles
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,6 +120,23 @@ class AppFlowTest {
         see(hasContentDescription("Nueva categoría") and hasClickAction(), 5_000)
         compose.onAllNodes(hasContentDescription("Nueva categoría") and hasClickAction()).onFirst().performClick()
         see(hasText("Color"), 5_000)
+    }
+
+    /** Con varios perfiles, el detalle de un movimiento dice en cuál está y desde ahí se pasa a otro. */
+    @Test
+    fun elDetalleDiceEnQuePerfilEsta() {
+        skipOnboarding()
+        val app = compose.activity.application as MiDineroApp
+        Profiles.setFeatures(app, Features(profiles = true))
+        Profiles.create(app, "Negocio", "💼")
+        runBlocking { app.repository.addExpense(Expense(amountCents = 1_250, merchant = "Mercadona", timestamp = System.currentTimeMillis())) }
+        openTab("Actividad", movementsScreen)
+        see(hasText("Mercadona") and hasClickAction())
+        compose.onAllNodes(hasText("Mercadona") and hasClickAction()).onFirst().performClick()
+        val profile = hasText("Perfil") and hasText("Personal") and hasClickAction()
+        see(profile)
+        compose.onNode(profile).performClick()
+        see(hasText("Mover a 💼 Negocio") and hasClickAction())
     }
 
     /**

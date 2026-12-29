@@ -250,7 +250,7 @@ private fun RecurringRow(r: RecurringExpense, category: Category?, today: LocalD
                 else -> Recurrence.describe(r)
             },
             if (r.active && Recurrence.days(r.weekdays).size > 1) Recurrence.weekdaysLabel(r.weekdays) else null,
-            r.remainingCharges?.takeIf { r.active }?.let { if (it == 1) tr("queda 1", "1 left") else tr("quedan $it", "$it left") },
+            r.remainingCharges?.takeIf { r.active }?.let { Recurrence.leftLabel(it, r.isIncome) },
             if (r.active && r.remindDayBefore) tr("con aviso", "with reminder") else null,
         ).joinToString(" · "),
         value = (if (r.isIncome) "+" else "") + formatCents(r.amountCents),

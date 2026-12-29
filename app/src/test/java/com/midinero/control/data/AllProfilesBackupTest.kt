@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,7 +108,7 @@ class AllProfilesBackupTest {
             val business = Profiles.create(context, "Negocio", "💼")
             AllProfilesBackup.withProfile(context, business.id) { it.ensureDefaults() }
             val category = main.categories.first().first { !it.isIncome }
-            val id = main.addExpense(Expense(amountCents = 4321, merchant = "Makro", timestamp = 5_000, categoryId = category.id))
+            val id = main.addExpense(Expense(amountCents = 4321, merchant = "Makro", timestamp = 5_000, categoryId = category.id, source = ExpenseSource.RECURRING, recurringId = 1))
             val expense = main.exportBackup().expenses.single { it.id == id }
 
             val moved = main.moveToProfile(expense, business)
@@ -121,6 +122,8 @@ class AllProfilesBackupTest {
             assertEquals(moved.id, there.single().first.id)
             // La categoría que se llama igual en el otro perfil
             assertEquals(category.name, there.single().second)
+            // El cargo fijo no va con él: allí el número 1 sería otro
+            assertNull(there.single().first.recurringId)
         } finally {
             mainDb.close()
         }

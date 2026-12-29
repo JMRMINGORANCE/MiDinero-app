@@ -15,6 +15,8 @@ import androidx.core.content.ContextCompat
 import com.midinero.control.R
 import com.midinero.control.data.Category
 import com.midinero.control.data.Expense
+import com.midinero.control.data.Profile
+import com.midinero.control.data.Profiles
 import com.midinero.control.data.Trip
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.domain.formatCents
@@ -75,8 +77,8 @@ object AppNotifications {
         quickCategories: List<Category> = emptyList(),
         /** Devolución sin compra original: se pregunta de qué categoría era. */
         askCategory: Boolean = false,
-        /** Se apuntó en otro perfil (no el abierto): se dice en cuál y el aviso abre la lista de perfiles. */
-        otherProfile: com.midinero.control.data.Profile? = null,
+        /** Se apuntó en otro perfil (no el abierto): el aviso abre la lista de perfiles. */
+        otherProfile: Profile? = null,
     ) {
         val text = if (expense.isRefund) {
             val back = formatCents(-expense.amountCents)
@@ -104,13 +106,15 @@ object AppNotifications {
             NotificationCompat.Action(0, "${cat.emoji} ${cat.name}", pending)
         }
         val title = if (expense.isRefund) tr("Devolución registrada", "Refund logged") else tr("Gasto registrado", "Expense logged")
+        // Con varios perfiles se dice siempre en cuál: se apunta solo y no hay por qué recordar cuál está abierto
+        val profile = otherProfile ?: Profiles.currentAmongSeveral(context)
         notify(
             context,
             // Los ids de otro perfil pueden coincidir con los del abierto: va en su propio grupo de avisos
             tag = if (otherProfile == null) TAG_PAYMENT else "${TAG_PAYMENT}_p${otherProfile.id}",
             id = id,
             channel = CHANNEL_DETECTED,
-            title = if (otherProfile == null) title else title + tr(" en ${otherProfile.emoji} ${otherProfile.name}", " in ${otherProfile.emoji} ${otherProfile.name}"),
+            title = if (profile == null) title else title + tr(" en ${profile.emoji} ${profile.name}", " in ${profile.emoji} ${profile.name}"),
             text = text,
             open = if (otherProfile == null) "expenses?edit=${expense.id}" else "profiles",
             actions = actions,

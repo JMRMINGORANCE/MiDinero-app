@@ -1,1 +1,4 @@
-Diseño nuevo de arriba abajo, en claro y en oscuro: la app es ahora un mosaico de teselas de color, con otra letra, otros dibujos y otro icono. En Inicio, cuanto más gastas en una categoría, más grande es su tesela (o ponlas en lista con un toque). Widgets nuevos y app del reloj rediseñada. Más contraste, botones más grandes y mejor con letra grande, plegables y tablets. Tus datos y tus ajustes siguen igual.
+• Cargos fijos con fin: en Actividad, cada pago dice cuántos quedan.
+• Con varios perfiles, el detalle de cada movimiento y el aviso de cada pago detectado dicen en qué perfil está, y desde el detalle lo pasas a otro.
+
+Y desde la 5.0, diseño nuevo de arriba abajo, en claro y en oscuro: un mosaico de teselas de color, con widgets y app del reloj a juego. Tus datos y tus ajustes siguen igual.

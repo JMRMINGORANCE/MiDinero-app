@@ -1,7 +1,12 @@
 package com.midinero.control.data
 
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.midinero.control.service.AppNotifications
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,16 +14,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+@Config(sdk = [34], application = Application::class)
 class ProfilesTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @After
     fun tearDown() {
         Profiles.current = Profiles.MAIN
+        Profiles.setFeatures(context, Features())
+    }
+
+    @Test
+    fun elAvisoDeUnPagoDiceElPerfilSiHayVarios() {
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        fun title(id: Long): String? {
+            AppNotifications.paymentDetected(context, Expense(id = id, amountCents = 1250, merchant = "Mercadona", timestamp = 0), category = null)
+            return shadowOf(manager).getNotification(AppNotifications.TAG_PAYMENT, id.toInt()).extras.getString(Notification.EXTRA_TITLE)
+        }
+        assertEquals("Gasto registrado", title(1))
+        // Con uno solo no hay nada que distinguir
+        Profiles.setFeatures(context, Features(profiles = true))
+        assertEquals("Gasto registrado", title(2))
+        val business = Profiles.create(context, "Negocio", "💼")
+        assertEquals("Gasto registrado en 👤 Personal", title(3))
+        Profiles.current = business.id
+        assertEquals("Gasto registrado en 💼 Negocio", title(4))
     }
 
     @Test

@@ -106,6 +106,9 @@ data class TripTotal(
 /** Cuántas veces se ha apuntado un recurrente y cuánto suma. */
 data class RecurringHistory(val count: Int, val totalCents: Long)
 
+/** Un pago de un cargo fijo con fin y cuántos quedaban después de él. */
+data class PaymentsLeft(val expenseId: Long, val remaining: Int)
+
 /** Comercio usado antes, para autocompletar. [categoryId] es la última categoría que tuvo. */
 data class MerchantSuggestion(
     val merchant: String,

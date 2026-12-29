@@ -168,6 +168,19 @@ interface ExpenseDao {
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(amountCents), 0) AS totalCents FROM expenses WHERE recurringId = :id")
     suspend fun recurringHistory(id: Long): RecurringHistory
 
+    /**
+     * De cada pago de un cargo fijo con fin, cuántos quedaban después: los que faltan por apuntar y los apuntados más tarde.
+     * Las copias hechas con «Duplicar» conservan el cargo, pero no son pagos suyos (su origen no es RECURRING).
+     */
+    @Query(
+        "SELECT e.id AS expenseId, r.remainingCharges + (" +
+            "SELECT COUNT(*) FROM expenses later WHERE later.recurringId = e.recurringId AND later.source = 'RECURRING' " +
+            "AND (later.timestamp > e.timestamp OR (later.timestamp = e.timestamp AND later.id > e.id))" +
+            ") AS remaining FROM expenses e JOIN recurring_expenses r ON r.id = e.recurringId " +
+            "WHERE e.source = 'RECURRING' AND r.remainingCharges IS NOT NULL"
+    )
+    fun observePaymentsLeft(): Flow<List<PaymentsLeft>>
+
     @Query("SELECT * FROM expenses WHERE id = :id")
     suspend fun getById(id: Long): Expense?
 

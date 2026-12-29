@@ -61,6 +61,9 @@ class ExpenseRepository(
     val categories: Flow<List<Category>> = categoryDao.observeAll()
     val learnedRulesCount: Flow<Int> = ruleDao.observeCount()
     val recurring: Flow<List<RecurringExpense>> = recurringDao.observeAll()
+
+    /** De cada pago (por su id) de un cargo fijo con fin, cuántos quedaban después de él. */
+    val paymentsLeft: Flow<Map<Long, Int>> = expenseDao.observePaymentsLeft().map { list -> list.associate { it.expenseId to it.remaining } }
     val merchants: Flow<List<MerchantSuggestion>> = expenseDao.observeMerchants()
 
     fun expensesIn(month: YearMonth): Flow<List<Expense>> =
@@ -194,7 +197,8 @@ class ExpenseRepository(
                     runCatching { src.copyTo(java.io.File(context.filesDir, Profiles.receiptsDir(target.id) + "/" + name).apply { parentFile?.mkdirs() }, overwrite = true) }.getOrNull()?.name
                 }
             }
-            val copy = expense.copy(id = 0, categoryId = categoryId, accountId = accountId, tripId = null, receipt = receipt)
+            // El viaje y el cargo fijo son de este perfil: allí su número sería el de otro
+            val copy = expense.copy(id = 0, categoryId = categoryId, accountId = accountId, tripId = null, recurringId = null, receipt = receipt)
             copy.copy(id = other.addExpense(copy))
         }
         expenseDao.delete(expense)

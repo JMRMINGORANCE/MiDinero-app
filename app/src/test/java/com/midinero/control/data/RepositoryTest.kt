@@ -66,6 +66,30 @@ class RepositoryTest {
     }
 
     @Test
+    fun `cada pago de un cargo con fin dice cuantos quedaban`() = runBlocking {
+        val start = LocalDate.now().minusMonths(2)
+        val plan = RecurringExpense(name = "Móvil a plazos", amountCents = 2000, dayOfMonth = start.dayOfMonth, nextDueEpochDay = start.toEpochDay(), remainingCharges = 4)
+        repo.saveRecurring(plan)
+        repo.saveRecurring(plan.copy(name = "Netflix", remainingCharges = null))
+        suspend fun payments(name: String) = db.expenseDao().getAll().filter { it.merchant == name }.sortedBy { it.timestamp }
+        suspend fun left(name: String) = repo.paymentsLeft.first().let { left -> payments(name).map { left[it.id] } }
+
+        // De los cuatro se han apuntado tres (hace dos meses, hace uno y este mes) y falta uno
+        assertEquals(listOf(3, 2, 1), left("Móvil a plazos"))
+        // Sin fin no hay nada que contar
+        assertEquals(listOf(null, null, null), left("Netflix"))
+
+        // Una copia hecha con «Duplicar» no es un pago del cargo: ni lleva número ni cambia el de los demás
+        val copy = repo.addExpense(payments("Móvil a plazos").last().copy(id = 0, source = ExpenseSource.MANUAL, timestamp = System.currentTimeMillis() + 60_000))
+        assertNull(repo.paymentsLeft.first()[copy])
+        assertEquals(listOf(3, 2, 1, null), left("Móvil a plazos"))
+
+        // Al apuntar el que faltaba, ese es el último
+        repo.chargeNow(db.recurringDao().getAll().single { it.name == "Móvil a plazos" })
+        assertEquals(listOf(0, 1, 2, 3), left("Móvil a plazos").filterNotNull().sorted())
+    }
+
+    @Test
     fun `las cuotas terminan solas`() = runBlocking {
         val start = LocalDate.now().minusMonths(5)
         repo.saveRecurring(

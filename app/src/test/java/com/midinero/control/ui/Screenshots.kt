@@ -22,6 +22,7 @@ import com.midinero.control.data.Expense
 import com.midinero.control.data.Features
 import com.midinero.control.data.Policy
 import com.midinero.control.data.Profiles
+import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.Vehicle
 import com.midinero.control.domain.Challenge
 import com.midinero.control.domain.ChallengeType
@@ -198,6 +199,9 @@ abstract class Screenshots {
             Challenge("b", ChallengeType.CATEGORY_CAP, 8_000, repo.categoryIdByName(DefaultCategories.RESTAURANTES)),
         )
         repo.saveCustomRule(CustomRule(pattern = "Bizum", categoryId = repo.categoryIdByName(DefaultCategories.OCIO)))
+        // Un cargo a plazos: dos pagos hechos y diez por hacer
+        val phone = today.minusMonths(1)
+        repo.saveRecurring(RecurringExpense(name = "Móvil a plazos", amountCents = 2_490, categoryId = repo.categoryIdByName(DefaultCategories.COMPRAS), dayOfMonth = phone.dayOfMonth, nextDueEpochDay = phone.toEpochDay(), remainingCharges = 12))
         // Un pago sin categoría, una devolución y un movimiento con nota
         val shoes = Expense(amountCents = 8_990, merchant = "Zalando", categoryId = repo.categoryIdByName(DefaultCategories.COMPRAS), timestamp = millis(today.minusDays(3)), note = "Zapatillas #ropa")
         repo.addRefund(shoes.copy(id = repo.addExpense(shoes)), 3_000)

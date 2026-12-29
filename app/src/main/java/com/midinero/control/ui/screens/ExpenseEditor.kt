@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +80,7 @@ import com.midinero.control.domain.Lang
 import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.Meters
 import com.midinero.control.domain.ReceiptReading
+import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.Tags
 import com.midinero.control.domain.TrackerKind
 import com.midinero.control.domain.TripStats
@@ -148,6 +150,8 @@ fun ExpenseEditorDialog(
     onOpenHistory: (() -> Unit)? = null,
     initialCategoryId: Long? = null,
     onShare: (() -> Unit)? = null,
+    /** De un pago de un cargo fijo con fin: cuántos quedan después de él. */
+    paymentsLeft: Int? = null,
     /** Con varios perfiles: los otros perfiles a los que se puede pasar el movimiento. */
     moveProfiles: List<Profile> = emptyList(),
     onMoveToProfile: ((Profile) -> Unit)? = null,
@@ -364,7 +368,10 @@ fun ExpenseEditorDialog(
                 when (expense.source) {
                     ExpenseSource.GOOGLE_PAY -> tr("Detectado automáticamente en una notificación de pago", "Detected automatically from a payment notification")
                     ExpenseSource.IMPORTED -> tr("Importado de un fichero del banco", "Imported from a bank file")
-                    else -> tr("Cargo fijo apuntado automáticamente", "Recurring charge logged automatically")
+                    else -> listOfNotNull(
+                        tr("Cargo fijo apuntado automáticamente", "Recurring charge logged automatically"),
+                        paymentsLeft?.let { Recurrence.leftLabel(it, expense.isIncome) },
+                    ).joinToString(" · ")
                 },
             )
         }
@@ -404,7 +411,7 @@ fun ExpenseEditorDialog(
             )
         }
 
-        // Dónde y cuándo: una sola pieza de teselas
+        // Dónde, cuándo y, con varios perfiles, en cuál está: una sola pieza de teselas
         TileGroup(Modifier.padding(top = 14.dp)) {
             AppField(
                 value = merchant,
@@ -448,6 +455,8 @@ fun ExpenseEditorDialog(
                 }
             }
             DateSelector(date, { date = it }, allowFuture = true, time = time, onPickTime = { showTimePicker = true }, shape = RectangleShape)
+            val profile = remember(features) { Profiles.currentAmongSeveral(context) }
+            if (expense != null && profile != null) ProfileRow(profile, moveProfiles, onMoveToProfile)
         }
         if (canPhoto && !merchantFocused && !hasPhotoOrLogo) {
             QuietButton(onClick = { editingMerchantPhoto = true }) {
@@ -600,14 +609,7 @@ fun ExpenseEditorDialog(
         }
         Box {
             SheetActions(actions)
-            AppMenu(expanded = moveMenu, onDismissRequest = { moveMenu = false }) {
-                moveProfiles.forEach { p ->
-                    DropdownMenuItem(
-                        text = { Text("${p.emoji} ${p.name}") },
-                        onClick = { moveMenu = false; onMoveToProfile?.invoke(p) },
-                    )
-                }
-            }
+            if (onMoveToProfile != null) MoveMenu(moveMenu, moveProfiles, { moveMenu = false }, onMoveToProfile)
         }
     }
 
@@ -647,6 +649,39 @@ fun ExpenseEditorDialog(
             },
             dismissButton = { QuietButton(onClick = { showTimePicker = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
+    }
+}
+
+/** El perfil en el que está el movimiento. Al tocarlo se pasa a otro, si desde esta pantalla se puede ([onMove]). */
+@Composable
+private fun ProfileRow(profile: Profile, others: List<Profile>, onMove: ((Profile) -> Unit)?) {
+    val movable = onMove != null && others.isNotEmpty()
+    var choosing by remember { mutableStateOf(false) }
+    Box {
+        Tile(Modifier.fillMaxWidth(), onClick = if (movable) ({ choosing = true }) else null, color = MaterialTheme.controlSurface) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                EmojiBadge(profile.emoji, size = 34, color = profile.color())
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(tr("Perfil", "Profile"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(profile.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (movable) Text(tr("Mover", "Move"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        if (onMove != null) MoveMenu(choosing, others, { choosing = false }, onMove)
+    }
+}
+
+/** Los perfiles a los que se puede pasar un movimiento. */
+@Composable
+private fun MoveMenu(expanded: Boolean, profiles: List<Profile>, onDismiss: () -> Unit, onMove: (Profile) -> Unit) {
+    AppMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        profiles.forEach { p ->
+            DropdownMenuItem(
+                text = { Text(tr("Mover a ${p.emoji} ${p.name}", "Move to ${p.emoji} ${p.name}")) },
+                onClick = { onDismiss(); onMove(p) },
+            )
+        }
     }
 }
 

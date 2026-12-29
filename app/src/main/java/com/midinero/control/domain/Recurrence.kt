@@ -109,8 +109,14 @@ object Recurrence {
             Frequency.QUARTERLY -> tr("Cada 3 meses, el día ${r.dayOfMonth}", "Every 3 months on day ${r.dayOfMonth}")
             Frequency.YEARLY -> tr("Cada año, el ${LocalDate.ofEpochDay(r.nextDueEpochDay).format(dayMonth)}", "Every year on ${LocalDate.ofEpochDay(r.nextDueEpochDay).format(dayMonth)}")
         }
-        val left = r.remainingCharges
-        return if (left != null) tr("$base · quedan $left", "$base · $left left") else base
+        return listOfNotNull(base, r.remainingCharges?.let { leftLabel(it, r.isIncome) }).joinToString(" · ")
+    }
+
+    /** Cuántos pagos (o cobros) faltan, en corto. */
+    fun leftLabel(left: Int, isIncome: Boolean = false): String = when (left) {
+        0 -> if (isIncome) tr("último cobro", "last payment") else tr("último pago", "last payment")
+        1 -> tr("queda 1", "1 left")
+        else -> tr("quedan $left", "$left left")
     }
 
     /** «L, X, V y D» (o «Mon, Wed, Fri and Sun»). */

@@ -92,6 +92,7 @@ fun ExpensesScreen(
     val incomeCategories by vm.incomeCategories.collectAsStateWithLifecycle()
     val merchants by vm.merchants.collectAsStateWithLifecycle()
     val trips by vm.trips.collectAsStateWithLifecycle()
+    val paymentsLeft by vm.paymentsLeft.collectAsStateWithLifecycle()
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
@@ -183,6 +184,7 @@ fun ExpensesScreen(
         count = count,
         selected = expense.id in selected,
         duplicate = expense.id in duplicates,
+        paymentsLeft = paymentsLeft[expense.id],
     )
 
     val controls: @Composable (wide: Boolean) -> Unit = { wide ->
@@ -365,6 +367,7 @@ fun ExpensesScreen(
     editing?.let { old ->
         ExpenseEditorDialog(
             expense = old,
+            paymentsLeft = paymentsLeft[old.id],
             categories = pickerCategories,
             incomeCategories = incomeCategories,
             merchantSuggestions = merchants,

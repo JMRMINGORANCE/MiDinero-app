@@ -45,6 +45,14 @@ class RecurrenceTest {
     }
 
     @Test
+    fun loQueQueda() {
+        assertEquals("quedan 5", Recurrence.leftLabel(5))
+        assertEquals("queda 1", Recurrence.leftLabel(1))
+        assertEquals("último pago", Recurrence.leftLabel(0))
+        assertEquals("último cobro", Recurrence.leftLabel(0, isIncome = true))
+    }
+
+    @Test
     fun cargosHastaUnaFechaDeFin() {
         val first = LocalDate.of(2026, 12, 7)
         // Del 7 de diciembre al 7 de marzo: diciembre, enero, febrero y marzo

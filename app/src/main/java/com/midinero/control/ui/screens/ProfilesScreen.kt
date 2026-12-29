@@ -56,7 +56,7 @@ import com.midinero.control.ui.theme.app
 import com.midinero.control.ui.theme.motifFor
 import kotlin.math.abs
 
-private fun Profile.color() = itemColor(id.toLong())
+internal fun Profile.color() = itemColor(id.toLong())
 
 /** Perfiles: cada uno con sus datos aparte. Cambiar de perfil reinicia la app. */
 @Composable

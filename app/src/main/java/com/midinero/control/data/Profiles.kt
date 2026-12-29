@@ -70,6 +70,10 @@ object Profiles {
         return listOf(main) + others.filter { it.id != MAIN }
     }
 
+    /** El perfil abierto, para decir en cuál se está; null si no se usan perfiles o solo hay uno. */
+    fun currentAmongSeveral(context: Context): Profile? =
+        if (!features.value.profiles) null else list(context).takeIf { it.size > 1 }?.firstOrNull { it.id == current }
+
     private fun saveOthers(context: Context, profiles: List<Profile>) {
         val arr = JSONArray()
         profiles.filter { it.id != MAIN }.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji)) }

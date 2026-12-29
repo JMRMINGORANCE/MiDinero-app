@@ -56,6 +56,7 @@ import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseSource
 import com.midinero.control.domain.Currencies
 import com.midinero.control.domain.DateRange
+import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.amountsHidden
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.dayLabel
@@ -284,6 +285,8 @@ internal fun SwipeableExpenseRow(
     count: Int,
     selected: Boolean,
     duplicate: Boolean,
+    /** De un pago de un cargo fijo con fin: cuántos quedan después de él. */
+    paymentsLeft: Int?,
 ) {
     val top = if (index == 0) TileOuter else TileInner
     val bottom = if (index == count - 1) TileOuter else TileInner
@@ -320,7 +323,7 @@ internal fun SwipeableExpenseRow(
                 .background(if (selected) MaterialTheme.app.wash else MaterialTheme.colorScheme.surfaceContainerLowest)
                 // Quien usa TalkBack no puede deslizar: se le ofrece eliminar como acción
                 .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(); true }) },
-        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate) }
+        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate, paymentsLeft) }
     }
 }
 
@@ -334,6 +337,7 @@ private fun ExpenseRow(
     onLongClick: () -> Unit,
     selected: Boolean,
     duplicate: Boolean,
+    paymentsLeft: Int?,
 ) {
     Row(
         modifier = Modifier
@@ -365,7 +369,7 @@ private fun ExpenseRow(
             }
             val source = when (expense.source) {
                 ExpenseSource.GOOGLE_PAY -> "G Pay"
-                ExpenseSource.RECURRING -> tr("Fijo", "Recurring")
+                ExpenseSource.RECURRING -> listOfNotNull(tr("Fijo", "Recurring"), paymentsLeft?.let { Recurrence.leftLabel(it, expense.isIncome) }).joinToString(" · ")
                 ExpenseSource.IMPORTED -> tr("Banco", "Bank")
                 ExpenseSource.MANUAL -> null
             }

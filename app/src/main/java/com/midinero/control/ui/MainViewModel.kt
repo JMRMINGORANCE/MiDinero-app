@@ -345,6 +345,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val recurring: StateFlow<List<RecurringExpense>> =
         repo.recurring.marking("recurring").stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** De cada pago (por su id) de un cargo fijo con fin, cuántos quedaban después de él. */
+    val paymentsLeft: StateFlow<Map<Long, Int>> =
+        repo.paymentsLeft.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     fun saveRecurring(recurring: RecurringExpense) {
         viewModelScope.launch {
             val withCategory = if (recurring.categoryId == null && !recurring.isIncome) {
