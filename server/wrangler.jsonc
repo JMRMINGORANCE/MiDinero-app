@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "midinero",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  "workers_dev": true,
+  // Sin registros: ni direcciones IP ni quién sincroniza y cuándo
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "GROUPS", "class_name": "Group" }] },
+  "exports": { "Group": { "type": "durable-object", "storage": "sqlite" } }
+}

@@ -18,3 +18,7 @@ keystore.properties
 # Python
 __pycache__/
 *.pyc
+
+# Servidor de los perfiles compartidos
+node_modules/
+.wrangler/
