@@ -61,8 +61,16 @@ que la app abre desde *Ajustes → Privacidad*. Si cambias `PRIVACY.md`, copia e
 
 ## 5. Seguridad de los datos (Data safety)
 
-Desde la 5.2 la app usa Internet para los perfiles compartidos, así que este formulario **hay que cambiarlo a mano** en
-Play Console (*Contenido de la aplicación → Seguridad de los datos*) antes de publicarla:
+Las respuestas están en `fastlane/data_safety.csv`, con el formato con el que Play Console exporta e importa el formulario (solo
+se rellena la columna *Response value*). **Ese archivo manda**: cuando cambia en `main`, el trabajo «Seguridad de los datos» del
+CI (`.github/scripts/play_data_safety.py`) lo envía a Play y sustituye al formulario entero, así que no lo cambies en Play Console.
+
+- Si la app empieza a enviar algo nuevo o se añade una librería que lo haga, cambia el archivo en la misma fusión.
+- Para enviarlo antes, sube la rama con `[enviar formulario]` en el mensaje del commit. No hay ensayo: se envía de verdad.
+- Si Play rechaza una pregunta, seguramente han cambiado: en Play Console (*Contenido de la aplicación → Seguridad de los
+  datos → Exportar a CSV*) está la plantilla al día. El mismo archivo se puede importar ahí a mano.
+
+Lo que se declara, desde la 5.2 (la primera que usa Internet, para los perfiles compartidos):
 
 - ¿Recoge o comparte datos? **Sí**, uno: *IDs de dispositivo o de otro tipo* → **recogido**, no compartido, no efímero,
   **opcional** (solo si se comparte un perfil), para **Funcionalidades de la aplicación**. Es el que da Firebase para recibir los avisos.
@@ -70,7 +78,7 @@ Play Console (*Contenido de la aplicación → Seguridad de los datos*) antes de
   [no hay que declararlos](https://support.google.com/googleplay/android-developer/answer/10787469).
 - Cifrado en tránsito: **sí**. Cuentas de usuario: **no tiene**, así que no hace falta el enlace para borrar la cuenta.
 - ¿Se puede pedir que se borren los datos? **Sí**: «Dejar de compartir» borra el móvil del servidor; lo demás se borra desde
-  la app o desinstalándola.
+  la app o desinstalándola. El enlace que pide Play es el apartado *Borrar tus datos* de la política de privacidad.
 - Los datos que solo se procesan en el móvil no cuentan como «recogidos», pero la app sí trata **información financiera**
   (compras, importes) y lee notificaciones: dilo así en la declaración de acceso a notificaciones y en la política.
 - La copia de seguridad de Android (Google) incluye la base de datos: está explicado en la política de privacidad.
@@ -104,8 +112,9 @@ Se configura una sola vez:
    Ábrela → *Claves → Añadir clave → JSON*: se descarga un archivo .json.
 3. Play Console → *Usuarios y permisos → Invitar a usuarios* → el correo de la cuenta de servicio
    (`github-play@….iam.gserviceaccount.com`) → *Permisos de la aplicación* → MiDinero → marca
-   **Lanzar a producción**, **Publicar en canales de prueba** y **Gestionar la presencia en Play Store**, que es el de la
-   ficha (y «Ver información de la aplicación») → Invitar.
+   **Lanzar a producción**, **Publicar en canales de prueba**, **Gestionar la presencia en Play Store**, que es el de la
+   ficha, y **Gestionar declaraciones de políticas**, que es el del formulario del apartado 5 (y «Ver información de la
+   aplicación») → Invitar.
 4. GitHub → *Settings → Secrets and variables → Actions → New repository secret* → nombre `PLAY_SERVICE_ACCOUNT_JSON`,
    valor: el contenido completo del .json. Después borra el .json de tu equipo.
 

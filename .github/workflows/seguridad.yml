@@ -1,0 +1,26 @@
+name: Seguridad de los datos
+
+# Envía a Google Play el formulario «Seguridad de los datos» (fastlane/data_safety.csv) cuando cambia en main. En otra rama, solo
+# con «[enviar formulario]» en el mensaje del commit. No publica ninguna versión de la app (mira PLAY_STORE.md, apartado 5).
+on:
+  push:
+    paths: [fastlane/data_safety.csv]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  enviar:
+    name: Enviar el formulario
+    if: github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[enviar formulario]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Enviar a Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          pip install -q google-auth requests
+          python3 -u .github/scripts/play_data_safety.py
