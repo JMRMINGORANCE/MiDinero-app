@@ -417,21 +417,35 @@ class ExpenseRepository(
     }
 
     /**
-     * Guarda un Bizum recibido a la espera de que digas de qué gasto es, y te lo pregunta en un aviso. El mismo Bizum puede llegar
-     * por dos apps (la del banco y la de Bizum) o repetirse: solo cuenta una vez.
+     * Guarda un Bizum recibido a la espera de que digas de qué gasto es, y te lo pregunta en un aviso. El mismo Bizum lo pueden
+     * contar dos apps (la del banco y la de Bizum): se juntan en uno, con el nombre y el concepto que dé cualquiera de las dos.
      */
     suspend fun addReceivedBizum(bizum: PendingBizum): Boolean = detectionLock.withLock {
         val eventId = "bizum:${bizum.id}"
         val list = prefs.pendingBizums
         if (db.ingestionDao().contains(eventId)) return@withLock false
         db.ingestionDao().insert(IngestionReceipt(eventId))
-        if (list.any { it.amountCents == bizum.amountCents && kotlin.math.abs(it.time - bizum.time) < 3 * 60_000 }) return@withLock false
         // De alguien del perfil compartido: el dinero pasa de un bolsillo a otro, pero lo gastado entre los dos es lo mismo
         if (people.first().any { it.id != prefs.shareDevice && !it.left && Bizum.sameName(it.name, bizum.from) }) return@withLock false
+        list.firstOrNull { Bizum.isSame(it, bizum) }?.let { known ->
+            val both = known.copy(from = known.from.ifBlank { bizum.from }, concept = known.concept.ifBlank { bizum.concept }, apps = known.apps + bizum.apps)
+            prefs.pendingBizums = list.map { if (it.id == known.id) both else it }
+            // Ahora se sabe quién lo envía: el aviso también lo dice
+            if (both.from != known.from) askAboutBizum(both)
+            return@withLock false
+        }
+        // Ya se había dicho de qué era cuando lo cuenta la otra app
+        if (expenseDao.paidBackBetween(bizum.time - Bizum.SAME_MILLIS, bizum.time + Bizum.SAME_MILLIS)
+                .any { -it.amountCents == bizum.amountCents && Bizum.sameName(Bizum.personIn(it.note.substringBefore(" (")), bizum.from) }
+        ) return@withLock false
         prefs.pendingBizums = list + bizum
+        askAboutBizum(bizum)
+        true
+    }
+
+    private suspend fun askAboutBizum(bizum: PendingBizum) {
         val debtor = Bizum.debtor(bizum, debtDao.getAll())
         AppNotifications.bizumReceived(context, bizum, debtor, if (debtor != null) emptyList() else bizumCandidates(bizum).take(2))
-        true
     }
 
     suspend fun expenseById(id: Long): Expense? = expenseDao.getById(id)

@@ -278,13 +278,16 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = runCatching {
             val arr = JSONArray(prefs.getString("pending_bizums", "[]"))
             (0 until arr.length()).map { arr.getJSONObject(it) }.map { o ->
-                PendingBizum(o.getString("id"), o.getLong("cents"), o.optString("from"), o.optString("concept"), o.getLong("time"), o.optBoolean("bizum", true))
+                PendingBizum(
+                    o.getString("id"), o.getLong("cents"), o.optString("from"), o.optString("concept"), o.getLong("time"), o.optBoolean("bizum", true),
+                    o.optString("apps").split(' ').filter { it.isNotEmpty() }.toSet(),
+                )
             }
         }.getOrDefault(emptyList())
         set(value) = edit {
             val arr = JSONArray()
             value.sortedByDescending { it.time }.take(30).forEach {
-                arr.put(JSONObject().put("id", it.id).put("cents", it.amountCents).put("from", it.from).put("concept", it.concept).put("time", it.time).put("bizum", it.bizum))
+                arr.put(JSONObject().put("id", it.id).put("cents", it.amountCents).put("from", it.from).put("concept", it.concept).put("time", it.time).put("bizum", it.bizum).put("apps", it.apps.joinToString(" ")))
             }
             putString("pending_bizums", arr.toString())
         }
