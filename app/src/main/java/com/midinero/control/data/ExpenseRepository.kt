@@ -1,5 +1,6 @@
 package com.midinero.control.data
 
+import android.os.SystemClock
 import android.content.Context
 import androidx.core.content.edit
 import androidx.room.withTransaction
@@ -8,6 +9,8 @@ import com.midinero.control.domain.Categorizer
 import com.midinero.control.domain.CategoryNames
 import com.midinero.control.domain.Currencies
 import com.midinero.control.domain.CustomMerchants
+import com.midinero.control.domain.DetectionStop
+import com.midinero.control.domain.DetectionWatch
 import com.midinero.control.domain.HomeLayout
 import com.midinero.control.domain.ImportedRow
 import com.midinero.control.domain.Lang
@@ -36,6 +39,7 @@ import com.midinero.control.domain.startMillis
 import com.midinero.control.domain.tr
 import com.midinero.control.domain.zone
 import com.midinero.control.service.AppNotifications
+import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.share.ShareSync
 import com.midinero.control.share.ShareWorker
 import com.midinero.control.share.SharedData
@@ -367,6 +371,15 @@ class ExpenseRepository(
             checkTripBudget(saved.tripId)
             saved to category
         }
+
+    /** Si parece que la detección se ha parado (ver DetectionWatch), y de qué manera; null si va bien o nunca se ha usado. */
+    suspend fun detectionStop(now: Long = System.currentTimeMillis()): DetectionStop? {
+        val permission = PaymentNotificationListener.isEnabled(context)
+        if (permission) Detection.setOn(context)
+        val found = expenseDao.detectedBetween(now - DetectionWatch.HISTORY, now).filter { it.rawText != DEMO_MARKER }.map { it.timestamp }
+        // Lo apuntado en otro perfil no está aquí, pero cuenta: se sabe cuándo fue el último
+        return DetectionWatch.check(now, permission, Detection.wasOn(context), Detection.lastNoticeAt, SystemClock.elapsedRealtime(), found + listOfNotNull(prefs.lastDetectionAt.takeIf { it > 0 && it > (found.maxOrNull() ?: 0L) }))
+    }
 
     /** Un ingreso (la nómina, una transferencia) de un aviso que se ha enseñado a leer. */
     private suspend fun addDetectedIncome(payment: ParsedPayment, rawText: String, timestamp: Long, eventId: String?, otherProfile: Profile?): Pair<Expense, Category?>? =

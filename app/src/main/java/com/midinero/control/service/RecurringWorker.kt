@@ -7,6 +7,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.midinero.control.MiDineroApp
+import com.midinero.control.data.Detection
+import com.midinero.control.domain.DetectionTrouble
 import com.midinero.control.domain.MonthClosing
 import com.midinero.control.domain.zone
 import java.time.DayOfWeek
@@ -25,6 +27,7 @@ class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWor
         runCatching { app.repository.remindUpcoming() }
         runCatching { sendWeeklySummary(app) }
         runCatching { sendMonthClosing(app) }
+        runCatching { watchDetection(app) }
         runCatching { app.repository.cleanReceipts() }
         runCatching { app.repository.checkChallenges() }
         runCatching { app.repository.checkReminders() }
@@ -58,6 +61,15 @@ class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val closing = app.repository.closing(month).first()
         prefs.closingNotified = month
         if (closing.spentCents > 0) AppNotifications.monthClosing(app, closing)
+    }
+
+    /** Si la detección parece parada, se intenta reconectar y, si sigue igual, se avisa una vez y a una hora razonable. */
+    private suspend fun watchDetection(app: MiDineroApp) {
+        val stop = app.repository.detectionStop() ?: return
+        if (stop.kind != DetectionTrouble.NO_PERMISSION) PaymentNotificationListener.ensureConnected(app)
+        if (LocalDateTime.now().hour !in 9..21 || stop.key == Detection.warned(app) || stop.key == Detection.dismissed(app)) return
+        Detection.setWarned(app, stop.key)
+        AppNotifications.detectionStopped(app, stop)
     }
 
     companion object {

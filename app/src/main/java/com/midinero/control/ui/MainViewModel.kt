@@ -9,6 +9,7 @@ import com.midinero.control.data.Category
 import com.midinero.control.data.CategoryTotal
 import com.midinero.control.data.CustomRule
 import com.midinero.control.data.DefaultCategories
+import com.midinero.control.data.Detection
 import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseSource
 import com.midinero.control.data.MerchantRule
@@ -20,6 +21,7 @@ import com.midinero.control.data.Trip
 import com.midinero.control.domain.Budgets
 import com.midinero.control.domain.CategoryInsight
 import com.midinero.control.domain.DailyCurve
+import com.midinero.control.domain.DetectionStop
 import com.midinero.control.domain.Insights
 import com.midinero.control.domain.Lang
 import com.midinero.control.domain.MerchantInsight
@@ -243,6 +245,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun dismissClosing(month: YearMonth) { prefs.closingSeen = month }
+
+    /** Si la detección de pagos parece parada; se mira al volver a la app y cuando cambian los gastos. */
+    private val _detectionStop = MutableStateFlow<DetectionStop?>(null)
+    val detectionStop: StateFlow<DetectionStop?> = _detectionStop.asStateFlow()
+
+    fun checkDetection() {
+        viewModelScope.launch { _detectionStop.value = repo.detectionStop()?.takeIf { it.key != Detection.dismissed(getApplication()) } }
+    }
+
+    /** «Está bien»: no se vuelve a decir de este parón. */
+    fun dismissDetectionStop(stop: DetectionStop) {
+        Detection.setDismissed(getApplication(), stop.key)
+        _detectionStop.value = null
+    }
 
     /** Consejos del mes visto. */
     val tips: StateFlow<List<Tip>> = _month

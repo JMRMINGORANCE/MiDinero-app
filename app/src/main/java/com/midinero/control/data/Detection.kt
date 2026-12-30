@@ -3,6 +3,7 @@ package com.midinero.control.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.midinero.control.domain.DetectionTrouble
 import com.midinero.control.domain.PaymentApp
 import com.midinero.control.domain.PaymentAppGroup
 import com.midinero.control.domain.PaymentApps
@@ -86,7 +87,13 @@ object Detection {
 
     /** Si alguna vez tuvo permiso para leer avisos. */
     fun wasOn(context: Context): Boolean = store(context).getBoolean("was_on", false)
-    fun setWasOn(context: Context, on: Boolean) { if (wasOn(context) != on) store(context).edit { putBoolean("was_on", on) } }
+
+    /** Tiene permiso: si se vuelve a perder, habrá que avisar otra vez. */
+    fun setOn(context: Context) {
+        val store = store(context)
+        val old = listOf("warned", "dismissed").filter { store.getString(it, "").orEmpty().startsWith(DetectionTrouble.NO_PERMISSION.name) }
+        if (!wasOn(context) || old.isNotEmpty()) store.edit { putBoolean("was_on", true); old.forEach { remove(it) } }
+    }
 
     /** De qué parón ya se ha avisado y cuál se ha dado por bueno. */
     fun warned(context: Context): String? = store(context).getString("warned", null)

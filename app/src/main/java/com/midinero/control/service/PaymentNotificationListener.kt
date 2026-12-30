@@ -91,7 +91,7 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        Detection.setWasOn(this, true)
+        Detection.setOn(this)
         Detection.beat(this)
     }
 

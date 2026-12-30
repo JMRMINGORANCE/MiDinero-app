@@ -18,6 +18,7 @@ import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.Trip
+import com.midinero.control.domain.DetectionStop
 import com.midinero.control.domain.MonthClosing
 import com.midinero.control.domain.PendingBizum
 import com.midinero.control.domain.PersonBalance
@@ -74,8 +75,8 @@ object AppNotifications {
             }
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_REMINDERS, tr("Vencimientos", "Due dates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = tr("Renovación de seguros, ITV y cambio de aceite", "Insurance renewals, MOT and oil changes")
+            NotificationChannel(CHANNEL_REMINDERS, tr("Recordatorios", "Reminders"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Renovación de seguros, ITV, cambio de aceite y si la detección de pagos se para", "Insurance renewals, MOT, oil changes and if payment detection stops")
             }
         )
     }
@@ -288,6 +289,10 @@ object AppNotifications {
         }
         notify(context, tag = "weekly", id = 1, channel = CHANNEL_SUMMARY, title = tr("Tu resumen semanal", "Your weekly summary"), text = text, open = "stats")
     }
+
+    /** Puede que ya no se estén apuntando los pagos solos. */
+    fun detectionStopped(context: Context, stop: DetectionStop) =
+        notify(context, tag = "detection", id = 1, channel = CHANNEL_REMINDERS, title = stop.title(), text = stop.explanation(), open = "settings")
 
     /** Al empezar el mes, cómo acabó el anterior. */
     fun monthClosing(context: Context, closing: MonthClosing) {

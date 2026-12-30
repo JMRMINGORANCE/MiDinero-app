@@ -1,7 +1,6 @@
 package com.midinero.control.ui.screens
 
 import android.content.Intent
-import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.Category
 import com.midinero.control.domain.Budgets
 import com.midinero.control.domain.ChallengeState
+import com.midinero.control.domain.DetectionTrouble
 import com.midinero.control.domain.Forecast
 import com.midinero.control.domain.HomeBlock
 import com.midinero.control.domain.Split
@@ -128,9 +128,13 @@ fun HomeScreen(
     var showShare by rememberSaveable { mutableStateOf(false) }
     var arranging by rememberSaveable { mutableStateOf(false) }
 
+    val detectionStop = vm.detectionStop.collectAsStateWithLifecycle().value
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         detectionOn = PaymentNotificationListener.isEnabled(context)
+        vm.checkDetection()
     }
+    // Un pago recién detectado dice que ya funciona
+    LaunchedEffect(expenses) { if (loaded) vm.checkDetection() }
 
     val totalByCategory = remember(totals) { totals.associate { it.categoryId to it.totalCents } }
     val monthTotal = remember(totals) { totals.sumOf { it.totalCents } }
@@ -212,6 +216,18 @@ fun HomeScreen(
 
             if (pendingBizums.isNotEmpty()) item(key = "bizums") { PendingBizums(pendingBizums, onOpenBizum) }
 
+            if (detectionStop != null) item(key = "detection_stop") {
+                InfoCard(
+                    title = detectionStop.title(),
+                    text = detectionStop.explanation(),
+                    button = if (detectionStop.kind == DetectionTrouble.NO_PERMISSION) tr("Volver a activar", "Turn it back on") else tr("Revisar", "Check"),
+                    onClick = { if (detectionStop.kind == DetectionTrouble.NO_PERMISSION) openNotificationAccess(context) else onOpenSettings() },
+                    secondary = tr("Está bien", "It's fine") to { vm.dismissDetectionStop(detectionStop) },
+                    icon = AppIcons.Contactless,
+                    color = SectionColors.limits,
+                )
+            }
+
             if (closing != null && month == currentPeriod()) item(key = "closing") {
                 InfoCard(
                     title = tr("Así ha ido ${closing.month.monthName()}", "How ${closing.month.monthName()} went"),
@@ -267,7 +283,7 @@ fun HomeScreen(
                     }
                 }
 
-                if (!detectionOn) {
+                if (!detectionOn && detectionStop == null) {
                     item(key = "detection") {
                         TurnOnDetectionCard(onOpenSettings)
                     }
@@ -459,14 +475,7 @@ private fun TurnOnDetectionCard(onMore: () -> Unit) {
         title = tr("Activa la detección de Google Pay", "Turn on Google Pay detection"),
         text = tr("Dale a MiDinero acceso a las notificaciones para registrar automáticamente lo que pagas con el móvil.", "Give MiDinero notification access to log what you pay with your phone automatically."),
         button = tr("Activar", "Turn on"),
-        onClick = {
-            // Algunos móviles (Android Go, perfiles de trabajo) no traen esta pantalla
-            runCatching {
-                context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure {
-                Toast.makeText(context, tr("Abre Ajustes → Notificaciones → Acceso a notificaciones", "Open Settings → Notifications → Notification access"), Toast.LENGTH_LONG).show()
-            }
-        },
+        onClick = { openNotificationAccess(context) },
         secondary = tr("Más info", "Learn more") to onMore,
         icon = AppIcons.Contactless,
     )

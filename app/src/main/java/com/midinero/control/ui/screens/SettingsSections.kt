@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.midinero.control.data.Detection
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.UnrecognizedNotification
 import com.midinero.control.domain.Currencies
@@ -72,6 +73,17 @@ private fun ignoresBatteryOptimizations(context: Context): Boolean =
 private fun openSystemSettings(context: Context, action: String): Boolean =
     runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
+/** La pantalla de Android en la que se da acceso a las notificaciones. */
+internal fun openNotificationAccess(context: Context) {
+    // Algunos móviles (Android Go, perfiles de trabajo) no la traen
+    if (!openSystemSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) {
+        Toast.makeText(context, tr("Abre Ajustes → Notificaciones → Acceso a notificaciones", "Open Settings → Notifications → Notification access"), Toast.LENGTH_LONG).show()
+    }
+}
+
+/** «hace 5 minutos», «ayer». */
+private fun ago(at: Long): String = DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString().replaceFirstChar { it.lowercase() }
+
 /** «Detección de pagos»: el permiso, las apps de las que se lee y si Android deja a la app trabajar en segundo plano. */
 @Composable
 internal fun DetectionSection(vm: MainViewModel, detectionVm: DetectionViewModel = viewModel()) {
@@ -95,17 +107,14 @@ internal fun DetectionSection(vm: MainViewModel, detectionVm: DetectionViewModel
                 "MiDinero lee solo las notificaciones de las apps de pago que marques abajo para apuntar el importe y el comercio de cada pago. Los avisos no salen de tu móvil; si compartes el perfil, los demás reciben el gasto, cifrado.",
                 "MiDinero only reads notifications from the payment apps you tick below to log the amount and merchant of each payment. Notifications never leave your phone; if you share the profile, the others receive the expense, encrypted.",
             ),
-            detail = if (lastDetection > 0) {
-                tr("Último pago detectado: ", "Last payment detected: ") +
-                    DateUtils.getRelativeTimeSpanString(lastDetection, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-            } else tr("Todavía no se ha detectado ningún pago.", "No payment has been detected yet."),
+            detail = listOfNotNull(
+                if (lastDetection > 0) tr("Último pago detectado: ", "Last payment detected: ") + ago(lastDetection)
+                else tr("Todavía no se ha detectado ningún pago.", "No payment has been detected yet."),
+                // Dice si el lector está vivo aunque no haya pagos: solo se anota cuándo llega un aviso, no cuál
+                Detection.lastNoticeAt.takeIf { detectionOn && it > 0 }?.let { tr("Android le está pasando los avisos: el último, ", "Android is passing notifications to it: the last one, ") + ago(it) + "." },
+            ).joinToString("\n"),
             action = if (detectionOn) tr("Revisar permiso", "Check permission") else tr("Dar acceso a notificaciones", "Grant notification access"),
-            onAction = {
-                // Algunos móviles (Android Go, perfiles de trabajo) no traen esta pantalla
-                if (!openSystemSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) {
-                    Toast.makeText(context, tr("Abre Ajustes → Notificaciones → Acceso a notificaciones", "Open Settings → Notifications → Notification access"), Toast.LENGTH_LONG).show()
-                }
-            },
+            onAction = { openNotificationAccess(context) },
         )
         PlainTile {
             Text(tr("Apps de pago", "Payment apps"), style = MaterialTheme.typography.titleSmall)
