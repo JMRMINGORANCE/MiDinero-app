@@ -30,6 +30,20 @@ class ReceiptTextTest {
         assertEquals(LocalDate.of(2026, 10, 12), r.date)
     }
 
+    /** Lo que devuelve de verdad el lector con la letra de máquina de los tickets: un espacio tras cada coma. */
+    @Test
+    fun losDecimalesPuedenIrSeparadosDeLaComa() {
+        val r = ReceiptText.parse(
+            listOf(
+                "MERCADONA, S.A.", "C/ MAYOR 12 28001 MADRID", "01/03/2026 11:42", "1 LECHE ENTERA  1, 05", "2 PAN INTEGRAL  2, 40",
+                "1 CAFE MOLIDO  3, 95", "1 ACEITE 0LIVA 1L  8, 75", "TOTAL (€)  16, 15", "TARJETA BANCARIA  16, 15",
+            ),
+            LocalDate.of(2026, 3, 2),
+        )
+        assertEquals(ReceiptReading(1_615, "Mercadona", LocalDate.of(2026, 3, 1)), r)
+        assertEquals(121_000L, ReceiptText.parse(listOf("TOTAL A PAGAR", "1.210, 00"), today).amountCents)
+    }
+
     @Test
     fun barSinTotalClaro() {
         val rows = listOf("BAR EL RINCON DE PACO", "CIF B12345678", "Mesa 4", "2 CAÑAS 3,00", "1 RACION 9,50", "IMPORTE 12,50", "ENTREGADO 20,00", "CAMBIO 7,50", "13-10-26")

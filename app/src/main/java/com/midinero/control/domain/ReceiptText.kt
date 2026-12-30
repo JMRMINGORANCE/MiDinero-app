@@ -12,7 +12,8 @@ data class ReceiptReading(val amountCents: Long?, val merchant: String?, val dat
  * el total, el comercio y la fecha.
  */
 object ReceiptText {
-    private val amount = Regex("""(?<![\d.,])(\d{1,3}(?:[.\s]\d{3})*|\d+)[,.](\d{2})(?![\d])""")
+    // Con la letra de los tickets, el lector suele dejar un espacio tras la coma («16, 15»)
+    private val amount = Regex("""(?<![\d.,])(\d{1,3}(?:[.\s]\d{3})*|\d+)[,.]\s?(\d{2})(?![\d])""")
     private val totalWords = Regex("""(?i)\b(total(\s+a\s+pagar|\s+eur|\s+€|\s+compra|\s+ticket)?|importe(\s+total)?|a\s+pagar|tarjeta|amount\s+due|grand\s+total|sum[ae]?)\b""")
     private val notTotal = Regex("""(?i)\b(sub\s*-?total|base(\s+imponible)?|i\.?v\.?a|iva|impuestos?|tax|cambio|entregado|efectivo\s+entregado|descuento|ahorro|dto|propina|tip|cuota)\b""")
     private val dateRe = Regex("""\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})\b""")

@@ -34,7 +34,13 @@ object SharePush {
         )
     }
 
-    private suspend fun fromFirebase(context: Context): String? = withFirebase(context) { it.token.await() }
+    /** Si no puede (un móvil sin Google Play, por ejemplo), no se vuelve a intentar hasta dentro de un rato: tarda unos segundos. */
+    private suspend fun fromFirebase(context: Context): String? {
+        if (System.currentTimeMillis() < retryAt) return null
+        return withFirebase(context) { it.token.await() }.also { if (it == null) retryAt = System.currentTimeMillis() + 3_600_000 }
+    }
+
+    @Volatile private var retryAt = 0L
 
     /** Ya no se comparte nada: Google olvida que este móvil recibía avisos. */
     suspend fun stop(context: Context) { withFirebase(context) { it.deleteToken().await() } }
