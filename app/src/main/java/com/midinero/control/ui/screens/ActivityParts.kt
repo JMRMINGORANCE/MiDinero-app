@@ -107,10 +107,13 @@ internal enum class ActivitySort(private val es: String, private val en: String)
     val byDate: Boolean get() = this == NEWEST || this == OLDEST
 }
 
-/** Ordena los movimientos: por fecha (con hora) o por importe (las devoluciones, por lo que devuelven). */
+/**
+ * Ordena los movimientos: por fecha (con hora) o por importe (las devoluciones, por lo que devuelven). Lo que te devuelve un
+ * amigo lleva la hora de su gasto, y va justo detrás de él.
+ */
 internal fun sortActivity(list: List<Expense>, sort: ActivitySort): List<Expense> = when (sort) {
-    ActivitySort.NEWEST -> list.sortedWith(compareByDescending<Expense> { it.timestamp }.thenByDescending { it.id })
-    ActivitySort.OLDEST -> list.sortedWith(compareBy<Expense> { it.timestamp }.thenBy { it.id })
+    ActivitySort.NEWEST -> list.sortedWith(compareByDescending<Expense> { it.timestamp }.thenByDescending { it.refundOf ?: it.id }.thenBy { it.id })
+    ActivitySort.OLDEST -> list.sortedWith(compareBy<Expense> { it.timestamp }.thenBy { it.refundOf ?: it.id }.thenBy { it.id })
     ActivitySort.LARGEST -> list.sortedByDescending { abs(it.amountCents) }
     ActivitySort.SMALLEST -> list.sortedBy { abs(it.amountCents) }
 }
@@ -120,7 +123,12 @@ internal fun signedTotals(list: List<Expense>): String {
     val spent = list.filter { !it.isIncome }.sumOf { it.amountCents }
     val income = list.filter { it.isIncome }.sumOf { it.amountCents }
     return listOfNotNull(
-        if (spent > 0 || income == 0L) "-${formatCents(spent)}" else null,
+        when {
+            // Un día en que solo te devuelven algo
+            spent < 0 -> "+${formatCents(-spent)}"
+            spent > 0 || income == 0L -> "-${formatCents(spent)}"
+            else -> null
+        },
         if (income > 0) "+${formatCents(income)}" else null,
     ).joinToString(" · ")
 }

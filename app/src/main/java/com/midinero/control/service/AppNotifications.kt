@@ -157,7 +157,11 @@ object AppNotifications {
             actions = if (debtor != null) listOf(
                 action(if (debtor.balanceCents == bizum.amountCents) tr("Saldar", "Settle up") else tr("Restar de su deuda", "Take off their debt"), BizumActionReceiver.ACTION_SETTLE),
             )
-            else candidates.map { action("${it.merchant.take(18)} · ${formatCents(it.amountCents)}", BizumActionReceiver.ACTION_ASSIGN, it.id) } +
+            else candidates.map { e ->
+                // Los tres botones se reparten el ancho: solo el nombre, y el importe delante si los dos se llaman igual
+                val twin = candidates.count { it.merchant.equals(e.merchant, ignoreCase = true) } > 1
+                action(if (twin) "${formatCents(e.amountCents)} ${e.merchant}" else e.merchant, BizumActionReceiver.ACTION_ASSIGN, e.id)
+            } +
                 action(tr("Es un ingreso", "It's income"), BizumActionReceiver.ACTION_INCOME),
         )
     }
