@@ -62,8 +62,12 @@ it("al dejar un paquete avisa a los otros móviles y olvida los que ya no existe
   await join("movil-ana", "token-ana");
   await join("movil-luis", "token-luis");
   await join("movil-eva", "token-eva");
+  // Los móviles saben si se les va a avisar o tienen que preguntar
+  const alerts = async () => (await exports.default.fetch(`https://x/v1/groups/${id}/packets?after=0`, { headers: headers("movil-eva") })).headers.get("X-Push");
+  expect(await alerts()).toBe("0");
   env.FIREBASE_SERVICE_ACCOUNT = account;
   try {
+    expect(await alerts()).toBe("1");
     const r = await exports.default.fetch(`https://x/v1/groups/${id}/packets`, { method: "POST", headers: headers("movil-ana"), body: "x" });
     // El que lo deja no recibe a quién se avisa
     expect(await r.json()).toEqual({ seq: 1 });

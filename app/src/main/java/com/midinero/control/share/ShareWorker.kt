@@ -55,11 +55,12 @@ class ShareWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             )
         }
 
-        /** Mientras se comparta algún perfil, mira de vez en cuando: cada 6 horas si se reciben avisos, por si se pierde uno; si no, cada 15 minutos. */
+        /** Mientras se comparta algún perfil, mira de vez en cuando: cada 6 horas si llegan avisos, por si se pierde uno; si no, cada 15 minutos. */
         fun schedule(context: Context) {
             val manager = WorkManager.getInstance(context)
             val shared = ShareSync.sharedProfiles(context)
-            val minutes = if (shared.all { ShareSync.prefsOf(context, it.id).sharePush != null }) 6 * 60L else 15L
+            val alerts = shared.map { ShareSync.prefsOf(context, it.id) }.all { it.shareAlerts && it.sharePush != null }
+            val minutes = if (alerts) 6 * 60L else 15L
             if (shared.isEmpty()) manager.cancelUniqueWork(PERIODIC)
             else manager.enqueueUniquePeriodicWork(
                 PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<ShareWorker>(minutes, TimeUnit.MINUTES).setConstraints(online).build(),

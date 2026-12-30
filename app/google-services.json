@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "910133524041",
+    "project_id": "midinero-a6ac4",
+    "storage_bucket": "midinero-a6ac4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:910133524041:android:83ba1069db1c61020a7198",
+        "android_client_info": {
+          "package_name": "com.midinero.control"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARr6vIrAolPX7bA7ogFPnai-fua169vzY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

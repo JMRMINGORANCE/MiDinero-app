@@ -36,5 +36,5 @@ npm run dev     # en http://localhost:8787 (desde un emulador de Android, http:/
 Lo publica GitHub Actions (trabajo «Servidor» de `build.yml`) con estos secretos del repositorio:
 
 - `CLOUDFLARE_API_TOKEN`: clave de Cloudflare con la plantilla «Edit Cloudflare Workers». Sin ella no se publica nada.
-- `FIREBASE_SERVICE_ACCOUNT_JSON` (opcional): cuenta de servicio de Firebase, para los avisos. Sin ella los móviles se ponen al
-  día al abrir la app y cada 15 minutos.
+- `FIREBASE_SERVICE_ACCOUNT_JSON` (opcional): cuenta de servicio de Firebase, para los avisos, del mismo proyecto que
+  `app/google-services.json` (ese fichero no es secreto). Sin ella los móviles se ponen al día al abrir la app y cada 15 minutos.

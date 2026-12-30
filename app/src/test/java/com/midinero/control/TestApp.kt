@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.midinero.control.share.SharePush
 
 /** Aplicación para los tests de interfaz: igual que la real, pero con WorkManager de pruebas. */
 class TestApp : MiDineroApp() {
@@ -22,6 +23,8 @@ class TestApp : MiDineroApp() {
             this,
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
+        // Los tests no le piden nada a Firebase: el que lo necesita pone aquí su respuesta
+        SharePush.source = { null }
         super.onCreate()
     }
 }

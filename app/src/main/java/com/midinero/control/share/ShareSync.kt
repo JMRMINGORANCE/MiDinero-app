@@ -214,6 +214,7 @@ object ShareSync {
             // Lo ha vuelto a crear otro: su numeración empieza de nuevo
             if (reply.last < prefs.shareCursor) { prefs.shareCursor = 0; continue }
             if (reply.gap) prefs.shareAskAll = true
+            if (reply.alerts != prefs.shareAlerts) { prefs.shareAlerts = reply.alerts; ShareWorker.schedule(context) }
             val packets = reply.packets.mapNotNull { open(key, it) }
             if (packets.isNotEmpty()) news += data(context, id, prefs.shareDevice) { shared ->
                 if (packets.any { it.askAll }) shared.sendAllAgain()

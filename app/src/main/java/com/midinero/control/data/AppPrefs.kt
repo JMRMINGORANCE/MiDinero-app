@@ -257,7 +257,12 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getString("share_push", null)
         set(value) = prefs.edit().putString("share_push", value).apply()
 
-    fun clearShare() = edit { for (key in listOf("share_code", "share_device", "share_cursor", "share_ask_all", "share_synced_at", "share_push")) remove(key) }
+    /** Si el servidor envía avisos (no lo hace mientras no tenga la cuenta de Firebase). */
+    var shareAlerts: Boolean
+        get() = prefs.getBoolean("share_alerts", false)
+        set(value) = prefs.edit().putBoolean("share_alerts", value).apply()
+
+    fun clearShare() = edit { for (key in listOf("share_code", "share_device", "share_cursor", "share_ask_all", "share_synced_at", "share_push", "share_alerts")) remove(key) }
 
     // ---------- Retos de ahorro ----------
 

@@ -234,7 +234,13 @@ class ShareSyncTest {
             token = "aviso-1"
             ShareSync.sync(app, Profiles.current)
             assertEquals(listOf("aviso-1"), server.tokens(key))
+            assertEquals("el servidor aún no avisa", 15L, periodic())
+            server.alerts = true
+            ShareSync.sync(app, Profiles.current)
             assertEquals("con avisos basta con mirar de vez en cuando", 360L, periodic())
+            server.alerts = false
+            ShareSync.sync(app, Profiles.current)
+            assertEquals("si deja de avisar, otra vez a menudo", 15L, periodic())
 
             // Mientras no cambie no se repite; si el servidor olvida el grupo o Google lo cambia, sí
             val before = server.requests.count { it == "PUT device" }

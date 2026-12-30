@@ -49,7 +49,11 @@ export default {
         const { status, error, packets, last, more, gap } = await group.read(auth, device, after);
         if (error) return reply(status, { error });
         return new Response(frame(packets), {
-          headers: { "Content-Type": "application/octet-stream", "X-Last": last, "X-More": more ? "1" : "0", "X-Gap": gap ? "1" : "0" },
+          headers: {
+            "Content-Type": "application/octet-stream", "X-Last": last, "X-More": more ? "1" : "0", "X-Gap": gap ? "1" : "0",
+            // Si se avisa de lo nuevo; si no, cada móvil tiene que preguntar más a menudo
+            "X-Push": env.FIREBASE_SERVICE_ACCOUNT ? "1" : "0",
+          },
         });
       }
       default:

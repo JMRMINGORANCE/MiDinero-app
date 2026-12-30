@@ -5,7 +5,7 @@
     server_deploy.py comprobar URL   solo la comprobación, contra un servidor ya en marcha
 
 Necesita CLOUDFLARE_API_TOKEN (plantilla «Edit Cloudflare Workers»). Con FIREBASE_SERVICE_ACCOUNT_JSON, el servidor avisa además
-a los otros móviles. En una cuenta sin estrenar reserva la dirección <algo>.workers.dev, que es pública: no lleva nada personal.
+a los otros móviles (hacen falta los paquetes google-auth y requests para comprobarla). En una cuenta sin estrenar reserva la dirección <algo>.workers.dev, que es pública: no lleva nada personal.
 """
 import base64
 import json
@@ -19,7 +19,8 @@ import urllib.error
 import urllib.request
 
 API = os.environ.get("CLOUDFLARE_API", "https://api.cloudflare.com/client/v4")
-SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "server")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+SERVER = os.path.join(ROOT, "server")
 NO_SUBDOMAIN = 10007
 
 
@@ -62,18 +63,56 @@ def subdomain(account_id):
     sys.exit("::error::No se ha podido reservar la dirección workers.dev: elígela en Cloudflare → Workers")
 
 
+def firebase_account():
+    """La cuenta de servicio de Firebase, ya comprobada, o None si no está."""
+    text = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
+    if not text:
+        return None
+    try:
+        account = json.loads(text)
+        project, _ = account["project_id"], account["private_key"]
+    except (ValueError, KeyError, TypeError):
+        sys.exit("::error::FIREBASE_SERVICE_ACCOUNT_JSON no es la clave completa: hay que pegar el contenido entero del archivo que "
+                 "descarga Firebase en Cuentas de servicio → Generar nueva clave privada")
+    with open(os.path.join(ROOT, "app", "google-services.json"), encoding="utf-8") as f:
+        expected = json.load(f)["project_info"]["project_id"]
+    if project != expected:
+        sys.exit(f"::error::La clave de Firebase es del proyecto {project}, pero la app usa {expected}")
+    check_firebase(account)
+    return account
+
+
+def check_firebase(account):
+    """Pregunta a Google si con esta cuenta se podría enviar un aviso. No envía ninguno (validate_only)."""
+    from google.auth.exceptions import GoogleAuthError
+    from google.auth.transport.requests import AuthorizedSession
+    from google.oauth2 import service_account
+
+    try:
+        credentials = service_account.Credentials.from_service_account_info(account, scopes=["https://www.googleapis.com/auth/firebase.messaging"])
+        r = AuthorizedSession(credentials).post(
+            f"https://fcm.googleapis.com/v1/projects/{account['project_id']}/messages:send",
+            json={"validate_only": True, "message": {"topic": "prueba", "data": {"do": "sync"}}}, timeout=30,
+        )
+    except (GoogleAuthError, ValueError) as e:
+        sys.exit(f"::error::Google no acepta la clave de Firebase ({type(e).__name__}): genera otra y vuelve a guardarla")
+    if r.status_code != 200:
+        sys.exit(f"::error::Firebase no deja enviar avisos con esta clave: {r.status_code} {r.json().get('error', {}).get('message', '')}")
+    print("Firebase: la clave vale para enviar avisos")
+
+
 def deploy(name):
+    firebase = firebase_account()
     account_id = account()
     url = f"https://{name}.{subdomain(account_id)}.workers.dev"
     command = ["npx", "wrangler", "deploy", "--name", name]
     env = dict(os.environ, CLOUDFLARE_ACCOUNT_ID=account_id)
     env.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
     with tempfile.TemporaryDirectory() as folder:
-        firebase = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON")
         if firebase:
             file = os.path.join(folder, "secretos.json")
             with open(os.open(file, os.O_WRONLY | os.O_CREAT, 0o600), "w") as f:
-                json.dump({"FIREBASE_SERVICE_ACCOUNT": json.dumps(json.loads(firebase))}, f)
+                json.dump({"FIREBASE_SERVICE_ACCOUNT": json.dumps(firebase)}, f)
             command += ["--secrets-file", file]
         subprocess.run(command, cwd=SERVER, env=env, check=True)
     check(url)

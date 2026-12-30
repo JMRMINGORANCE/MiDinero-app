@@ -19,8 +19,11 @@ class ShareApi(private val key: ShareKey, private val device: String) {
     /** El servidor ha respondido que no. [status] es el código HTTP. */
     class Refused(val status: Int, val reason: String) : IOException("$status $reason")
 
-    /** [last]: por dónde seguir. [more]: quedan más por pedir. [gap]: se han borrado algunos que este móvil no recogió. */
-    class Reply(val packets: List<ByteArray>, val last: Long, val more: Boolean, val gap: Boolean)
+    /**
+     * [last]: por dónde seguir. [more]: quedan más por pedir. [gap]: se han borrado algunos que este móvil no recogió.
+     * [alerts]: el servidor avisa cuando hay algo nuevo.
+     */
+    class Reply(val packets: List<ByteArray>, val last: Long, val more: Boolean, val gap: Boolean, val alerts: Boolean)
 
     /** Entra en el grupo (con [create], creándolo si no existe) y dice a dónde mandar los avisos. Devuelve el último paquete. */
     suspend fun join(push: String?, create: Boolean): Long {
@@ -41,7 +44,7 @@ class ShareApi(private val key: ShareKey, private val device: String) {
                 add(ByteArray(input.readInt()).also(input::readFully))
             }
         }
-        return Reply(packets, r.header("X-Last").toLong(), r.header("X-More") == "1", r.header("X-Gap") == "1")
+        return Reply(packets, r.header("X-Last").toLong(), r.header("X-More") == "1", r.header("X-Gap") == "1", r.header("X-Push") == "1")
     }
 
     private class Response(val body: ByteArray, private val headers: Map<String?, List<String>>) {

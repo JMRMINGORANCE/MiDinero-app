@@ -19,6 +19,9 @@ class FakeShareServer : AutoCloseable {
     private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
     val url get() = "http://127.0.0.1:${socket.localPort}"
 
+    /** Si tiene la cuenta de Firebase para avisar. */
+    @Volatile var alerts = false
+
     /** Como si se cayera. */
     @Volatile var down = false
     val requests: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
@@ -73,7 +76,7 @@ class FakeShareServer : AutoCloseable {
         val more = all.size > now.size
         val out = ByteArrayOutputStream()
         DataOutputStream(out).run { now.forEach { writeInt(it.seq); writeInt(it.data.size); write(it.data) } }
-        return Answer(200, out.toByteArray(), mapOf("X-Last" to if (more) now.last().seq else g.last, "X-More" to if (more) 1 else 0, "X-Gap" to if (after < g.pruned) 1 else 0))
+        return Answer(200, out.toByteArray(), mapOf("X-Last" to if (more) now.last().seq else g.last, "X-More" to if (more) 1 else 0, "X-Gap" to if (after < g.pruned) 1 else 0, "X-Push" to if (alerts) 1 else 0))
     }
 
     private fun json(status: Int, vararg fields: Pair<String, Any>) = Answer(status, JSONObject(fields.toMap()).toString().toByteArray())
