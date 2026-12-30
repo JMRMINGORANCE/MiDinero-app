@@ -175,14 +175,14 @@ fun VehicleDetailScreen(vehicleId: Long, vm: MainViewModel, onBack: () -> Unit, 
 
     adding?.let { what ->
         PanelExpenseEditor(
-            vm, expense = null,
+            vm,
             initialCategoryId = if (what == TrackerKind.FUEL.name) fuelCategory?.id else carCategory?.id,
             initialDetails = ExpenseDetails(vehicleId = vehicle.id).encode(),
             onDismiss = { adding = null },
         )
     }
     expenses.firstOrNull { it.id == editingId }?.let { old ->
-        PanelExpenseEditor(vm, expense = old, initialCategoryId = null, onDismiss = { editingId = null })
+        MovementSheet(vm, old, onDismiss = { editingId = null })
     }
     if (editing) VehicleEditor(vehicle, onDismiss = { editing = false }, onSave = { hvm.saveVehicle(it) }, onDelete = { hvm.deleteVehicle(vehicle); onBack() })
 }

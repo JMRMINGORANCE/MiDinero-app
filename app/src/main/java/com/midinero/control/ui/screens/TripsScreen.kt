@@ -129,12 +129,9 @@ fun TripsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTrip: (Long) -> Uni
 
 /** Detalle de un viaje: cuánto va, a qué ritmo, en qué, y sus movimientos. */
 @Composable
-fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
+fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit, onOpenMerchant: ((String) -> Unit)? = null) {
     val trips by vm.trips.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
-    val expenseCategories by vm.expenseCategories.collectAsStateWithLifecycle()
-    val incomeCategories by vm.incomeCategories.collectAsStateWithLifecycle()
-    val merchants by vm.merchants.collectAsStateWithLifecycle()
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val trip = trips.firstOrNull { it.id == tripId }
     val expenses by remember(tripId) { vm.tripExpenses(tripId) }.collectAsStateWithLifecycle(emptyList())
@@ -179,20 +176,7 @@ fun TripDetailScreen(vm: MainViewModel, tripId: Long, onBack: () -> Unit) {
         }
     }
 
-    expenses.firstOrNull { it.id == editingId }?.let { old ->
-        ExpenseEditorDialog(
-            expense = old,
-            categories = expenseCategories,
-            incomeCategories = incomeCategories,
-            merchantSuggestions = merchants,
-            trips = trips,
-            rateFor = vm.prefs::rateFor,
-            onCreateCategory = vm::createCategory,
-            onDismiss = { editingId = null },
-            onSave = { d -> vm.updateExpense(old, d); editingId = null },
-            onDelete = { editingId = null; vm.deleteExpense(old) },
-        )
-    }
+    expenses.firstOrNull { it.id == editingId }?.let { MovementSheet(vm, it, onDismiss = { editingId = null }, onOpenMerchant = onOpenMerchant) }
 
     if (editing) {
         TripDialog(

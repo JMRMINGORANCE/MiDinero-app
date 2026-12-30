@@ -7,6 +7,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import androidx.core.graphics.scale
+import com.midinero.control.share.SharedPerson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +38,15 @@ object PaymentMethodsState {
     val list: StateFlow<List<Account>> = mutable
     internal val defaultMutable = MutableStateFlow<Long?>(null)
     val defaultId: StateFlow<Long?> = defaultMutable
+}
+
+/** Las personas de un perfil compartido que lleva las cuentas de quién debe a quién, tú ([me]) primero. */
+data class Sharers(val people: List<SharedPerson>, val me: String)
+
+/** Con quién se llevan las cuentas en el perfil abierto, para los editores; null = no se llevan. */
+object SharersState {
+    internal val mutable = MutableStateFlow<Sharers?>(null)
+    val current: StateFlow<Sharers?> = mutable
 }
 
 /** Cuántas veces usas cada categoría, para enseñar primero las más usadas al apuntar. */

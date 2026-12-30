@@ -40,7 +40,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseSource
-import com.midinero.control.data.Profiles
 import com.midinero.control.domain.Categorizer
 import com.midinero.control.domain.DateRange
 import com.midinero.control.domain.Duplicates
@@ -49,12 +48,10 @@ import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.tr
 import com.midinero.control.service.AppNotifications
-import com.midinero.control.ui.DebtsViewModel
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.PaidBackViewModel
 import com.midinero.control.ui.theme.AppIcons
-import kotlinx.coroutines.launch
 
 /** Filtros que pueden llegar desde otras pantallas: "uncategorized" o "category:ID". */
 private fun initialCategory(initialFilter: String?): Long? =
@@ -73,7 +70,6 @@ fun ExpensesScreen(
     /** Cambia cada vez que un aviso, un widget o un acceso directo piden abrir algo de lo anterior. */
     request: Long = 0L,
     onOpenSearch: () -> Unit = {},
-    debtsVm: DebtsViewModel = viewModel(),
     paidBackVm: PaidBackViewModel = viewModel(),
 ) {
     val month by vm.month.collectAsStateWithLifecycle()
@@ -82,13 +78,6 @@ fun ExpensesScreen(
     val range by vm.activityRange.collectAsStateWithLifecycle()
     val rangeExpenses by vm.rangeExpenses.collectAsStateWithLifecycle()
     val expenses = if (range != null) rangeExpenses else monthExpenses
-    // Con perfiles: a cuáles se puede pasar un movimiento desde su edición
-    val appContext = LocalContext.current.applicationContext
-    val profileFeatures by Profiles.features.collectAsStateWithLifecycle()
-    val moveProfiles = remember(profileFeatures) {
-        if (!profileFeatures.profiles) emptyList()
-        else Profiles.list(appContext).filter { it.id != Profiles.current }
-    }
     var pickingRange by remember { mutableStateOf(false) }
     val inPeriod = if (range != null) tr("en este periodo", "in this period") else tr("este mes", "this month")
     val categories by vm.categories.collectAsStateWithLifecycle()
@@ -112,7 +101,6 @@ fun ExpensesScreen(
     var sort by remember { mutableStateOf(ActivitySort.entries.getOrElse(vm.prefs.activitySort) { ActivitySort.NEWEST }) }
     var editingId by rememberSaveable { mutableStateOf(openExpenseId) }
     var creating by rememberSaveable { mutableStateOf(openNewExpense) }
-    var sharingId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Si Actividad ya estaba abierta, al llegar una petición nueva se recupera su estado guardado: lo que se pide se pone aquí
     var attended by rememberSaveable { mutableLongStateOf(request) }
     LaunchedEffect(request) {
@@ -148,15 +136,6 @@ fun ExpensesScreen(
             onDismiss = { pickingRange = false },
             onPicked = { vm.setActivityRange(it); pickingRange = false },
         )
-    }
-
-    fun delete(expense: Expense) {
-        val deleted = when {
-            expense.isIncome -> tr("Ingreso eliminado", "Income deleted")
-            expense.isRefund -> tr("Devolución eliminada", "Refund deleted")
-            else -> tr("Gasto eliminado", "Expense deleted")
-        }
-        vm.deleteExpenses(listOf(expense), "$deleted: ${expense.merchant}", snackbar)
     }
 
     val normalizedQuery = Categorizer.normalize(query)
@@ -198,7 +177,7 @@ fun ExpensesScreen(
         showDate = showDate,
         onClick = { if (selecting) toggle(expense.id) else editingId = expense.id },
         onLongClick = { haptics.longPress(); toggle(expense.id) },
-        onDelete = { delete(expense) },
+        onDelete = { vm.deleteMovement(expense, snackbar) },
         index = index,
         count = count,
         selected = expense.id in selected,
@@ -282,7 +261,7 @@ fun ExpensesScreen(
         }
         if (visible.isNotEmpty()) {
             item(key = "hint") {
-                HintCard(vm, "hint_expenses", tr("Toca un movimiento para editarlo; desliza a la izquierda para borrarlo.", "Tap a transaction to edit it; swipe left to delete it."), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                HintCard(vm, "hint_expenses", tr("Toca un movimiento para verlo o cambiarlo; desliza a la izquierda para borrarlo.", "Tap a transaction to see or change it; swipe left to delete it."), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         } else {
             item(key = "empty") {
@@ -382,67 +361,7 @@ fun ExpensesScreen(
     }
     BackHandler(enabled = selecting) { selected = emptySet() }
 
-    editing?.let { old ->
-        ExpenseEditorDialog(
-            expense = old,
-            paymentsLeft = paymentsLeft[old.id],
-            author = who[old.id]?.other,
-            categories = pickerCategories,
-            incomeCategories = incomeCategories,
-            merchantSuggestions = merchants,
-            onDismiss = { editingId = null },
-            rateFor = vm.prefs::rateFor,
-            onCreateCategory = vm::createCategory,
-            trips = trips,
-            onSave = { d ->
-                vm.updateExpense(old, d)
-                editingId = null
-            },
-            onDelete = {
-                editingId = null
-                delete(old)
-            },
-            onShare = {
-                editingId = null
-                sharingId = old.id
-            },
-            moveProfiles = moveProfiles,
-            onMoveToProfile = { target ->
-                editingId = null
-                vm.moveToProfile(old, target) { ok ->
-                    scope.launch {
-                        snackbar.showSnackbar(
-                            if (ok) tr("Movido a ${target.emoji} ${target.name}", "Moved to ${target.emoji} ${target.name}")
-                            else tr("No se ha podido mover", "Couldn't move it")
-                        )
-                    }
-                }
-            },
-            onOpenHistory = {
-                editingId = null
-                onOpenMerchant(Categorizer.merchantKey(old.merchant))
-            },
-            onDuplicate = {
-                editingId = null
-                vm.duplicateExpense(old)
-                scope.launch { snackbar.showSnackbar(tr("Gasto duplicado con fecha de hoy", "Expense duplicated with today's date")) }
-            },
-        )
-    }
-
-    sharingId?.let { id ->
-        expenses.firstOrNull { it.id == id }?.let { e ->
-            ShareExpenseDialog(
-                totalCents = e.amountCents - (refunded[e.id] ?: 0),
-                onDismiss = { sharingId = null },
-                onShare = { people ->
-                    debtsVm.shareExpense(e, people)
-                    sharingId = null
-                    scope.launch { snackbar.showSnackbar(tr("Compartido: queda tu parte y lo que te deben está en Cuentas con amigos", "Shared: your part stays here and what you're owed is in Split with friends")) }
-                },
-            )
-        }
-    }
+    editing?.let { e -> MovementSheet(vm, e, onDismiss = { editingId = null }, onOpenMerchant = onOpenMerchant) }
 
     if (creating) {
         ExpenseEditorDialog(

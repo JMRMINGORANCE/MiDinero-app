@@ -89,6 +89,7 @@ fun HomeScreen(
     // Como valor y no como estado («by»): la cuadrícula relee los estados al medirse y mezclaría lo de antes con lo de ahora
     val loaded = vm.loaded.collectAsStateWithLifecycle().value
     val split = vm.split.collectAsStateWithLifecycle().value
+    val books = vm.books.collectAsStateWithLifecycle().value
     val categories by vm.expenseCategories.collectAsStateWithLifecycle()
     val totals by vm.totals.collectAsStateWithLifecycle()
     val expenses by vm.expenses.collectAsStateWithLifecycle()
@@ -197,8 +198,8 @@ fun HomeScreen(
                 }
             }
 
-            if (split.size > 1 && split.any { it.second > 0 }) {
-                item(key = "split") { PeopleSplit(split, vm.prefs.shareDevice, onOpenShare, Modifier.entrance(entrance, 1)) }
+            if (split.size > 1 && (books != null || split.any { it.second > 0 })) {
+                item(key = "split") { PeopleSplit(split, vm.prefs.shareDevice, onOpenShare, Modifier.entrance(entrance, 1), books) }
             }
 
             if (pendingBizums.isNotEmpty()) item(key = "bizums") { PendingBizums(pendingBizums, onOpenBizum) }

@@ -113,12 +113,12 @@ fun MeterScreen(kind: TrackerKind, vm: MainViewModel, onBack: () -> Unit, hvm: H
     }
 
     if (adding) PanelExpenseEditor(
-        vm, expense = null, initialCategoryId = kindCategories.firstOrNull()?.id,
+        vm, initialCategoryId = kindCategories.firstOrNull()?.id,
         initialDetails = assetId?.let { ExpenseDetails(vehicleId = it).encode() },
         onDismiss = { adding = false },
     )
     expenses.firstOrNull { it.id == editingId }?.let { old ->
-        PanelExpenseEditor(vm, expense = old, initialCategoryId = null, onDismiss = { editingId = null })
+        MovementSheet(vm, old, onDismiss = { editingId = null })
     }
 }
 

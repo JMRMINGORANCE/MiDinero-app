@@ -33,6 +33,9 @@ val HIDDEN_AMOUNT: String get() = "•••• " + Currencies.symbol()
 fun formatCents(cents: Long): String =
     if (amountsHidden()) HIDDEN_AMOUNT else currencyFormat().format(cents / 100.0)
 
+/** Lo mismo aunque los importes estén ocultos: para un mensaje que se va a mandar a otra persona. */
+fun plainCents(cents: Long): String = currencyFormat().format(cents / 100.0)
+
 /** Importe sin céntimos cuando son cero, para escalas y notas: «200 €», «12,50 €». */
 fun shortMoney(cents: Long): String {
     val text = formatCents(cents)

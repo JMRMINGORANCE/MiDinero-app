@@ -5,10 +5,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
+import com.midinero.control.domain.Owed
+import com.midinero.control.domain.Settlement
+import com.midinero.control.domain.SplitRules
 import com.midinero.control.share.ShareException
 import com.midinero.control.share.ShareProblem
 import com.midinero.control.share.ShareSync
 import com.midinero.control.share.ShareWorker
+import com.midinero.control.share.SharedData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,6 +66,21 @@ class ShareViewModel(app: Application) : AndroidViewModel(app) {
         ShareSync.leave(getApplication(), id)
         ShareWorker.schedule(getApplication())
         refresh(id)
+    }
+
+    // ---------- Quién debe a quién ----------
+
+    /** Empieza a llevar las cuentas (o lo deja), o cambia el reparto. */
+    fun setSplitRules(id: Int, rules: SplitRules) = editing(id) { it.setSplitRules(rules) }
+
+    /** Quien debe [owed] le ha pagado [cents] a quien se lo debe. */
+    fun settle(id: Int, owed: Owed, cents: Long) = editing(id) { it.settle(owed.from, owed.to, cents) }
+
+    fun removeSettlement(id: Int, settlement: Settlement) = editing(id) { it.removeSettlement(settlement.id) }
+
+    /** Se guarda aquí y se ve al momento; a los demás les llega en cuanto haya conexión. */
+    private fun editing(id: Int, block: suspend (SharedData) -> Unit) {
+        viewModelScope.launch { ShareSync.edit(getApplication(), id, block); refresh(id) }
     }
 
     /** Abre la app con ese perfil (se reinicia). */

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
@@ -30,9 +31,11 @@ import com.midinero.control.share.FakeShareServer
 import com.midinero.control.share.Partner
 import com.midinero.control.share.ShareApi
 import com.midinero.control.share.ShareSync
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -81,15 +84,15 @@ class ShareFlowTest {
         compose.waitForIdle()
     }
 
-    /** Pulsa lo que tenga ese texto; con [part], basta con que lo contenga. */
-    private fun tap(label: String, part: Boolean = false) {
+    /** Pulsa lo que tenga ese texto; con [part], basta con que lo contenga, y con [last] es lo último que lo tenga (lo de la hoja abierta). */
+    private fun tap(label: String, part: Boolean = false, last: Boolean = false) {
         val matcher = hasText(label, substring = part) and hasClickAction()
         if (compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
             val lists = compose.onAllNodes(hasScrollToNodeAction())
             lists.fetchSemanticsNodes().indices.any { runCatching { lists[it].performScrollToNode(matcher) }.isSuccess }
         }
         see(matcher)
-        compose.onAllNodes(matcher).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onAllNodes(matcher).let { if (last) it.onLast() else it.onFirst() }.performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
 
@@ -131,6 +134,56 @@ class ShareFlowTest {
         compose.onAllNodes(hasText("Dejar de compartir") and hasClickAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performSemanticsAction(SemanticsActions.OnClick)
         see(hasText("Va cifrado"))
         assertNull(ShareSync.prefsOf(app, casa.id).shareCode)
+    }
+
+    /** Las cuentas están apagadas hasta que alguien las enciende; entonces las ven los dos, y se saldan. */
+    @Test
+    fun lasCuentasSeEnciendenSeVenEnLosDosMovilesYSeSaldan() {
+        runBlocking {
+            ana.join(ShareSync.create(app, Profiles.MAIN, "Luis", "👨"))
+            ana.add("Mercadona", 10_000, "Supermercado")
+            ana.sync()
+            ShareSync.sync(app, Profiles.MAIN)
+        }
+        // Sin encenderlas, la ficha solo dice quién lo apuntó
+        val id = runBlocking { app.repository.exportBackup() }.expenses.single { it.merchant == "Mercadona" }.id
+        open("expenses?edit=$id")
+        see(hasText("Lo apuntó") and hasText("Ana"))
+        assertTrue(compose.onAllNodes(hasText("Cuentas entre vosotros")).fetchSemanticsNodes().isEmpty())
+
+        open("share/0")
+        tap("Llevar las cuentas")
+        tap("Todo lo compartido")
+        tap("Llevar las cuentas", last = true)
+        see(hasText("Le debes ${formatCents(5_000)} a Ana"))
+        // Le llega a Ana sin que haga nada
+        runBlocking { ShareSync.sync(app, Profiles.MAIN); ana.sync() }
+        assertEquals(listOf(5_000L), runBlocking { ana.repo.books.first() }.owed.map { it.cents })
+
+        // La compra era solo para él: se dice en su ficha y las cuentas cambian
+        open("expenses?edit=$id")
+        tap("Cuentas entre vosotros")
+        see(hasText("Lo ha pagado Ana, para los dos"))
+        tap("👨 Tú", last = true)
+        see(hasText("Lo ha pagado Ana, solo para ti"))
+        open("share/0")
+        see(hasText("Le debes ${formatCents(10_000)} a Ana"))
+
+        tap("Saldar")
+        see(hasText("Le has pagado a Ana"))
+        tap("Saldar", last = true)
+        see(hasText("Estáis en paz"))
+        runBlocking { ShareSync.sync(app, Profiles.MAIN); ana.sync() }
+        assertEquals(emptyList<Long>(), runBlocking { ana.repo.books.first() }.owed.map { it.cents })
+        // Saldar no es un gasto
+        assertEquals(1, runBlocking { app.repository.exportBackup() }.expenses.size)
+
+        // Y se apagan para los dos sin perder nada
+        tap("Llevar las cuentas")
+        tap("Dejar de llevarlas")
+        see(hasText("Si queréis: reparte lo gastado entre vosotros", substring = true))
+        runBlocking { ShareSync.sync(app, Profiles.MAIN); ana.sync() }
+        assertFalse(runBlocking { ana.repo.books.first() }.rules.on)
     }
 
     @Test

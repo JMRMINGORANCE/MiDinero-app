@@ -18,12 +18,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.Debt
+import com.midinero.control.domain.MoneyRequest
 import com.midinero.control.domain.PersonBalance
+import com.midinero.control.domain.RequestItem
 import com.midinero.control.domain.Split
 import com.midinero.control.domain.centsToInput
 import com.midinero.control.domain.dateOf
@@ -125,8 +128,15 @@ private fun PersonTiles(balance: PersonBalance, pending: List<Debt>, onSettle: (
             title = balance.person,
             detail = if (owesMe) tr("Te debe $amount", "Owes you $amount") else tr("Le debes $amount", "You owe $amount"),
             detailColor = if (owesMe) BudgetColors.ok else BudgetColors.warning,
-            trailing = { TonalButton(onClick = onSettle) { Text(tr("Saldar", "Settle")) } },
         ) { PersonBadge(balance.person) }
+        val context = LocalContext.current
+        val actions = listOfNotNull(
+            if (!owesMe) null else Triple(AppIcons.Share, tr("Pedir", "Ask for it")) {
+                sendText(context, MoneyRequest.of(balance.person, pending.map { RequestItem(it.note, it.amountCents) }, balance.balanceCents))
+            },
+            Triple(AppIcons.Hand, tr("Saldar", "Settle"), onSettle),
+        )
+        TileRows(actions.size, columns = actions.size) { i, tile -> ActionTile(actions[i].first, actions[i].second, tile, onClick = actions[i].third) }
         pending.forEach { d ->
             ListTile(
                 title = d.note.ifBlank { tr("Sin concepto", "No description") },

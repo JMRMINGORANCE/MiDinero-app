@@ -87,6 +87,16 @@ internal class Navigator(private val nav: NavHostController) {
 
     fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
 
+    /**
+     * Abre lo que pide un aviso o un acceso directo. Lo que no es una pestaña va encima de Inicio: como pestaña recuperaría lo que
+     * se dejó abierto sobre ello la última vez, y no se vería lo que se ha pedido.
+     */
+    fun request(route: String) {
+        if (Tab.entries.any { it.route == route }) return go(route)
+        nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false)
+        open(route)
+    }
+
     fun back() { nav.popBackStack() }
 
     fun category(id: Long) = open("category/$id")
@@ -217,7 +227,7 @@ private fun NavGraphBuilder.plan(go: Navigator, vm: MainViewModel) {
     composable("recurring") { RecurringScreen(vm = vm, onBack = go::back) }
     composable("goals") { GoalsScreen(onBack = go::back) }
     composable("trips") { TripsScreen(vm = vm, onBack = go::back, onOpenTrip = { id -> go.open("trip/$id") }) }
-    composable("trip/{id}", arguments = idArgument) { TripDetailScreen(vm = vm, tripId = it.idArg, onBack = go::back) }
+    composable("trip/{id}", arguments = idArgument) { TripDetailScreen(vm = vm, tripId = it.idArg, onBack = go::back, onOpenMerchant = go::merchant) }
     composable("debts") { DebtsScreen(onBack = go::back) }
     composable("challenges") { ChallengesScreen(vm = vm, onBack = go::back) }
 }
@@ -236,7 +246,7 @@ private fun NavGraphBuilder.homeAndCar(go: Navigator, vm: MainViewModel) {
 
 /** Organizar y buscar: categorías, comercios, reglas, periodos, importar, perfiles, ajustes y ayuda. */
 private fun NavGraphBuilder.organize(go: Navigator, vm: MainViewModel) {
-    composable("search") { SearchScreen(vm = vm, onBack = go::back) }
+    composable("search") { SearchScreen(vm = vm, onBack = go::back, onOpenMerchant = go::merchant) }
     composable("compare") { CompareScreen(onBack = go::back, onOpenCategory = go::category) }
     composable("categories") { CategoriesScreen(vm = vm, onBack = go::back) }
     composable("category/{id}", arguments = idArgument) {

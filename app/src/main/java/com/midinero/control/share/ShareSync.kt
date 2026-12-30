@@ -154,6 +154,8 @@ object ShareSync {
             val prefs = prefsOf(context, id)
             val key = prefs.shareCode?.let(ShareKey::parse) ?: return@translating
             if (prefs.shareFormat < FORMAT) { prefs.shareAskAll = true; prefs.shareFormat = FORMAT }
+            // Lo de aquí, antes de salir a la red: sin conexión también entra en las cuentas entre todos
+            data(context, id, prefs.shareDevice) { it.collect() }
             val news = receive(context, id, prefs, key)
             send(context, id, prefs, key)
             prefs.shareSyncedAt = System.currentTimeMillis()

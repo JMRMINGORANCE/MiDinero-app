@@ -274,15 +274,13 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
         val category = (local ?: twin ?: Category(id = revived(row) { categories.getById(it) }, name = "", emoji = "", colorHex = "")).with(content)
         val id = save(category, r.uid)
         val known = summary(categories.getById(id)!!.content())
-        // Si el nombre ha tenido que cambiar, es un cambio más, y los demás tienen que saberlo
-        val renamed = categories.getById(id)!!.name != content.getString("name")
-        val (at, by) = when {
-            renamed -> maxOf(r.changedAt, newer?.changedAt ?: 0) + 1 to me
-            newer != null -> newer.changedAt to newer.changedBy
-            else -> r.changedAt to r.changedBy
-        }
-        dao.put(r.row(id, known, row?.author ?: r.author).copy(changedAt = at, changedBy = by, pending = renamed || newer != null))
-        dao.rowsOf(CATEGORY, id).filter { it.uid != r.uid && !it.deleted }.forEach { dao.put(it.copy(changedAt = at, changedBy = by, known = known, pending = it.pending || it.known != known)) }
+        // Si aquí no ha quedado como llegó (ha habido que cambiarle el nombre, o su gemela es más reciente), es un cambio de este móvil,
+        // y los demás tienen que saberlo. Lo mismo con sus otros identificadores. Nunca con la hora y el autor de otro cambio: habría
+        // dos distintos con la misma marca y cada móvil se quedaría con uno
+        val changed = known != summary(category.with(c).content())
+        val at = if (changed) maxOf(r.changedAt, newer?.changedAt ?: 0) + 1 else r.changedAt
+        dao.put(r.row(id, known, row?.author ?: r.author).copy(changedAt = at, changedBy = if (changed) me else r.changedBy, pending = changed))
+        dao.rowsOf(CATEGORY, id).filter { it.uid != r.uid && !it.deleted && it.known != known }.forEach { dao.put(it.changed(at).copy(known = known)) }
         if (local == null) {
             dao.linkExpenses(r.uid, id)
             dao.linkCharges(r.uid, id)
@@ -305,12 +303,13 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
      */
     private suspend fun save(c: Category, uid: String): Long {
         val all = categories.getAll()
-        fun free(name: String) = generateSequence(2) { it + 1 }.map { "$name ($it)" }.first { n -> all.none { it.name.equals(n, ignoreCase = true) } }
+        // El nombre que ya tiene la que se renombra también le vale
+        fun free(name: String, id: Long) = generateSequence(2) { it + 1 }.map { "$name ($it)" }.first { n -> all.none { it.id != id && it.name.equals(n, ignoreCase = true) } }
         val other = all.firstOrNull { it.id != c.id && it.name.equals(c.name, ignoreCase = true) }
         val otherRows = other?.let { dao.rowsOf(CATEGORY, it.id) }.orEmpty()
-        val mine = if (other != null && otherRows.any { it.uid < uid }) c.copy(name = free(c.name)) else c
+        val mine = if (other != null && otherRows.any { it.uid < uid }) c.copy(name = free(c.name, c.id)) else c
         if (other != null && mine === c) {
-            val renamed = other.copy(name = free(other.name))
+            val renamed = other.copy(name = free(other.name, other.id))
             categories.update(renamed)
             otherRows.filter { !it.deleted }.forEach { dao.put(it.changed(it.changedAt).copy(known = summary(renamed.content()))) }
         }

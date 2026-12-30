@@ -1362,9 +1362,13 @@ class ExpenseRepository(
 
     // ---------- Gastos recurrentes ----------
 
-    /** Crea o actualiza un recurrente y apunta los cargos que ya tocaban. */
-    suspend fun saveRecurring(recurring: RecurringExpense) {
-        if (recurring.id == 0L) recurringDao.insert(recurring) else recurringDao.update(recurring)
+    /**
+     * Crea o actualiza un recurrente y apunta los cargos que ya tocaban. En un perfil que lleva las cuentas, [payer] es quien lo paga
+     * y [forWhom] para quién es (null = para todos).
+     */
+    suspend fun saveRecurring(recurring: RecurringExpense, payer: String? = null, forWhom: String? = null) {
+        val id = if (recurring.id == 0L) recurringDao.insert(recurring) else recurring.id.also { recurringDao.update(recurring) }
+        if (payer != null) setChargePayer(id, payer, forWhom)
         generateDueRecurring()
     }
 

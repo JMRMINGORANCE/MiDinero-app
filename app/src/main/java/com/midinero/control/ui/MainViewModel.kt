@@ -382,12 +382,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val paymentsLeft: StateFlow<Map<Long, Int>> =
         repo.paymentsLeft.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    fun saveRecurring(recurring: RecurringExpense) {
+    /** [payer] y [forWhom]: quién lo paga y para quién es, en un perfil que lleva las cuentas. */
+    fun saveRecurring(recurring: RecurringExpense, payer: String? = null, forWhom: String? = null) {
         viewModelScope.launch {
             val withCategory = if (recurring.categoryId == null && !recurring.isIncome) {
                 recurring.copy(categoryId = repo.categorize(recurring.name))
             } else recurring
-            repo.saveRecurring(withCategory)
+            repo.saveRecurring(withCategory, payer, forWhom)
         }
     }
 
@@ -439,7 +440,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         d.rate?.let { r -> d.originalCurrency?.let { prefs.setRate(it, r) } }
         addExpense(
             d.amountCents, d.merchant, d.note, d.categoryId, d.timestamp, d.isIncome, d.originalCurrency, d.originalAmountCents,
-            tripId = d.tripId, autoTrip = false, receipt = d.receipt, details = d.details, accountId = d.accountId,
+            tripId = d.tripId, autoTrip = false, receipt = d.receipt, details = d.details, accountId = d.accountId, payer = d.payer, forWhom = d.forWhom,
         )
         val prevId = d.previousFuelId
         val prevKm = d.previousFuelKm
@@ -460,13 +461,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         receipt: String? = null,
         details: String? = null,
         accountId: Long? = null,
+        /** En un perfil que lleva las cuentas, quién lo ha pagado (null = tú) y para quién es (null = para todos). */
+        payer: String? = null,
+        forWhom: String? = null,
     ) {
         viewModelScope.launch {
             val trip = tripId ?: if (autoTrip && !isIncome) repo.autoTripFor(timestamp) else null
             val finalCategory = categoryId ?: if (isIncome) {
                 repo.categoryIdByName(DefaultCategories.OTROS_INGRESOS)
             } else repo.categorize(merchant)
-            repo.addExpense(
+            val id = repo.addExpense(
                 Expense(
                     amountCents = amountCents,
                     merchant = merchant.trim(),
@@ -483,7 +487,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     accountId = accountId,
                 )
             )
+            if (payer != null) repo.setPayer(id, payer, forWhom)
         }
+    }
+
+    fun setPayer(expense: Expense, payer: String, forWhom: String?) {
+        viewModelScope.launch { repo.setPayer(expense.id, payer, forWhom) }
     }
 
     /** Apunta una frase rápida ("12,50 café ayer"). Devuelve lo entendido o null si no hay importe. */
@@ -575,6 +584,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             snackbar?.showUndo(message) { viewModelScope.launch { deleted.forEach { repo.restoreExpense(it) } } }
         }
     }
+
+    /** Borra un movimiento desde su ficha o deslizándolo, y deja deshacerlo. */
+    fun deleteMovement(expense: Expense, snackbar: SnackbarHostState) {
+        val deleted = when {
+            expense.isIncome -> tr("Ingreso eliminado", "Income deleted")
+            expense.isRefund -> tr("Devolución eliminada", "Refund deleted")
+            else -> tr("Gasto eliminado", "Expense deleted")
+        }
+        deleteExpenses(listOf(expense), "$deleted: ${expense.merchant}", snackbar)
+    }
+
+    /** Un aviso breve que sigue aunque se cierre la hoja desde la que se pide. */
+    fun say(message: String, snackbar: SnackbarHostState) {
+        viewModelScope.launch { snackbar.showSnackbar(message) }
+    }
+
+    /** Cambia la categoría de un movimiento desde su ficha; con [always], vale también para los próximos pagos en ese comercio. */
+    fun setCategory(expense: Expense, categoryId: Long, always: Boolean) = updateExpense(expense, expense.copy(categoryId = categoryId), learnMerchant = always)
 
     /** Selección múltiple: pone la misma categoría a varios movimientos. */
     fun setCategory(ids: List<Long>, categoryId: Long) {

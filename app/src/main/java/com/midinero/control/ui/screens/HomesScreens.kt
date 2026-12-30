@@ -131,14 +131,14 @@ fun HomeDetailScreen(homeId: Long, vm: MainViewModel, onBack: () -> Unit, hvm: H
 
     adding?.let { name ->
         PanelExpenseEditor(
-            vm, expense = null,
+            vm,
             initialCategoryId = TrackerKind.of(name)?.let { Meters.categoriesOf(it, categories).firstOrNull()?.id },
             initialDetails = ExpenseDetails(vehicleId = home.id).encode(),
             onDismiss = { adding = null },
         )
     }
     expenses.firstOrNull { it.id == editingId }?.let { old ->
-        PanelExpenseEditor(vm, expense = old, initialCategoryId = null, onDismiss = { editingId = null })
+        MovementSheet(vm, old, onDismiss = { editingId = null })
     }
     if (editing) VehicleEditor(home, onDismiss = { editing = false }, onSave = { hvm.saveVehicle(it) }, onDelete = { hvm.deleteVehicle(home); onBack() }, home = true)
 }

@@ -1,7 +1,10 @@
 package com.midinero.control.ui
 
+import com.midinero.control.data.Expense
 import com.midinero.control.data.Profiles
 import com.midinero.control.domain.Lang
+import com.midinero.control.domain.SplitRules
+import com.midinero.control.domain.SplitTerms
 import com.midinero.control.share.FakeShareServer
 import com.midinero.control.share.Partner
 import com.midinero.control.share.ShareApi
@@ -56,6 +59,21 @@ abstract class ShareTour(private val name: String, private val english: Boolean 
         screen("expenses", "${name}_118_detalle") { tap("Cine Yelmo", prefix = true) }
         back()
         screen("more", "${name}_119_mas")
+        screen("share/0", "${name}_122_cuentas_apagadas")
+        screen("share/0", "${name}_123_reparto") { tap("Llevar las cuentas", prefix = true); tap("Keep track of who owes what", prefix = true); tap("Por porcentajes"); tap("By percentage") }
+        back()
+        runBlocking {
+            app.repository.addExpense(Expense(amountCents = 1_890, merchant = "Pizzería Roma", categoryId = app.repository.categoryIdByName("Restaurantes"), timestamp = System.currentTimeMillis() - 3_600_000))
+            val today = java.time.LocalDate.now().toEpochDay()
+            ShareSync.edit(app, Profiles.MAIN) { it.setSplitRules(SplitRules(true, listOf(SplitTerms(0, it.people().associate { p -> p.id to 1 })))) }
+            ShareSync.edit(app, Profiles.MAIN) { it.settle(app.prefs.shareDevice, "movil-ana", 1_000, today * 86_400_000L) }
+        }
+        screen("home", "${name}_124_inicio_cuentas")
+        screen("share/0", "${name}_125_cuentas") { tap("Cómo sale"); tap("How it adds up"); tap("Ya saldado", prefix = true); tap("Settled", prefix = true) }
+        screen("share/0", "${name}_126_saldar") { tap("Saldar"); tap("Settle up") }
+        back()
+        screen("expenses", "${name}_127_quien_paga") { tap("Cine Yelmo", prefix = true); tap("Cuentas entre vosotros", prefix = true); tap("Your shared accounts", prefix = true) }
+        back()
         screen("share/0", "${name}_115_personas")
         runBlocking { ShareSync.create(app, 1, "Luis", "👨") }
         screen("share/1", "${name}_120_sin_abrir") { repeat(4) { Thread.sleep(300); compose.waitForIdle() } }

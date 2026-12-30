@@ -130,6 +130,19 @@ data class ExpenseDetails(
     }
 }
 
+/** Los datos extra en una línea: «Seat León · 40,5 l · 620 km». [asset] da el nombre del coche o la vivienda. */
+fun ExpenseDetails.summary(asset: (Long) -> String?): String = listOfNotNull(
+    vehicleId?.let(asset),
+    liters?.let { formatQuantity(it, 2) + " l" },
+    tripKm?.let { formatQuantity(it, 0) + " km" },
+    kwhConsumed?.let { formatQuantity(it) + " kWh" },
+    kwhExported?.let { tr("${formatQuantity(it)} kWh vertidos", "${formatQuantity(it)} kWh exported") },
+    kwh?.let { formatQuantity(it) + " kWh" },
+    m3?.let { formatQuantity(it) + " m³" },
+    odometerKm?.let { tr("a los ${formatQuantity(it.toDouble(), 0)} km", "at ${formatQuantity(it.toDouble(), 0)} km") },
+    services.takeIf { it.isNotEmpty() }?.sortedBy { it.ordinal }?.joinToString(", ") { it.label },
+).joinToString(" · ")
+
 /** Lo que escribe el usuario («40,5», «1.234,5», «620») a número; null si no es un número válido. */
 fun parseQuantity(text: String): Double? {
     val t = text.trim().replace(" ", "")

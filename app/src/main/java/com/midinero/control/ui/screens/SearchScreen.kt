@@ -44,14 +44,10 @@ import com.midinero.control.ui.theme.AppIcons
 
 /** Buscar en todos los meses por comercio, nota, categoría o importe. */
 @Composable
-fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
+fun SearchScreen(vm: MainViewModel, onBack: () -> Unit, onOpenMerchant: ((String) -> Unit)? = null) {
     val text by vm.search.collectAsStateWithLifecycle()
     val results by vm.searchResults.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
-    val expenseCategories by vm.expenseCategories.collectAsStateWithLifecycle()
-    val incomeCategories by vm.incomeCategories.collectAsStateWithLifecycle()
-    val merchants by vm.merchants.collectAsStateWithLifecycle()
-    val trips by vm.trips.collectAsStateWithLifecycle()
     val byId = categories.associateBy { it.id }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val focus = remember { FocusRequester() }
@@ -109,26 +105,7 @@ fun SearchScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
     }
 
-    results.firstOrNull { it.id == editingId }?.let { old ->
-        ExpenseEditorDialog(
-            expense = old,
-            categories = expenseCategories,
-            incomeCategories = incomeCategories,
-            merchantSuggestions = merchants,
-            trips = trips,
-            rateFor = vm.prefs::rateFor,
-            onCreateCategory = vm::createCategory,
-            onDismiss = { editingId = null },
-            onSave = { d ->
-                vm.updateExpense(old, d)
-                editingId = null
-            },
-            onDelete = {
-                editingId = null
-                vm.deleteExpense(old)
-            },
-        )
-    }
+    results.firstOrNull { it.id == editingId }?.let { MovementSheet(vm, it, onDismiss = { editingId = null }, onOpenMerchant = onOpenMerchant) }
 }
 
 /** Antes de escribir: lo que se puede buscar, con ejemplos que se tocan, y las últimas búsquedas. */

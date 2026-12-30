@@ -23,6 +23,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.midinero.control.watch.WatchBridge
 import com.midinero.control.widget.SpendingWidget
@@ -80,6 +82,12 @@ open class MiDineroApp : Application() {
         appScope.launch { repository.vehicles.collect { com.midinero.control.data.VehiclesState.mutable.value = it } }
         appScope.launch { repository.paymentMethods.collect { com.midinero.control.data.PaymentMethodsState.mutable.value = it } }
         appScope.launch { prefs.changes.collect { com.midinero.control.data.PaymentMethodsState.defaultMutable.value = prefs.defaultPaymentMethod } }
+        appScope.launch {
+            combine(repository.books.map { it.rules.on }.distinctUntilChanged(), repository.people) { on, people ->
+                val me = prefs.shareDevice
+                if (!on) null else com.midinero.control.data.Sharers(people.sortedBy { if (it.id == me) "" else it.name.lowercase() }, me)
+            }.collect { com.midinero.control.data.SharersState.mutable.value = it }
+        }
         appScope.launch {
             combine(repository.categories, repository.allExpenses) { cats, list ->
                 val ids = cats.filter { it.kind == com.midinero.control.domain.TrackerKind.FUEL.name }.map { it.id }.toSet()

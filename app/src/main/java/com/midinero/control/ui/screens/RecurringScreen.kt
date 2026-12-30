@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import com.midinero.control.data.Category
 import com.midinero.control.data.Frequency
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.RecurringHistory
+import com.midinero.control.data.SharersState
 import com.midinero.control.domain.Categorizer
 import com.midinero.control.domain.CategoryNames
 import com.midinero.control.domain.Lang
@@ -47,6 +49,7 @@ import com.midinero.control.domain.parseUserAmount
 import com.midinero.control.domain.recurringTemplates
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
+import com.midinero.control.share.SharedWho
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.AppIcons
@@ -172,6 +175,7 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
         )
     }
 
+    val chargeWho by vm.chargeWho.collectAsStateWithLifecycle()
     editingId?.let { id -> recurring.firstOrNull { it.id == id } }?.let { r ->
         var history by remember(r.id) { mutableStateOf<RecurringHistory?>(null) }
         LaunchedEffect(r.id) { history = vm.recurringHistory(r.id) }
@@ -182,8 +186,9 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
             incomeCategories = incomeCategories,
             onCreateCategory = vm::createCategory,
             history = history,
+            who = chargeWho[r.id],
             onDismiss = { editingId = null },
-            onSave = { vm.saveRecurring(it); editingId = null },
+            onSave = { charge, payer, forWhom -> vm.saveRecurring(charge, payer, forWhom); editingId = null },
             onDelete = { vm.deleteRecurring(r); editingId = null },
             onSkip = {
                 vm.skipNextCharge(r)
@@ -209,7 +214,7 @@ fun RecurringScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
             incomeCategories = incomeCategories,
             onCreateCategory = vm::createCategory,
             onDismiss = { creating = false },
-            onSave = { vm.saveRecurring(it); creating = false },
+            onSave = { charge, payer, forWhom -> vm.saveRecurring(charge, payer, forWhom); creating = false },
         )
     }
 }
@@ -275,7 +280,9 @@ private fun RecurringDialog(
     incomeCategories: List<Category>,
     onCreateCategory: (Category, (Long?) -> Unit) -> Unit,
     onDismiss: () -> Unit,
-    onSave: (RecurringExpense) -> Unit,
+    /** Con quién lo paga y para quién es, si en este perfil se llevan las cuentas. */
+    onSave: (RecurringExpense, payer: String?, forWhom: String?) -> Unit,
+    who: SharedWho? = null,
     history: RecurringHistory? = null,
     onDelete: (() -> Unit)? = null,
     onSkip: (() -> Unit)? = null,
@@ -306,6 +313,9 @@ private fun RecurringDialog(
     }
     var remind by rememberSaveable { mutableStateOf(recurring?.remindDayBefore ?: false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val sharers by SharersState.current.collectAsState()
+    var payer by rememberSaveable { mutableStateOf(who?.payer?.id) }
+    var forWhom by rememberSaveable { mutableStateOf(who?.forWhom?.id) }
 
     val amount = parseUserAmount(amountText)
     val tooBig = amount != null && amount > MAX_AMOUNT_CENTS
@@ -345,6 +355,7 @@ private fun RecurringDialog(
                     isIncome = isIncome,
                     active = if (remaining != null && remaining > 0) true else base.active || recurring == null,
                 ),
+                sharers?.takeIf { !isIncome }?.let { payer ?: it.me }, forWhom,
             )
         },
     ) {
@@ -471,6 +482,9 @@ private fun RecurringDialog(
         CategoryPicker(if (isIncome) incomeCategories else categories, categoryId, onCreate = onCreateCategory, isIncome = isIncome) { categoryId = it }
         if (categoryId == null && !isIncome) {
             FieldHint(tr("Si no eliges ninguna, MiDinero la intentará adivinar por el nombre.", "If you don't pick one, MiDinero will try to guess it from the name."))
+        }
+        if (!isIncome) sharers?.let { s ->
+            TileGroup(Modifier.padding(top = 14.dp)) { WhoTile(s, payer ?: s.me, forWhom, charge = true) { p, w -> payer = p; forWhom = w } }
         }
         Spacer(Modifier.height(14.dp))
         AppField(

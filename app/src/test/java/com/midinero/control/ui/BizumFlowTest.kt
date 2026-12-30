@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.platform.app.InstrumentationRegistry
 import com.midinero.control.MiDineroApp
 import com.midinero.control.TestApp
@@ -116,7 +118,7 @@ class BizumFlowTest {
         tap("A medias: ${shortMoney(5_000)}")
         tap("Apuntar")
         waitFor("devuelto") { cost() == 5_000L }
-        // El editor sigue abierto y lo enseña
+        // La ficha sigue abierta y lo enseña
         see(hasText("Te ha costado"))
         see(hasText("Devuelto"))
     }
@@ -132,16 +134,50 @@ class BizumFlowTest {
         assertTrue(runBlocking { repo.exportBackup().expenses.none { it.isIncome } })
     }
 
+    /** La ficha de un movimiento: su categoría se cambia sin abrir el formulario, y el resto, en «Editar», del que se vuelve a ella. */
+    @Test
+    fun laFichaCambiaLaCategoriaYLlevaAlEditor() {
+        val ocio = runBlocking { repo.categoryIdByName(DefaultCategories.OCIO) }
+        open("expenses?edit=${dinner.id}")
+        see(hasText("Categoría") and hasText(DefaultCategories.RESTAURANTES) and hasClickAction())
+        assertTrue("La ficha no es el formulario", compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty())
+        tap("Categoría")
+        see(hasText("Usar siempre esta categoría para «Pizzería Roma»"))
+        tap(DefaultCategories.OCIO)
+        waitFor("categoría") { repo.expenseById(dinner.id)?.categoryId == ocio }
+        see(hasText("Categoría") and hasText(DefaultCategories.OCIO) and hasClickAction())
+
+        tap("Editar")
+        see(hasText("Editar gasto"))
+        val note = hasSetTextAction() and hasText("Nota (opcional)")
+        see(note)
+        compose.onAllNodes(note).onLast().performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Cumple de Ana")) }
+        tap("Guardar")
+        compose.waitUntilDoesNotExist(hasText("Editar gasto"), 8_000)
+        see(hasText("Nota") and hasText("Cumple de Ana"))
+    }
+
+    @Test
+    fun desdeLaFichaSeBorraYSePuedeDeshacer() {
+        open("expenses?edit=${dinner.id}")
+        tap("Eliminar")
+        waitFor("borrado") { repo.expenseById(dinner.id) == null }
+        compose.waitUntilDoesNotExist(hasText("Editar") and hasClickAction(), 8_000)
+        tap("Deshacer")
+        waitFor("deshecho") { repo.expenseById(dinner.id)?.amountCents == 10_000L }
+    }
+
     /** Con Actividad ya abierta, tocar el aviso de un pago tiene que abrir ese gasto. */
     @Test
     fun elAvisoDeUnPagoAbreSuGastoAunqueActividadYaEsteAbierta() {
         open("expenses")
         see(hasText("Pizzería Roma"))
+        val sheet = hasText("Editar") and hasClickAction()
         repeat(2) {
             open("expenses?edit=${dinner.id}")
-            see(hasText("Editar gasto"))
+            see(sheet)
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-            compose.waitUntilDoesNotExist(hasText("Editar gasto"), 8_000)
+            compose.waitUntilDoesNotExist(sheet, 8_000)
         }
         // Lo mismo con el «+» del widget
         open("expenses?add=true")

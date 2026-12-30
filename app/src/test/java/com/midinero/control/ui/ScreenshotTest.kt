@@ -116,6 +116,9 @@ abstract class SheetTour(private val theme: String) : Screenshots() {
             listOf("98_mes", "settings", "Mi mes empieza", ""),
             listOf("99_ayuda", "help", "No se detectan", ""),
             listOf("100_bancos", "settings", "Bancos", ""),
+            listOf("101_sin_categoria", "search", "SumUp", ""),
+            listOf("102_repostaje", "panel/FUEL", "Repsol", ""),
+            listOf("103_nomina", "expenses", "Nómina", ""),
         ),
     )
 

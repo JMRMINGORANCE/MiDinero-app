@@ -270,32 +270,20 @@ fun PanelEntryTile(expense: Expense, category: Category?, detail: String?, onCli
     ) { MerchantBadge(expense.merchant, category) }
 }
 
-/** Editor de gastos para los paneles: nuevo (con su categoría y datos de partida) o uno ya apuntado. */
+/** Apuntar un gasto desde un panel, con su categoría y sus datos de partida. */
 @Composable
-fun PanelExpenseEditor(
-    vm: MainViewModel,
-    expense: Expense?,
-    initialCategoryId: Long?,
-    initialDetails: String? = null,
-    onDismiss: () -> Unit,
-) {
+fun PanelExpenseEditor(vm: MainViewModel, initialCategoryId: Long?, initialDetails: String? = null, onDismiss: () -> Unit) {
     val categories by vm.expenseCategories.collectAsStateWithLifecycle()
-    val incomeCategories by vm.incomeCategories.collectAsStateWithLifecycle()
     val trips by vm.trips.collectAsStateWithLifecycle()
     ExpenseEditorDialog(
-        expense = expense,
-        categories = categories.filter { !it.hidden || it.id == expense?.categoryId || it.id == initialCategoryId },
-        incomeCategories = if (expense == null) emptyList() else incomeCategories,
+        expense = null,
+        categories = categories.filter { !it.hidden || it.id == initialCategoryId },
         trips = trips,
         rateFor = vm.prefs::rateFor,
         onCreateCategory = vm::createCategory,
         initialCategoryId = initialCategoryId,
         initialDetails = initialDetails,
         onDismiss = onDismiss,
-        onSave = { d ->
-            if (expense == null) vm.addExpense(d) else vm.updateExpense(expense, d)
-            onDismiss()
-        },
-        onDelete = if (expense != null) ({ onDismiss(); vm.deleteExpense(expense) }) else null,
+        onSave = { d -> vm.addExpense(d); onDismiss() },
     )
 }

@@ -16,16 +16,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,30 +44,25 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.MiDineroApp
 import com.midinero.control.data.Category
 import com.midinero.control.data.CustomMerchantsState
-import com.midinero.control.data.DEMO_MARKER
 import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseSource
 import com.midinero.control.data.FuelState
 import com.midinero.control.data.MerchantSuggestion
 import com.midinero.control.data.PaymentMethodsState
-import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.ReceiptOcr
 import com.midinero.control.data.ReceiptStore
+import com.midinero.control.data.SharersState
 import com.midinero.control.data.TagsState
 import com.midinero.control.data.Trip
 import com.midinero.control.data.VehiclesState
@@ -82,7 +73,6 @@ import com.midinero.control.domain.Lang
 import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.Meters
 import com.midinero.control.domain.ReceiptReading
-import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.Tags
 import com.midinero.control.domain.TrackerKind
 import com.midinero.control.domain.TripStats
@@ -95,9 +85,6 @@ import com.midinero.control.domain.parseUserAmount
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.domain.zone
-import com.midinero.control.share.SharedPerson
-import com.midinero.control.ui.LocalSnackbarHostState
-import com.midinero.control.ui.PaidBackViewModel
 import com.midinero.control.ui.theme.AppIcons
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -128,6 +115,9 @@ data class ExpenseDraft(
     val previousFuelKm: Double? = null,
     /** Método de pago (tabla de cuentas); null = ninguno. */
     val accountId: Long? = null,
+    /** En un perfil compartido que lleva las cuentas, quién lo ha pagado y para quién es (null = para todos); solo al apuntarlo. */
+    val payer: String? = null,
+    val forWhom: String? = null,
 )
 
 
@@ -142,7 +132,6 @@ fun ExpenseEditorDialog(
     categories: List<Category>,
     onDismiss: () -> Unit,
     onSave: (ExpenseDraft) -> Unit,
-    onDelete: (() -> Unit)? = null,
     defaultDate: LocalDate = LocalDate.now(),
     /** Para un gasto nuevo: hora, comercio, nota e importe con que empieza (al apuntar un aviso a mano). */
     initialTime: LocalTime? = null,
@@ -150,18 +139,8 @@ fun ExpenseEditorDialog(
     initialNote: String = "",
     initialAmountCents: Long? = null,
     merchantSuggestions: List<MerchantSuggestion> = emptyList(),
-    onDuplicate: (() -> Unit)? = null,
     incomeCategories: List<Category> = emptyList(),
-    onOpenHistory: (() -> Unit)? = null,
     initialCategoryId: Long? = null,
-    onShare: (() -> Unit)? = null,
-    /** De un pago de un cargo fijo con fin: cuántos quedan después de él. */
-    paymentsLeft: Int? = null,
-    /** En un perfil compartido, quién lo apuntó si no eres tú. */
-    author: SharedPerson? = null,
-    /** Con varios perfiles: los otros perfiles a los que se puede pasar el movimiento. */
-    moveProfiles: List<Profile> = emptyList(),
-    onMoveToProfile: ((Profile) -> Unit)? = null,
     rateFor: (String) -> Double? = { null },
     trips: List<Trip> = emptyList(),
     /** Si se pasa, el selector de categorías ofrece crear una nueva (ver [CategoryPicker]). */
@@ -185,13 +164,10 @@ fun ExpenseEditorDialog(
             } ?: "",
         )
     }
-    var moveMenu by remember { mutableStateOf(false) }
-    // Lo que te han devuelto de un gasto ya apuntado, y restar de un gasto un ingreso que era la parte de un amigo
-    var askingRefund by rememberSaveable { mutableStateOf(false) }
-    var choosingPurchase by rememberSaveable { mutableStateOf(false) }
-    val paidBackVm: PaidBackViewModel? = if (expense != null) viewModel() else null
-    val refunded = paidBackVm?.refunded?.collectAsStateWithLifecycle()?.value.orEmpty()
-    val leftToRefund = if (expense == null || expense.isIncome) 0L else expense.amountCents - (refunded[expense.id] ?: 0L)
+    // Quién lo ha pagado y para quién es: solo si en este perfil se llevan las cuentas
+    val sharers by SharersState.current.collectAsState()
+    var payer by rememberSaveable { mutableStateOf<String?>(null) }
+    var forWhom by rememberSaveable { mutableStateOf<String?>(null) }
     val refundedPurchase = if (expense?.refundOf != null) rememberRefundedPurchase(expense) else null
     val context = LocalContext.current
     val receiptStore = remember { ReceiptStore(context.applicationContext) }
@@ -353,6 +329,8 @@ fun ExpenseEditorDialog(
                     receipt = receipt,
                     details = detailsInput.build(trackerKind),
                     accountId = if (features.paymentMethods) methodId else expense?.accountId,
+                    payer = sharers?.takeIf { !isIncome }?.let { payer ?: it.me },
+                    forWhom = forWhom,
                     previousFuelId = if (trackerKind == TrackerKind.FUEL) previousFill?.id else null,
                     previousFuelKm = if (trackerKind == TrackerKind.FUEL && previousFill != null) parseQuantity(detailsInput.previousKm)?.takeIf { it > 0 } else null,
                 ),
@@ -377,17 +355,6 @@ fun ExpenseEditorDialog(
                 refundedPurchase?.let { p -> tr("Resta de ${p.merchant} (${formatCents(p.amountCents)}, ${dateOf(p.timestamp).shortLabel()}).", "Taken off ${p.merchant} (${formatCents(p.amountCents)}, ${dateOf(p.timestamp).shortLabel()}).") }
                     ?: tr("No es un ingreso: resta de lo gastado en su categoría y su mes.", "It isn't income: it's subtracted from its category's and month's spending."),
             )
-        } else if (expense != null && (expense.source != ExpenseSource.MANUAL || author != null)) {
-            SheetNote(listOfNotNull(
-                author?.let { tr("Lo apuntó ${it.emoji} ${it.name}", "Logged by ${it.emoji} ${it.name}") },
-                when (expense.source) {
-                    ExpenseSource.MANUAL -> null
-                    ExpenseSource.GOOGLE_PAY -> tr("Detectado automáticamente en una notificación de pago", "Detected automatically from a payment notification")
-                    ExpenseSource.IMPORTED -> tr("Importado de un fichero del banco", "Imported from a bank file")
-                    else -> tr("Cargo fijo apuntado automáticamente", "Recurring charge logged automatically") +
-                        paymentsLeft?.let { ". " + Recurrence.leftSentence(it, expense.isIncome) }.orEmpty()
-                },
-            ).joinToString(". "))
         }
 
         val currencySign = if (foreign) currency else Currencies.symbol()
@@ -425,7 +392,7 @@ fun ExpenseEditorDialog(
             )
         }
 
-        // Dónde, cuándo y, con varios perfiles, en cuál está: una sola pieza de teselas
+        // Dónde y cuándo: una sola pieza de teselas
         TileGroup(Modifier.padding(top = 14.dp)) {
             AppField(
                 value = merchant,
@@ -469,8 +436,7 @@ fun ExpenseEditorDialog(
                 }
             }
             DateSelector(date, { date = it }, allowFuture = true, time = time, onPickTime = { showTimePicker = true }, shape = RectangleShape)
-            val profile = remember(features) { Profiles.currentAmongSeveral(context) }
-            if (expense != null && profile != null) ProfileRow(profile, moveProfiles, onMoveToProfile)
+            if (expense == null && !isIncome) sharers?.let { s -> WhoTile(s, payer ?: s.me, forWhom) { p, w -> payer = p; forWhom = w } }
         }
         if (canPhoto && !merchantFocused && !hasPhotoOrLogo) {
             QuietButton(onClick = { editingMerchantPhoto = true }) {
@@ -492,28 +458,12 @@ fun ExpenseEditorDialog(
             )
         }
 
-        if (expense != null && leftToRefund < expense.amountCents) PaidBackSection(expense)
-
         FieldLabel(tr("Categoría", "Category"))
         CategoryPicker(shownCategories, categoryId, onCreate = onCreateCategory, isIncome = isIncome) { categoryId = it }
         if (expense == null && categoryId == null && !isIncome) {
             FieldHint(tr("Si no eliges ninguna, MiDinero intentará adivinarla por el comercio.", "If you don't pick one, MiDinero will guess it from the merchant."))
         }
-        if (categoryChanged && merchant.isNotBlank()) {
-            Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
-                    .toggleable(value = learn, role = Role.Checkbox, onValueChange = { learn = it })
-                    .heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = learn, onCheckedChange = null, modifier = Modifier.padding(horizontal = 6.dp))
-                Text(
-                    tr("Usar siempre esta categoría para «${merchant.trim()}»", "Always use this category for “${merchant.trim()}”"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
-            }
-        }
+        if (categoryChanged && merchant.isNotBlank()) AlwaysRow(merchant, learn) { learn = it }
         if (features.paymentMethods) {
             FieldLabel(if (isIncome) tr("Cobrado en", "Received in") else tr("Pagado con", "Paid with"))
             val shown = paymentMethods.filter { !it.archived || it.id == methodId }
@@ -609,35 +559,6 @@ fun ExpenseEditorDialog(
             }
         }
         if (receiptError) FieldHint(tr("No se ha podido guardar la foto. Prueba con otra.", "Couldn't save the photo. Try another one."), error = true)
-
-        if (expense != null && expense.rawText.isNotBlank() && expense.rawText != DEMO_MARKER) {
-            FieldHint((if (expense.source == ExpenseSource.IMPORTED) tr("Concepto del banco: ", "Bank description: ") else tr("Notificación original: ", "Original notification: ")) + expense.rawText)
-        }
-
-        // Lo que se puede hacer con un movimiento ya apuntado
-        val actions = buildList {
-            if (onOpenHistory != null && !isIncome) add(SheetAction(AppIcons.Clock, tr("Historial", "History"), onClick = onOpenHistory))
-            if (onShare != null && !isIncome) add(SheetAction(AppIcons.Share, tr("Compartir", "Share"), onClick = onShare))
-            if (onDuplicate != null) add(SheetAction(AppIcons.Copy, tr("Duplicar", "Duplicate"), onClick = onDuplicate))
-            if (leftToRefund > 0) add(SheetAction(AppIcons.Undo, tr("Me han devuelto", "I was paid back")) { askingRefund = true })
-            if (expense != null && expense.isIncome && expense.source != ExpenseSource.RECURRING) add(SheetAction(AppIcons.Undo, tr("Restar de un gasto", "Take off an expense")) { choosingPurchase = true })
-            if (onMoveToProfile != null && moveProfiles.isNotEmpty()) add(SheetAction(AppIcons.Swap, tr("Mover a otro perfil", "Move to another profile")) { moveMenu = true })
-            if (onDelete != null) add(SheetAction(AppIcons.Delete, tr("Eliminar", "Delete"), danger = true, onClick = onDelete))
-        }
-        Box {
-            SheetActions(actions)
-            if (onMoveToProfile != null) MoveMenu(moveMenu, moveProfiles, { moveMenu = false }, onMoveToProfile)
-        }
-    }
-
-    if (askingRefund && expense != null) PaidBackEditor(expense, leftToRefund, onDismiss = { askingRefund = false })
-    if (choosingPurchase && expense != null) {
-        val snackbar = LocalSnackbarHostState.current
-        IncomeToExpenseSheet(expense, onDismiss = { choosingPurchase = false }, onPick = { purchase ->
-            choosingPurchase = false
-            paidBackVm?.subtractIncome(expense, purchase, snackbar)
-            onDismiss()
-        })
     }
 
     if (viewingReceipt) {
@@ -668,39 +589,6 @@ fun ExpenseEditorDialog(
             },
             dismissButton = { QuietButton(onClick = { showTimePicker = false }) { Text(tr("Cancelar", "Cancel")) } },
         )
-    }
-}
-
-/** El perfil en el que está el movimiento. Al tocarlo se pasa a otro, si desde esta pantalla se puede ([onMove]). */
-@Composable
-private fun ProfileRow(profile: Profile, others: List<Profile>, onMove: ((Profile) -> Unit)?) {
-    val movable = onMove != null && others.isNotEmpty()
-    var choosing by remember { mutableStateOf(false) }
-    Box {
-        Tile(Modifier.fillMaxWidth(), onClick = if (movable) ({ choosing = true }) else null, color = MaterialTheme.controlSurface) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                EmojiBadge(profile.emoji, size = 34, color = profile.color())
-                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text(tr("Perfil", "Profile"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(profile.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (movable) Text(tr("Mover", "Move"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            }
-        }
-        if (onMove != null) MoveMenu(choosing, others, { choosing = false }, onMove)
-    }
-}
-
-/** Los perfiles a los que se puede pasar un movimiento. */
-@Composable
-private fun MoveMenu(expanded: Boolean, profiles: List<Profile>, onDismiss: () -> Unit, onMove: (Profile) -> Unit) {
-    AppMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        profiles.forEach { p ->
-            DropdownMenuItem(
-                text = { Text(tr("Mover a ${p.emoji} ${p.name}", "Move to ${p.emoji} ${p.name}")) },
-                onClick = { onDismiss(); onMove(p) },
-            )
-        }
     }
 }
 

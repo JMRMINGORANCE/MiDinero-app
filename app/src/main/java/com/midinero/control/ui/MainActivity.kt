@@ -311,7 +311,7 @@ private fun MiDineroRoot(openRequest: String?, onOpenHandled: () -> Unit) {
             go.open("$openRequest&n=${System.currentTimeMillis()}")
         } else if (openRequest.startsWith(AppNotifications.OPEN_BIZUM)) {
             bizumId = openRequest.removePrefix(AppNotifications.OPEN_BIZUM)
-        } else go.go(openRequest)
+        } else go.request(openRequest)
         onOpenHandled()
     }
 

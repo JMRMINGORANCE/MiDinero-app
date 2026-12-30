@@ -213,4 +213,15 @@ class HouseholdTest {
         // Las viviendas no tienen ITV ni aceite
         assertTrue(Garage.reminders(listOf(home.copy(itvDueEpochDay = d.toEpochDay())), emptyList(), emptyList()).isEmpty())
     }
+
+    @Test
+    fun losDatosDeUnGastoCabenEnUnaLinea() {
+        val names = mapOf(7L to "Seat León")
+        val fill = ExpenseDetails(liters = 40.5, tripKm = 620.0, odometerKm = 84_000, vehicleId = 7)
+        assertEquals("Seat León · 40,5 l · 620 km · a los 84.000 km", fill.summary(names::get))
+        assertEquals("224 kWh · 12 kWh vertidos", ExpenseDetails(kwhPeak = 70.0, kwhFlat = 58.0, kwhValley = 96.0, kwhExported = 12.0).summary(names::get))
+        assertEquals("", ExpenseDetails().summary(names::get))
+        // Un coche ya borrado no deja un hueco
+        assertEquals("8 m³", ExpenseDetails(m3 = 8.0, vehicleId = 99).summary(names::get))
+    }
 }

@@ -68,6 +68,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
+import com.midinero.control.domain.SharedBooks
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.tr
 import com.midinero.control.share.ShareKey
@@ -129,6 +130,8 @@ fun ShareScreen(profileId: Int, onBack: () -> Unit, vm: ShareViewModel = viewMod
             }
         } else {
             if (!alone) item(key = "people") { PeopleTiles(info) }
+            // Con las cuentas llevándose, siguen a la vista aunque la otra persona haya dejado el perfil
+            if (!alone || info.books.rules.on) item(key = "books") { BooksSection(info, profile, vm) }
             item(key = "invite") { InviteTile(info.code, profile, open = alone) }
             if (alone) item(key = "people") { PeopleTiles(info) }
             item(key = "status") {
@@ -158,7 +161,9 @@ fun ShareScreen(profileId: Int, onBack: () -> Unit, vm: ShareViewModel = viewMod
         text = tr(
             "Todo lo apuntado se queda en este móvil y también en los demás, pero desde ahora cada uno seguirá por su cuenta.",
             "Everything logged stays on this phone and on the others too, but from now on each of you carries on separately.",
-        ),
+        ) + info?.books?.owed?.firstOrNull { it.from == info.me || it.to == info.me }?.let {
+            "\n\n" + tr("Antes, tenlo en cuenta: ", "Before you go: ") + it.sentence(info.people, info.me) + tr(". Aquí dejará de verse.", ". It will no longer be shown here.")
+        }.orEmpty(),
         confirm = tr("Dejar de compartir", "Stop sharing"),
         onDismiss = { leaving = false },
         onConfirm = { starting = false; vm.leave(profileId) },
@@ -310,11 +315,14 @@ private val personColors = with(SectionColors) { listOf(trips, merchants, goals,
 /** El color de cada persona: distinto del de las demás y el mismo en todas las pantallas y móviles. */
 internal fun SharedPerson.color(): Color = personColors[order % personColors.size]
 
-/** Lo gastado por cada persona, en teselas tan anchas como su parte. Va en Inicio cuando el perfil abierto se comparte. */
+/**
+ * Lo gastado por cada persona, en teselas tan anchas como su parte, y debajo cómo van las cuentas entre ellas ([books]), si se
+ * llevan. Va en Inicio cuando el perfil abierto se comparte.
+ */
 @Composable
-internal fun PeopleSplit(people: List<Pair<SharedPerson, Long>>, me: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PeopleSplit(people: List<Pair<SharedPerson, Long>>, me: String, onClick: () -> Unit, modifier: Modifier = Modifier, books: SharedBooks? = null) {
     val total = people.sumOf { it.second.coerceAtLeast(0) }
-    if (total <= 0 || people.size < 2) return
+    if (people.size < 2 || (total <= 0 && books == null)) return
     @Composable
     fun Part(p: SharedPerson, cents: Long, size: Modifier) {
         val tone = toneOf(p.color())
@@ -327,11 +335,18 @@ internal fun PeopleSplit(people: List<Pair<SharedPerson, Long>>, me: String, onC
     }
     TileGroup(modifier) {
         // Con la letra grande no caben una al lado de otra
-        if (largeText()) people.forEach { (p, cents) -> Part(p, cents, Modifier.fillMaxWidth()) }
+        if (total <= 0) Unit
+        else if (largeText()) people.forEach { (p, cents) -> Part(p, cents, Modifier.fillMaxWidth()) }
         else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Grout)) {
             people.forEach { (p, cents) ->
                 // Aunque haya puesto poco, que se lea su nombre
                 Part(p, cents, Modifier.weight((cents.coerceAtLeast(0).toFloat() / total).coerceIn(0.3f, 1f)).fillMaxHeight())
+            }
+        }
+        if (books != null) Tile(Modifier.fillMaxWidth(), onClick = onClick) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(books.headline(people.map { it.first }, me), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Chevron()
             }
         }
     }
