@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 // Lo que necesita un perfil compartido para entenderse con los otros móviles. En los demás perfiles, estas tablas están vacías.
@@ -42,6 +43,7 @@ data class SharedRow(
         const val EXPENSE = "expense"
         const val PERSON = "person"
         const val SETTINGS = "settings"
+        const val PROFILE = "profile"
     }
 }
 
@@ -54,6 +56,9 @@ data class SharedAuthor(val expenseId: Long, val author: String)
 
 /** Lo gastado por cada persona. */
 data class SharedSpent(val author: String, val cents: Long)
+
+/** Los pagos de un cargo fijo los apunta cada móvil por su cuenta: el de un mismo día lleva el mismo identificador en todos. */
+fun sharedPaymentUid(charge: String, day: LocalDate): String = "$charge@${day.toEpochDay()}"
 
 @Dao
 interface SharedDao {
@@ -76,6 +81,9 @@ interface SharedDao {
 
     @Query("UPDATE expenses SET recurringId = :id WHERE id IN (SELECT localId FROM shared_rows WHERE kind = '${SharedRow.EXPENSE}' AND deleted = 0 AND charge = :uid)")
     suspend fun linkPayments(uid: String, id: Long)
+
+    /** Si el pago del [day] del cargo fijo [chargeId] ya está apuntado (o alguien lo ha borrado), aquí o en otro móvil. */
+    suspend fun alreadyLogged(chargeId: Long, day: LocalDate): Boolean = uidOf(SharedRow.RECURRING, chargeId)?.let { row(sharedPaymentUid(it, day)) } != null
 
     @Query("SELECT * FROM shared_rows WHERE pending = 1")
     suspend fun pending(): List<SharedRow>
@@ -102,6 +110,9 @@ interface SharedDao {
     /** Cuántos cambios hay sin mirar o sin enviar. */
     @Query("SELECT (SELECT COUNT(*) FROM shared_marks) + (SELECT COUNT(*) FROM shared_rows WHERE pending = 1)")
     fun observeUnsent(): Flow<Int>
+
+    @Query("SELECT * FROM shared_rows WHERE kind = '${SharedRow.PERSON}'")
+    suspend fun people(): List<SharedRow>
 
     @Query("SELECT * FROM shared_rows WHERE kind = '${SharedRow.PERSON}'")
     fun observePeople(): Flow<List<SharedRow>>

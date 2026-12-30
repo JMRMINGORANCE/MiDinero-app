@@ -8,6 +8,9 @@ import java.time.format.DateTimeFormatter
 
 object Recurrence {
 
+    /** Hora con la que se apuntan los cargos fijos. */
+    val CHARGE_TIME: java.time.LocalTime = java.time.LocalTime.of(9, 0)
+
     /** Bit de un día de la semana en [RecurringExpense.weekdays] (lunes = 1, martes = 2… domingo = 64). */
     fun bit(day: java.time.DayOfWeek): Int = 1 shl (day.value - 1)
 

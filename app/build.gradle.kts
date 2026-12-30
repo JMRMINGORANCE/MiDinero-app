@@ -20,6 +20,8 @@ android {
         // Siempre por encima de las versiones 1.0.x ya instaladas (su versionCode era el número de compilación),
         // para que Android acepte el APK nuevo como actualización y conserve los datos.
         versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(200) ?: 0)
+        // Servidor de los perfiles compartidos; sin él, la app no ofrece compartir
+        buildConfigField("String", "SHARE_URL", "\"${providers.gradleProperty("midinero.share.url").getOrElse("")}\"")
         versionName = providers.gradleProperty("midinero.version").get() + "." + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(200)?.toString() ?: "0")
     }
 

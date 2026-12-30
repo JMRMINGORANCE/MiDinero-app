@@ -1,0 +1,228 @@
+package com.midinero.control.share
+
+import android.content.Context
+import android.util.Log
+import com.midinero.control.MiDineroApp
+import com.midinero.control.data.AllProfilesBackup
+import com.midinero.control.data.AppPrefs
+import com.midinero.control.data.Expense
+import com.midinero.control.data.ExpenseRepository
+import com.midinero.control.data.Profile
+import com.midinero.control.data.Profiles
+import com.midinero.control.service.AppNotifications
+import java.io.IOException
+import java.security.GeneralSecurityException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** Por qué no se ha podido compartir, unirse o ponerse al día. */
+enum class ShareProblem { NO_INTERNET, BAD_CODE, NOT_FOUND, FULL, OLD_APP, OTHER }
+
+class ShareException(val problem: ShareProblem, cause: Throwable? = null) : IOException(problem.name, cause)
+
+/**
+ * Pone al día los perfiles compartidos: recoge lo que han dejado los demás móviles, lo junta con lo de aquí y deja lo que
+ * ha cambiado en este. Se puede repetir las veces que haga falta y cortar en cualquier momento: sigue donde se quedó.
+ */
+object ShareSync {
+    private const val TAG = "MiDinero"
+    /** Lo que admite el servidor en un paquete son 128 KB. */
+    private const val MAX_PACKET = 120 * 1024
+    private const val RECORDS_PER_PACKET = 400
+    /** De lo que pasó hace más de unos días ya no se avisa (al volver de un viaje sin conexión, por ejemplo). */
+    private const val NEWS_MS = 3L * 24 * 3600 * 1000
+
+    // De uno en uno: dos sincronizaciones a la vez del mismo perfil solo harían el trabajo dos veces
+    private val lock = Mutex()
+
+    fun prefsOf(context: Context, id: Int): AppPrefs =
+        if (id == Profiles.current) (context.applicationContext as MiDineroApp).prefs else AppPrefs(context, Profiles.prefsName(id))
+
+    fun isShared(context: Context, id: Int): Boolean = prefsOf(context, id).shareCode != null
+
+    fun sharedProfiles(context: Context): List<Profile> = Profiles.list(context).filter { isShared(context, it.id) }
+
+    /** Empieza a compartir el perfil [id] con todo lo que tiene. Devuelve el código para los demás. */
+    suspend fun create(context: Context, id: Int, name: String, emoji: String): String = lock.withLock {
+        translating {
+            val prefs = prefsOf(context, id)
+            prefs.shareCode?.let { return@translating it }
+            val key = ShareKey.create()
+            val device = SharedData.newId()
+            ShareApi(key, device).join(push = null, create = true)
+            val profile = Profiles.list(context).first { it.id == id }
+            data(context, id, device) { it.start(profile); it.setMe(SharedPerson(device, name, emoji)) }
+            prefs.shareDevice = device
+            prefs.shareCursor = 0
+            prefs.shareCode = key.code
+            send(context, id, prefs, key)
+            key.code
+        }
+    }
+
+    /** Se une al perfil compartido del [code]: lo descarga en un perfil nuevo de este móvil y lo devuelve. */
+    suspend fun join(context: Context, code: String, name: String, emoji: String): Profile = lock.withLock {
+        translating {
+            val key = ShareKey.parse(code) ?: throw ShareException(ShareProblem.BAD_CODE)
+            // Ya está en este móvil
+            sharedProfiles(context).firstOrNull { prefsOf(context, it.id).shareCode == key.code }?.let { return@translating it }
+            val device = SharedData.newId()
+            val api = ShareApi(key, device)
+            api.join(push = null, create = false)
+            // Se recoge todo antes de crear el perfil: si algo falla, no queda uno a medias
+            val records = mutableListOf<ShareRecord>()
+            var cursor = 0L
+            var gap = false
+            do {
+                val reply = api.read(cursor)
+                records += reply.packets.mapNotNull { open(key, it) }.flatMap { it.records }
+                gap = gap || reply.gap
+                cursor = reply.last
+            } while (reply.more)
+            val (title, icon) = SharedData.profileIn(records) ?: ("" to "👫")
+            if (!Profiles.features.value.profiles) Profiles.setFeatures(context, Profiles.features.value.copy(profiles = true))
+            val profile = Profiles.create(context, freeName(context, title), icon)
+            data(context, profile.id, device) { it.receive(records); it.install(); it.setMe(SharedPerson(device, name, emoji)) }
+            val prefs = prefsOf(context, profile.id)
+            prefs.shareDevice = device
+            prefs.shareCursor = cursor
+            prefs.shareAskAll = gap || records.isEmpty()
+            prefs.shareSyncedAt = System.currentTimeMillis()
+            prefs.shareCode = key.code
+            send(context, profile.id, prefs, key)
+            profile
+        }
+    }
+
+    /** Pone al día un perfil. No hace nada si no se comparte. */
+    suspend fun sync(context: Context, id: Int) = lock.withLock {
+        translating {
+            val prefs = prefsOf(context, id)
+            val key = prefs.shareCode?.let(ShareKey::parse) ?: return@translating
+            val news = receive(context, id, prefs, key)
+            send(context, id, prefs, key)
+            prefs.shareSyncedAt = System.currentTimeMillis()
+            tell(context, id, prefs, news)
+        }
+    }
+
+    /** Deja de compartir. Los datos se quedan en este móvil y también en los demás. */
+    suspend fun leave(context: Context, id: Int) = lock.withLock {
+        val prefs = prefsOf(context, id)
+        val key = prefs.shareCode?.let(ShareKey::parse) ?: return@withLock
+        try {
+            send(context, id, prefs, key)
+        } catch (e: IOException) {
+            Log.w(TAG, "Lo último que se cambió aquí no llegará a los demás", e)
+        }
+        repository(context, id) { it.stopSharing() }
+    }
+
+    /** Se despide de los demás y sale del grupo. Se hace aparte (ver ShareWorker.Goodbye), porque puede no haber conexión. */
+    suspend fun goodbye(code: String, device: String, me: SharedPerson?) {
+        val key = ShareKey.parse(code) ?: return
+        val api = ShareApi(key, device)
+        try {
+            if (me != null) api.send(key.seal(SharePacket(device, listOf(SharedData.farewell(me))).toBytes()))
+            api.leave()
+        } catch (e: ShareApi.Refused) {
+            if (e.status != 404) throw e
+        }
+    }
+
+    // ---------- Por dentro ----------
+
+    private suspend fun receive(context: Context, id: Int, prefs: AppPrefs, key: ShareKey): List<Expense> {
+        val api = ShareApi(key, prefs.shareDevice)
+        val news = mutableListOf<Expense>()
+        while (true) {
+            val reply = try {
+                api.read(prefs.shareCursor)
+            } catch (e: ShareApi.Refused) {
+                if (e.status != 404) throw e
+                // El servidor borra los grupos que nadie usa en meses: se vuelve a crear y se manda todo
+                val last = api.join(push = null, create = true)
+                if (last < prefs.shareCursor) prefs.shareCursor = 0
+                data(context, id, prefs.shareDevice) { it.sendAllAgain() }
+                api.read(prefs.shareCursor)
+            }
+            // Lo ha vuelto a crear otro: su numeración empieza de nuevo
+            if (reply.last < prefs.shareCursor) { prefs.shareCursor = 0; continue }
+            if (reply.gap) prefs.shareAskAll = true
+            val packets = reply.packets.mapNotNull { open(key, it) }
+            if (packets.isNotEmpty()) news += data(context, id, prefs.shareDevice) { shared ->
+                if (packets.any { it.askAll }) shared.sendAllAgain()
+                shared.receive(packets.flatMap { it.records })
+            }
+            prefs.shareCursor = reply.last
+            if (!reply.more) return news
+        }
+    }
+
+    private suspend fun send(context: Context, id: Int, prefs: AppPrefs, key: ShareKey) {
+        val api = ShareApi(key, prefs.shareDevice)
+        val out = data(context, id, prefs.shareDevice) { it.collect(); it.outgoing() }
+        for (chunk in out.chunked(RECORDS_PER_PACKET).flatMap { pack(key, prefs.shareDevice, it) }) {
+            api.send(chunk.first)
+            data(context, id, prefs.shareDevice) { it.sent(chunk.second) }
+        }
+        if (prefs.shareAskAll) {
+            api.send(key.seal(SharePacket(prefs.shareDevice, emptyList(), askAll = true).toBytes()))
+            prefs.shareAskAll = false
+        }
+    }
+
+    /** Cifra los cambios; si no caben en un paquete, los reparte en varios. */
+    private fun pack(key: ShareKey, device: String, list: List<SharedData.Outgoing>): List<Pair<ByteArray, List<SharedData.Outgoing>>> {
+        val sealed = key.seal(SharePacket(device, list.map { it.record }).toBytes())
+        if (sealed.size <= MAX_PACKET || list.size == 1) return listOf(sealed to list)
+        val half = list.size / 2
+        return pack(key, device, list.take(half)) + pack(key, device, list.drop(half))
+    }
+
+    /** Un paquete que no se puede leer se salta: esperar no lo va a arreglar. Si es de una versión más nueva, se para. */
+    private fun open(key: ShareKey, sealed: ByteArray): SharePacket? = try {
+        SharePacket.fromBytes(key.open(sealed))
+    } catch (e: NewerVersionException) {
+        throw ShareException(ShareProblem.OLD_APP, e)
+    } catch (e: GeneralSecurityException) {
+        Log.w(TAG, "Paquete ilegible", e); null
+    } catch (e: org.json.JSONException) {
+        Log.w(TAG, "Paquete ilegible", e); null
+    }
+
+    /** Los datos del perfil, solo mientras se usan: nunca abiertos mientras se espera a la red. */
+    private suspend fun <T> data(context: Context, id: Int, device: String, block: suspend (SharedData) -> T): T =
+        repository(context, id) { block(it.shared(device)) }
+
+    private suspend fun <T> repository(context: Context, id: Int, block: suspend (ExpenseRepository) -> T): T =
+        if (id == Profiles.current) block((context.applicationContext as MiDineroApp).repository) else AllProfilesBackup.withProfile(context, id, block)
+
+    /** Avisa de lo que han apuntado los demás. */
+    private suspend fun tell(context: Context, id: Int, prefs: AppPrefs, news: List<Expense>) {
+        val recent = news.filter { it.timestamp > System.currentTimeMillis() - NEWS_MS }
+        if (recent.isEmpty()) return
+        val profile = Profiles.list(context).firstOrNull { it.id == id } ?: return
+        val authors = data(context, id, prefs.shareDevice) { it.authorsOf(recent) }
+        recent.groupBy { authors[it.id] }.forEach { (person, list) -> if (person != null) AppNotifications.sharedMovements(context, profile, person, list) }
+    }
+
+    private fun freeName(context: Context, wanted: String): String {
+        val base = wanted.ifBlank { com.midinero.control.domain.tr("Compartido", "Shared") }
+        val taken = Profiles.list(context).map { it.name.lowercase() }
+        return if (base.lowercase() !in taken) base else generateSequence(2) { it + 1 }.map { "$base $it" }.first { it.lowercase() !in taken }
+    }
+
+    private suspend fun <T> translating(block: suspend () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ShareException) {
+        throw e
+    } catch (e: ShareApi.Refused) {
+        throw ShareException(when (e.status) { 404 -> ShareProblem.NOT_FOUND; 403 -> ShareProblem.BAD_CODE; 409 -> ShareProblem.FULL; else -> ShareProblem.OTHER }, e)
+    } catch (e: IOException) {
+        throw ShareException(ShareProblem.NO_INTERNET, e)
+    }
+}

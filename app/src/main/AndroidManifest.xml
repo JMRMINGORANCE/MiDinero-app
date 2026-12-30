@@ -3,8 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- MiDinero funciona sin conexión: se elimina el permiso aunque alguna librería lo pida. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Solo para los perfiles compartidos: sin ninguno, la app no se conecta a nada (lo comprueba NetworkTest). -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Para saber si Bugjaeger está instalado (guía del Galaxy Watch en Ajustes → Reloj) -->
     <queries>
@@ -43,6 +43,11 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Por aquí enviaría ML Kit (la lectura de tickets) estadísticas de uso a Google: se quita. Leer tickets no lo necesita. -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
+        <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove" />
+        <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove" />
 
         <!-- Recibe los apuntes y avisos de la app del reloj (Wear OS) -->
         <service android:name=".watch.PhoneWatchListener" android:exported="true">

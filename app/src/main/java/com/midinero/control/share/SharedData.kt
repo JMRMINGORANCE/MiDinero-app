@@ -8,6 +8,7 @@ import com.midinero.control.data.DEMO_MARKER
 import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseSource
 import com.midinero.control.data.Frequency
+import com.midinero.control.data.Profile
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.SharedMark
 import com.midinero.control.data.SharedRow
@@ -15,13 +16,14 @@ import com.midinero.control.data.SharedRow.Companion.CATEGORY
 import com.midinero.control.data.SharedRow.Companion.EXPENSE
 import com.midinero.control.data.SharedRow.Companion.PERSON
 import com.midinero.control.data.SharedRow.Companion.RECURRING
+import com.midinero.control.data.SharedRow.Companion.PROFILE
 import com.midinero.control.data.SharedRow.Companion.SETTINGS
+import com.midinero.control.data.sharedPaymentUid
+import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.zone
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
 import java.util.Base64
 import org.json.JSONObject
 
@@ -47,13 +49,14 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
 
     // ---------- Empezar y terminar ----------
 
-    /** Empieza a compartir lo que ya hay: le da a cada cosa su identificador y lo deja todo listo para enviar. */
-    suspend fun start() = db.withTransaction {
+    /** Empieza a compartir lo que ya hay en [profile]: le da a cada cosa su identificador y lo deja todo listo para enviar. */
+    suspend fun start(profile: Profile) = db.withTransaction {
         val now = System.currentTimeMillis()
         install()
         (categories.getAll().map { CATEGORY to it.id } + charges.getAll().map { RECURRING to it.id } + expenses.getAll().map { EXPENSE to it.id })
             .forEach { (kind, id) -> look(SharedMark(kind, id, now)) }
         dao.put(SharedRow(SETTINGS, SETTINGS, 0, now, me, me, known = settings().toString()))
+        dao.put(SharedRow(PROFILE, PROFILE, 0, now, me, me, known = JSONObject().put("name", profile.name).put("emoji", profile.emoji).toString()))
         dao.clearMarks()
     }
 
@@ -180,7 +183,7 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
                 r.kind == CATEGORY -> { receiveCategory(r, row); null }
                 r.kind == RECURRING -> { receiveCharge(r, row); null }
                 r.kind == EXPENSE -> receiveExpense(r, row)
-                r.kind == PERSON -> { r.content?.let { dao.put(r.row(0, known = it.toString())) }; null }
+                r.kind == PERSON || r.kind == PROFILE -> { r.content?.let { dao.put(r.row(0, known = it.toString())) }; null }
                 r.kind == SETTINGS -> { r.content?.let { apply(it); dao.put(r.row(0, known = settings().toString())) }; null }
                 // De una versión más nueva de la app
                 else -> null
@@ -311,18 +314,13 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
 
     // ---------- Pagos de los cargos fijos ----------
 
-    /** Si el pago del [day] de este cargo ya está apuntado (o borrado) en este móvil o en otro. */
-    suspend fun alreadyLogged(chargeId: Long, day: LocalDate): Boolean = dao.uidOf(RECURRING, chargeId)?.let { dao.row(paymentUid(it, day)) } != null
-
     private suspend fun paymentUid(e: Expense): String? {
         if (e.source != ExpenseSource.RECURRING) return null
         val at = Instant.ofEpochMilli(e.timestamp).atZone(zone)
         // Los que se adelantan a mano llevan la hora a la que se hicieron: cada uno es un pago distinto
-        if (at.toLocalTime() != CHARGE_TIME) return null
-        return e.recurringId?.let { dao.uidOf(RECURRING, it) }?.let { paymentUid(it, at.toLocalDate()) }
+        if (at.toLocalTime() != Recurrence.CHARGE_TIME) return null
+        return e.recurringId?.let { dao.uidOf(RECURRING, it) }?.let { sharedPaymentUid(it, at.toLocalDate()) }
     }
-
-    private fun paymentUid(charge: String, day: LocalDate) = "$charge@${day.toEpochDay()}"
 
     private fun onlyAdvanced(before: JSONObject, now: JSONObject): Boolean {
         fun JSONObject.rest() = JSONObject(toString()).apply { remove("next"); remove("left"); remove("active") }.toString()
@@ -333,9 +331,17 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
 
     // ---------- Personas y ajustes ----------
 
-    /** Cómo te ven los demás; con [left], que ya no estás. */
+    suspend fun people(): List<SharedPerson> = dao.people().map(::personOf)
+
+    /** Quién ha apuntado cada movimiento (por su id), de los que no son míos. */
+    suspend fun authorsOf(list: List<Expense>): Map<Long, SharedPerson> {
+        val people = people().associateBy { it.id }
+        return list.mapNotNull { e -> dao.rowsOf(EXPENSE, e.id).firstOrNull { it.author != me }?.let { people[it.author] }?.let { e.id to it } }.toMap()
+    }
+
+    /** Cómo te ven los demás. */
     suspend fun setMe(person: SharedPerson) = db.withTransaction {
-        val known = JSONObject().put("name", person.name).put("emoji", person.emoji).apply { if (person.left) put("left", true) }.toString()
+        val known = contentOf(person).toString()
         val row = dao.row(me)
         if (row?.known != known) dao.put((row ?: SharedRow(me, PERSON, 0, 0, me, me)).changed(System.currentTimeMillis()).copy(known = known))
     }
@@ -392,11 +398,19 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
     private fun summary(content: JSONObject): String = base64(MessageDigest.getInstance("SHA-256").digest(content.toString().toByteArray()).copyOf(12))
 
     companion object {
-        /** Hora con la que se apuntan los cargos fijos. */
-        val CHARGE_TIME: LocalTime = LocalTime.of(9, 0)
+        /** Cómo se llama el perfil para quien lo compartió, si viene en [records]. */
+        fun profileIn(records: List<ShareRecord>): Pair<String, String>? =
+            records.lastOrNull { it.kind == PROFILE }?.content?.let { it.getString("name") to it.getString("emoji") }
+
+        fun personOf(row: SharedRow): SharedPerson = JSONObject(row.known).let { SharedPerson(row.uid, it.getString("name"), it.getString("emoji"), it.optBoolean("left")) }
+
+        private fun contentOf(p: SharedPerson) = JSONObject().put("name", p.name).put("emoji", p.emoji).apply { if (p.left) put("left", true) }
+
+        /** Lo que ven los demás cuando alguien deja de compartir: sigue su nombre, pero ya no está. */
+        fun farewell(me: SharedPerson) = ShareRecord(PERSON, me.id, System.currentTimeMillis(), me.id, me.id, contentOf(me.copy(left = true)))
 
         private val TABLES = mapOf("categories" to CATEGORY, "recurring_expenses" to RECURRING, "expenses" to EXPENSE)
-        private val ORDER = listOf(SETTINGS, PERSON, CATEGORY, RECURRING, EXPENSE)
+        private val ORDER = listOf(SETTINGS, PROFILE, PERSON, CATEGORY, RECURRING, EXPENSE)
         private val random = SecureRandom()
 
         private fun order(kind: String) = ORDER.indexOf(kind)

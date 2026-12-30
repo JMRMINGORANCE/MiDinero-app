@@ -20,6 +20,7 @@ import com.midinero.control.data.Profiles
 import com.midinero.control.data.Trip
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.domain.formatCents
+import com.midinero.control.share.SharedPerson
 import com.midinero.control.ui.MainActivity
 
 object AppNotifications {
@@ -28,6 +29,7 @@ object AppNotifications {
     private const val CHANNEL_RECURRING = "recurring_charges"
     private const val CHANNEL_SUMMARY = "weekly_summary"
     private const val CHANNEL_REMINDERS = "due_reminders"
+    private const val CHANNEL_SHARED = "shared_profile"
     const val TAG_PAYMENT = "payment"
     private const val TAG_RECURRING = "recurring"
     private const val TAG_BUDGET = "budget"
@@ -61,6 +63,36 @@ object AppNotifications {
             NotificationChannel(CHANNEL_REMINDERS, tr("Vencimientos", "Due dates"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = tr("Renovación de seguros, ITV y cambio de aceite", "Insurance renewals, MOT and oil changes")
             }
+        )
+    }
+
+    /** El canal solo aparece en los ajustes de Android de quien comparte un perfil. */
+    private fun createSharedChannel(context: Context) {
+        context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(CHANNEL_SHARED, tr("Perfil compartido", "Shared profile"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Aviso cuando otra persona apunta algo en un perfil compartido", "Notification when someone else logs something in a shared profile")
+            }
+        )
+    }
+
+    /** Otra persona ha apuntado algo en un perfil compartido. */
+    fun sharedMovements(context: Context, profile: Profile, person: SharedPerson, list: List<Expense>) {
+        createSharedChannel(context)
+        fun line(e: Expense) = when {
+            e.isIncome -> tr("Ingreso de ${formatCents(e.amountCents)}: ${e.merchant}", "Income of ${formatCents(e.amountCents)}: ${e.merchant}")
+            e.isRefund -> tr("Devolución de ${formatCents(-e.amountCents)} de ${e.merchant}", "Refund of ${formatCents(-e.amountCents)} from ${e.merchant}")
+            else -> tr("${formatCents(e.amountCents)} en ${e.merchant}", "${formatCents(e.amountCents)} at ${e.merchant}")
+        }
+        val spent = list.filter { !it.isIncome }.sumOf { it.amountCents }
+        notify(
+            context,
+            tag = "shared_p${profile.id}",
+            id = person.id.hashCode(),
+            channel = CHANNEL_SHARED,
+            title = "${person.emoji} ${person.name} · ${profile.emoji} ${profile.name}",
+            text = if (list.size == 1) line(list[0])
+            else tr("${list.size} movimientos · ${formatCents(spent)} en gastos", "${list.size} transactions · ${formatCents(spent)} in expenses"),
+            open = when { profile.id != Profiles.current -> "profiles"; list.size == 1 -> "expenses?edit=${list[0].id}"; else -> "expenses" },
         )
     }
 

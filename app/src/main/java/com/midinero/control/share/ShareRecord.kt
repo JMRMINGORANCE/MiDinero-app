@@ -48,6 +48,7 @@ class SharePacket(val from: String, val records: List<ShareRecord>, val askAll: 
 
         fun fromBytes(bytes: ByteArray): SharePacket {
             val o = JSONObject(String(bytes))
+            if (o.getInt("v") > VERSION) throw NewerVersionException()
             val list = o.getJSONArray("records")
             return SharePacket(o.getString("from"), (0 until list.length()).map { ShareRecord.fromJson(list.getJSONObject(it)) }, o.optBoolean("askAll"))
         }

@@ -24,6 +24,8 @@ import com.midinero.control.domain.startMillis
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.service.AppNotifications
+import com.midinero.control.share.ShareWorker
+import com.midinero.control.share.SharedData
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -57,6 +59,22 @@ class ExpenseRepository(
     val receipts = ReceiptStore(context)
     private val detectionLock = Mutex()
     private val recurringLock = Mutex()
+
+    /** Lo que comparte este perfil con otros móviles; [device] es este móvil dentro del grupo. */
+    fun shared(device: String) = SharedData(db, prefs, device)
+
+    /** Deja de compartir este perfil. Aquí se queda todo como está; a los demás se les dice en cuanto haya conexión. */
+    suspend fun stopSharing() {
+        val code = prefs.shareCode ?: return
+        val shared = shared(prefs.shareDevice)
+        val me = shared.people().firstOrNull { it.id == prefs.shareDevice }
+        shared.stop()
+        ShareWorker.sayGoodbye(context, code, prefs.shareDevice, me)
+        prefs.clearShare()
+    }
+
+    /** Cuántos cambios faltan por contar a los demás (siempre 0 si no se comparte). */
+    val unsent: Flow<Int> = db.sharedDao().observeUnsent()
 
     val categories: Flow<List<Category>> = categoryDao.observeAll()
     val learnedRulesCount: Flow<Int> = ruleDao.observeCount()
@@ -984,6 +1002,8 @@ class ExpenseRepository(
 
     /** Sustituye todos los datos por los de la copia. */
     suspend fun restoreBackup(data: BackupData) {
+        // Lo que se sustituye aquí no tiene que cambiarles nada a los demás
+        stopSharing()
         db.withTransaction {
             wipe()
             categoryDao.insertAll(data.categories)
@@ -1024,6 +1044,7 @@ class ExpenseRepository(
 
     /** Borra todos los gastos, recurrentes y reglas, y restaura las categorías por defecto. */
     suspend fun deleteAllData() {
+        stopSharing()
         db.withTransaction { wipe() }
         receipts.deleteAll()
         context.getSharedPreferences("budget_alerts" + Profiles.suffix(Profiles.current), Context.MODE_PRIVATE).edit { clear() }
@@ -1150,7 +1171,7 @@ class ExpenseRepository(
                 var remaining = r.remainingCharges
                 var guard = 0
                 while (next <= today && guard < 120 && (remaining == null || remaining > 0)) {
-                    val ts = next.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+                    val ts = next.atTime(Recurrence.CHARGE_TIME).atZone(zone).toInstant().toEpochMilli()
                     val expense = Expense(
                         amountCents = r.amountCents,
                         merchant = r.name,
@@ -1161,7 +1182,8 @@ class ExpenseRepository(
                         isIncome = r.isIncome,
                         recurringId = r.id,
                     )
-                    charged += expense.copy(id = expenseDao.insert(expense))
+                    // En un perfil compartido puede que ya lo haya apuntado otro móvil
+                    if (!db.sharedDao().alreadyLogged(r.id, next)) charged += expense.copy(id = expenseDao.insert(expense))
                     next = Recurrence.next(next, r.frequency, r.dayOfMonth, r.weekdays)
                     remaining = remaining?.minus(1)
                     guard++

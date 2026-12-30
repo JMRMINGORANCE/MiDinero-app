@@ -12,6 +12,9 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
+/** Lo ha escrito una versión más nueva de la app: hay que actualizar esta para poder leerlo. */
+class NewerVersionException : GeneralSecurityException("De una versión más nueva")
+
 /**
  * La clave de un perfil compartido. Se crea en un móvil y pasa a los demás en el código QR; al servidor no le llega nunca.
  * De ella salen, sin que se pueda volver atrás, el nombre del grupo y el secreto con que se entra en él (lo único que ve
@@ -37,6 +40,7 @@ class ShareKey private constructor(private val secret: ByteArray) {
 
     /** Lo contrario de [seal]. Lanza [GeneralSecurityException] si no se cifró con esta clave o se ha tocado algo. */
     fun open(sealed: ByteArray): ByteArray {
+        if (sealed.isNotEmpty() && sealed[0] > VERSION) throw NewerVersionException()
         if (sealed.size <= 1 + NONCE || sealed[0] != VERSION) throw GeneralSecurityException("Formato desconocido")
         val nonce = sealed.copyOfRange(1, 1 + NONCE)
         return gunzip(cipher(Cipher.DECRYPT_MODE, nonce).doFinal(sealed, 1 + NONCE, sealed.size - 1 - NONCE))

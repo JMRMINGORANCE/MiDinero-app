@@ -11,6 +11,7 @@ import com.midinero.control.data.DEMO_MARKER
 import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseRepository
 import com.midinero.control.data.ExpenseSource
+import com.midinero.control.data.Profile
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.SharedRow
 import java.time.LocalDate
@@ -82,7 +83,7 @@ class SharedDataTest {
     /** Ana comparte su perfil y Luis se une. */
     private suspend fun pair() {
         ana.repo.ensureDefaults()
-        ana.shared.start()
+        ana.shared.start(HOME)
         luis.receive(ana.send())
         luis.shared.install()
     }
@@ -108,7 +109,7 @@ class SharedDataTest {
         ana.repo.saveRecurring(RecurringExpense(name = "Alquiler", amountCents = 80_000, categoryId = ana.category("Hogar").id, dayOfMonth = 1, nextDueEpochDay = LocalDate.now().plusDays(9).toEpochDay(), remainingCharges = 7))
         ana.prefs.monthlyBudgetCents = 120_000
         ana.prefs.periodStartDay = 5
-        ana.shared.start()
+        ana.shared.start(HOME)
 
         val added = luis.receive(ana.send())
         assertEquals(5, added.size)
@@ -352,7 +353,7 @@ class SharedDataTest {
         ana.shared.collect()
         assertEquals(0, ana.shared.outgoing().size)
         // Y al dejar de compartir, tampoco
-        ana.shared.start()
+        ana.shared.start(HOME)
         ana.shared.stop()
         ana.add("Lidl", 1_000)
         assertTrue(ana.db.sharedDao().marks().isEmpty())
@@ -416,7 +417,7 @@ class SharedDataTest {
     /** Devuelve los movimientos que nadie ha borrado. */
     private suspend fun fuzz(phones: List<Phone>, r: Random): Set<String> {
         val first = phones[0]
-        first.repo.ensureDefaults(); first.shared.start()
+        first.repo.ensureDefaults(); first.shared.start(HOME)
         val all = first.send()
         phones.drop(1).forEach { it.receive(all); it.shared.install() }
         val inbox = phones.associateWith { ArrayDeque<ByteArray>() }
@@ -469,5 +470,6 @@ class SharedDataTest {
 
     private companion object {
         val NOON: Long = System.currentTimeMillis() - 86_400_000
+        val HOME = Profile(1, "Casa", "👫")
     }
 }

@@ -223,6 +223,37 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         edit { putString("unrecognized", arr.toString()) }
     }
 
+    // ---------- Perfil compartido ----------
+
+    /** Código del grupo con el que se comparte este perfil (ver ShareKey); null = no se comparte. */
+    var shareCode: String?
+        get() = prefs.getString("share_code", null)
+        set(value) = edit { putString("share_code", value) }
+
+    /** Este móvil dentro del grupo. */
+    var shareDevice: String
+        get() = prefs.getString("share_device", null).orEmpty()
+        set(value) = edit { putString("share_device", value) }
+
+    // Lo que sigue cambia en cada sincronización y no se ve en ninguna pantalla que dependa de [changes]: no se avisa
+
+    /** Último paquete recogido del servidor. */
+    var shareCursor: Long
+        get() = prefs.getLong("share_cursor", 0L)
+        set(value) = prefs.edit().putLong("share_cursor", value).apply()
+
+    /** Se ha perdido algo: falta pedir a los demás que lo manden todo otra vez. */
+    var shareAskAll: Boolean
+        get() = prefs.getBoolean("share_ask_all", false)
+        set(value) = prefs.edit().putBoolean("share_ask_all", value).apply()
+
+    /** Última vez que se puso al día con el servidor. */
+    var shareSyncedAt: Long
+        get() = prefs.getLong("share_synced_at", 0L)
+        set(value) = prefs.edit().putLong("share_synced_at", value).apply()
+
+    fun clearShare() = edit { for (key in listOf("share_code", "share_device", "share_cursor", "share_ask_all", "share_synced_at")) remove(key) }
+
     // ---------- Retos de ahorro ----------
 
     var challenges: List<com.midinero.control.domain.Challenge>
