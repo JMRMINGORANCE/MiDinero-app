@@ -112,11 +112,19 @@ object Recurrence {
         return listOfNotNull(base, r.remainingCharges?.let { leftLabel(it, r.isIncome) }).joinToString(" · ")
     }
 
-    /** Cuántos pagos (o cobros) faltan, en corto. */
-    fun leftLabel(left: Int, isIncome: Boolean = false): String = when (left) {
-        0 -> if (isIncome) tr("último cobro", "last payment") else tr("último pago", "last payment")
-        1 -> tr("queda 1", "1 left")
-        else -> tr("quedan $left", "$left left")
+    /** Cuántos pagos (o cobros) faltan: «quedan 5 pagos», «queda 1 pago», «último pago». */
+    fun leftLabel(left: Int, isIncome: Boolean = false): String {
+        val payment = if (isIncome) tr("cobro", "payment") else tr("pago", "payment")
+        return when (left) {
+            0 -> tr("último $payment", "last $payment")
+            1 -> tr("queda 1 $payment", "1 $payment left")
+            else -> tr("quedan $left ${payment}s", "$left ${payment}s left")
+        }
+    }
+
+    /** Lo mismo en una frase, para el detalle de un pago: «Después de este quedan 5 pagos.» */
+    fun leftSentence(left: Int, isIncome: Boolean = false): String = leftLabel(left, isIncome).let {
+        if (left == 0) tr("Es el $it.", "This is the $it.") else tr("Después de este $it.", "$it after this one.")
     }
 
     /** «L, X, V y D» (o «Mon, Wed, Fri and Sun»). */

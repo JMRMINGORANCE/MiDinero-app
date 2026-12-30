@@ -2,7 +2,7 @@
 
 ## 5.1
 
-- **Cuántos pagos quedan**: en Actividad, cada pago de un cargo fijo con fin dice cuántos quedan después de él («Fijo · quedan 5») y el último lo avisa («Fijo · último pago»). También se ve al abrirlo.
+- **Cuántos pagos quedan**: en Actividad, cada pago de un cargo fijo con fin dice cuántos quedan después de él («Fijo · quedan 5 pagos») y el último lo avisa («Fijo · último pago»). También se ve al abrirlo.
 - **En qué perfil está**: con varios perfiles, al abrir un movimiento se ve su perfil debajo de la fecha, y al tocarlo lo pasas a otro. El aviso de cada pago detectado también dice en qué perfil se ha apuntado.
 
 ## 5.0

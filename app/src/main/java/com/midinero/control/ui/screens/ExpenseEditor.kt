@@ -368,10 +368,8 @@ fun ExpenseEditorDialog(
                 when (expense.source) {
                     ExpenseSource.GOOGLE_PAY -> tr("Detectado automáticamente en una notificación de pago", "Detected automatically from a payment notification")
                     ExpenseSource.IMPORTED -> tr("Importado de un fichero del banco", "Imported from a bank file")
-                    else -> listOfNotNull(
-                        tr("Cargo fijo apuntado automáticamente", "Recurring charge logged automatically"),
-                        paymentsLeft?.let { Recurrence.leftLabel(it, expense.isIncome) },
-                    ).joinToString(" · ")
+                    else -> tr("Cargo fijo apuntado automáticamente", "Recurring charge logged automatically") +
+                        paymentsLeft?.let { ". " + Recurrence.leftSentence(it, expense.isIncome) }.orEmpty()
                 },
             )
         }

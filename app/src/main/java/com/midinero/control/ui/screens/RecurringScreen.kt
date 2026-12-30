@@ -253,6 +253,7 @@ private fun RecurringRow(r: RecurringExpense, category: Category?, today: LocalD
             r.remainingCharges?.takeIf { r.active }?.let { Recurrence.leftLabel(it, r.isIncome) },
             if (r.active && r.remindDayBefore) tr("con aviso", "with reminder") else null,
         ).joinToString(" · "),
+        detailLines = 3,
         value = (if (r.isIncome) "+" else "") + formatCents(r.amountCents),
         valueColor = when {
             !r.active -> MaterialTheme.colorScheme.onSurfaceVariant

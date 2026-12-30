@@ -46,10 +46,12 @@ class RecurrenceTest {
 
     @Test
     fun loQueQueda() {
-        assertEquals("quedan 5", Recurrence.leftLabel(5))
-        assertEquals("queda 1", Recurrence.leftLabel(1))
-        assertEquals("último pago", Recurrence.leftLabel(0))
-        assertEquals("último cobro", Recurrence.leftLabel(0, isIncome = true))
+        assertEquals(listOf("quedan 5 pagos", "queda 1 pago", "último pago"), listOf(5, 1, 0).map { Recurrence.leftLabel(it) })
+        assertEquals(listOf("quedan 5 cobros", "queda 1 cobro", "último cobro"), listOf(5, 1, 0).map { Recurrence.leftLabel(it, isIncome = true) })
+        assertEquals(
+            listOf("Después de este quedan 5 pagos.", "Después de este queda 1 pago.", "Es el último pago."),
+            listOf(5, 1, 0).map { Recurrence.leftSentence(it) },
+        )
     }
 
     @Test

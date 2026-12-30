@@ -80,7 +80,7 @@ class RepositoryTest {
         assertEquals(listOf(null, null, null), left("Netflix"))
 
         // Una copia hecha con «Duplicar» no es un pago del cargo: ni lleva número ni cambia el de los demás
-        val copy = repo.addExpense(payments("Móvil a plazos").last().copy(id = 0, source = ExpenseSource.MANUAL, timestamp = System.currentTimeMillis() + 60_000))
+        val copy = payments("Móvil a plazos").last().let { repo.addExpense(it.copy(id = 0, source = ExpenseSource.MANUAL, timestamp = it.timestamp + 60_000)) }
         assertNull(repo.paymentsLeft.first()[copy])
         assertEquals(listOf(3, 2, 1, null), left("Móvil a plazos"))
 
