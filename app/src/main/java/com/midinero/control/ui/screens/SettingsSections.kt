@@ -80,8 +80,8 @@ internal fun DetectionSection(vm: MainViewModel) {
             ok = detectionOn,
             status = if (detectionOn) tr("Activada", "On") else tr("Desactivada", "Off"),
             description = tr(
-                "MiDinero lee solo las notificaciones de las apps de pago que marques abajo para apuntar el importe y el comercio de cada pago. Todo se guarda en tu móvil y no se envía a ningún sitio.",
-                "MiDinero only reads notifications from the payment apps you tick below to log the amount and merchant of each payment. Everything is stored on your phone and sent nowhere.",
+                "MiDinero lee solo las notificaciones de las apps de pago que marques abajo para apuntar el importe y el comercio de cada pago. Los avisos no salen de tu móvil; si compartes el perfil, los demás reciben el gasto, cifrado.",
+                "MiDinero only reads notifications from the payment apps you tick below to log the amount and merchant of each payment. Notifications never leave your phone; if you share the profile, the others receive the expense, encrypted.",
             ),
             detail = if (lastDetection > 0) {
                 tr("Último pago detectado: ", "Last payment detected: ") +
@@ -302,7 +302,7 @@ internal fun PrivacySection() {
     val context = LocalContext.current
     SettingsGroup(AppIcons.Shield, SectionColors.insurance, tr("Privacidad", "Privacy")) {
         listOf(
-            tr("MiDinero no pide cuenta y tus datos solo están en este móvil (y un resumen en tu reloj, si usas su app).", "MiDinero needs no account and your data is only on this phone (and a summary on your watch, if you use its app)."),
+            tr("MiDinero no pide cuenta y tus datos están en este móvil (y un resumen en tu reloj, si usas su app).", "MiDinero needs no account and your data is on this phone (and a summary on your watch, if you use its app)."),
             tr("Solo usa Internet si compartes un perfil, y entonces va cifrado: solo se puede leer en los móviles que lo comparten.", "It only uses the Internet if you share a profile, and then it's encrypted: only the phones sharing it can read it."),
             tr("Solo lee notificaciones de las apps de pago que marques, y de ellas solo guarda importe, comercio y hora.", "It only reads notifications from the payment apps you tick, and only saves the amount, merchant and time."),
             tr("Sin anuncios ni analítica. Las copias de seguridad las guardas tú donde quieras.", "No ads or analytics. You keep backups wherever you like."),

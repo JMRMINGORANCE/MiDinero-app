@@ -9,9 +9,14 @@ import com.midinero.control.data.Expense
 import com.midinero.control.data.Policy
 import com.midinero.control.data.PolicyPrice
 import com.midinero.control.data.Vehicle
+import com.midinero.control.domain.HouseholdArea
+import com.midinero.control.domain.Meters
 import com.midinero.control.domain.TrackerKind
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,6 +33,22 @@ class HouseholdViewModel(app: Application) : AndroidViewModel(app) {
     val vehicles: StateFlow<List<Vehicle>> = emptyList<Vehicle>().start(repo.vehicles)
     val policies: StateFlow<List<Policy>> = emptyList<Policy>().start(repo.policies)
     val prices: StateFlow<List<PolicyPrice>> = emptyList<PolicyPrice>().start(repo.policyPrices)
+
+    /** Los apartados de Casa y coche en los que hay algo; null hasta que se han leído los datos. */
+    val inUse: StateFlow<Set<HouseholdArea>?> = combine(repo.categories, repo.allExpenses, repo.vehicles, repo.policies) { categories, expenses, assets, policies ->
+        fun has(kind: TrackerKind) = Meters.entries(kind, categories, expenses).isNotEmpty()
+        HouseholdArea.entries.filterTo(mutableSetOf<HouseholdArea>()) { area ->
+            when (area) {
+                HouseholdArea.FUEL -> has(TrackerKind.FUEL)
+                HouseholdArea.CARS -> assets.any { !it.isHome } || has(TrackerKind.CAR)
+                HouseholdArea.ELECTRICITY -> has(TrackerKind.ELECTRICITY)
+                HouseholdArea.GAS -> has(TrackerKind.GAS)
+                HouseholdArea.WATER -> has(TrackerKind.WATER)
+                HouseholdArea.HOMES -> assets.any { it.isHome }
+                HouseholdArea.INSURANCE -> policies.isNotEmpty()
+            }
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun afterChange() = viewModelScope.launch { runCatching { repo.checkReminders() } }
 

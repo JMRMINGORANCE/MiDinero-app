@@ -48,6 +48,7 @@ import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.Meters
 import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.Split
+import com.midinero.control.domain.HouseholdArea
 import com.midinero.control.domain.TrackerKind
 import com.midinero.control.domain.TripStats
 import com.midinero.control.domain.TripStatus
@@ -217,8 +218,7 @@ fun MoreScreen(
 
             item(key = "household") {
                 Column(Modifier.entrance(entrance, 3)) {
-                    GroupTitle(tr("Casa y coche", "Home and car"))
-                    HouseholdTiles(householdVm, onOpenPanel, onOpenVehicles, onOpenHomes, onOpenPolicies)
+                    HouseholdSection(householdVm, onOpenPanel, onOpenVehicles, onOpenHomes, onOpenPolicies)
                 }
             }
 
@@ -238,8 +238,8 @@ fun MoreScreen(
                             onClick = onOpenRules,
                         )
                         MenuRow(
-                            AppIcons.Ranking, SectionColors.merchants, tr("Tus comercios", "Your merchants"),
-                            tr("Dónde gastas más, cuántas veces y el ticket medio", "Where you spend most, how often and the average ticket"),
+                            AppIcons.Ranking, SectionColors.merchants, tr("Dónde gastas más", "Where you spend most"),
+                            tr("Tus comercios por importe, cuántas veces vas y el ticket medio", "Your merchants by amount, how often you go and the average ticket"),
                             onClick = onOpenMerchants,
                         )
                         if (features.paymentMethods) MenuRow(
@@ -292,7 +292,9 @@ fun MoreScreen(
                         )
                     }
                     Text(
-                        tr("MiDinero ${BuildConfig.VERSION_NAME} · tus datos solo en tu móvil", "MiDinero ${BuildConfig.VERSION_NAME} · your data only on your phone"),
+                        "MiDinero ${BuildConfig.VERSION_NAME} · " +
+                            if (split.isEmpty()) tr("tus datos, solo en tu móvil", "your data, only on your phone")
+                            else tr("tus datos, solo en los móviles que comparten este perfil", "your data, only on the phones sharing this profile"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
@@ -313,11 +315,14 @@ private fun GroupTitle(text: String) {
 }
 
 /** Un apartado de Casa y coche. */
-private data class Household(val icon: ImageVector, val color: Color, val title: String, val line: String, val onClick: () -> Unit)
+private data class Household(val area: HouseholdArea, val icon: ImageVector, val color: Color, val title: String, val line: String, val onClick: () -> Unit)
 
-/** Tarjetas de Casa y coche, cada una con su dato del año. */
+/**
+ * Casa y coche: los apartados que usas, cada uno con su dato del año, y los demás plegados. Sin usar ninguno queda en una sola fila,
+ * para no llenar la pantalla con lo que no te hace falta.
+ */
 @Composable
-private fun HouseholdTiles(
+private fun HouseholdSection(
     hvm: HouseholdViewModel,
     onOpenPanel: (TrackerKind) -> Unit,
     onOpenVehicles: () -> Unit,
@@ -330,6 +335,18 @@ private fun HouseholdTiles(
     val vehicles = assets.filter { !it.isHome }
     val homes = assets.filter { it.isHome && !it.archived }
     val policies by hvm.policies.collectAsStateWithLifecycle()
+    val inUse = hvm.inUse.collectAsStateWithLifecycle().value ?: return
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    if (inUse.isEmpty() && !showAll) {
+        TileGroup {
+            MenuRow(
+                AppIcons.Home, SectionColors.homes, tr("Casa y coche", "Home and car"),
+                tr("Combustible, luz, gas, agua, coches y seguros", "Fuel, electricity, gas, water, cars and insurance"),
+                onClick = { showAll = true },
+            )
+        }
+        return
+    }
     val year = DateRange.year(LocalDate.now().year)
     fun entries(kind: TrackerKind) =
         Meters.inRange(Meters.entries(kind, categories, expenses), year)
@@ -361,21 +378,24 @@ private fun HouseholdTiles(
     }
     val policyLine = remember(policies) { nextPolicyLabel(policies.filter { !it.archived }) }
     val sections = listOf(
-        Household(TrackerKind.FUEL.icon, TrackerKind.FUEL.color, tr("Combustible", "Fuel"), fuelLine ?: tr("Litros, consumo y precio", "Litres, consumption and price")) { onOpenPanel(TrackerKind.FUEL) },
-        Household(AppIcons.Car, SectionColors.cars, tr("Coches", "Cars"), carLine ?: tr("ITV, aceite y lo que te cuesta", "MOT, oil and what it costs"), onOpenVehicles),
-        Household(TrackerKind.ELECTRICITY.icon, TrackerKind.ELECTRICITY.color, tr("Luz", "Electricity"), lightLine ?: tr("kWh por tramos y excedentes", "kWh by period and exports")) { onOpenPanel(TrackerKind.ELECTRICITY) },
-        Household(TrackerKind.GAS.icon, TrackerKind.GAS.color, tr("Gas", "Gas"), gasLine ?: tr("kWh y precio del kWh", "kWh and price per kWh")) { onOpenPanel(TrackerKind.GAS) },
-        Household(TrackerKind.WATER.icon, TrackerKind.WATER.color, tr("Agua", "Water"), waterLine ?: tr("m³ de cada recibo", "m³ on each bill")) { onOpenPanel(TrackerKind.WATER) },
+        Household(HouseholdArea.FUEL, TrackerKind.FUEL.icon, TrackerKind.FUEL.color, tr("Combustible", "Fuel"), fuelLine ?: tr("Litros, consumo y precio", "Litres, consumption and price")) { onOpenPanel(TrackerKind.FUEL) },
+        Household(HouseholdArea.CARS, AppIcons.Car, SectionColors.cars, tr("Coches", "Cars"), carLine ?: tr("ITV, aceite y lo que te cuesta", "MOT, oil and what it costs"), onOpenVehicles),
+        Household(HouseholdArea.ELECTRICITY, TrackerKind.ELECTRICITY.icon, TrackerKind.ELECTRICITY.color, tr("Luz", "Electricity"), lightLine ?: tr("kWh por tramos y excedentes", "kWh by period and exports")) { onOpenPanel(TrackerKind.ELECTRICITY) },
+        Household(HouseholdArea.GAS, TrackerKind.GAS.icon, TrackerKind.GAS.color, tr("Gas", "Gas"), gasLine ?: tr("kWh y precio del kWh", "kWh and price per kWh")) { onOpenPanel(TrackerKind.GAS) },
+        Household(HouseholdArea.WATER, TrackerKind.WATER.icon, TrackerKind.WATER.color, tr("Agua", "Water"), waterLine ?: tr("m³ de cada recibo", "m³ on each bill")) { onOpenPanel(TrackerKind.WATER) },
         Household(
-            AppIcons.Home, SectionColors.homes, tr("Viviendas", "Homes"),
+            HouseholdArea.HOMES, AppIcons.Home, SectionColors.homes, tr("Viviendas", "Homes"),
             homes.takeIf { it.isNotEmpty() }?.let { h -> if (h.size == 1) h[0].name else tr("${h.size} viviendas", "${h.size} homes") }
                 ?: tr("Gastos de cada casa", "Each home's costs"),
             onOpenHomes,
         ),
     )
+    val shown = sections.filter { showAll || it.area in inUse }
+    val insurance = showAll || HouseholdArea.INSURANCE in inUse
+    GroupTitle(tr("Casa y coche", "Home and car"))
     TileGroup {
-        TileRows(sections.size, columns = 2) { i, tile ->
-            val s = sections[i]
+        TileRows(shown.size, columns = 2) { i, tile ->
+            val s = shown[i]
             Tile(tile, onClick = s.onClick) {
                 Column(Modifier.padding(14.dp)) {
                     IconBadge(s.icon, s.color, size = 42.dp)
@@ -385,6 +405,15 @@ private fun HouseholdTiles(
                 }
             }
         }
-        MenuRow(AppIcons.Shield, SectionColors.insurance, tr("Seguros", "Insurance"), policyLine ?: tr("Aviso antes de que renueven", "A reminder before they renew"), onClick = onOpenPolicies)
+        if (insurance) MenuRow(AppIcons.Shield, SectionColors.insurance, tr("Seguros", "Insurance"), policyLine ?: tr("Aviso antes de que renueven", "A reminder before they renew"), onClick = onOpenPolicies)
+        val rest = sections.filter { it.area !in inUse }.map { it.title } + listOfNotNull(tr("Seguros", "Insurance").takeIf { HouseholdArea.INSURANCE !in inUse })
+        if (rest.isNotEmpty()) ListTile(
+            title = if (showAll) tr("Ver menos", "Show less") else tr("Ver más", "Show more"),
+            detail = if (showAll) tr("Deja solo lo que usas", "Keep only what you use") else rest.joinToString(", "),
+            onClick = { showAll = !showAll },
+            trailing = {
+                Icon(if (showAll) AppIcons.Up else AppIcons.Down, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            },
+        )
     }
 }

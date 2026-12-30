@@ -130,6 +130,9 @@ data class ExpenseDetails(
     }
 }
 
+/** Los apartados de «Casa y coche», en el orden en que salen en Más. */
+enum class HouseholdArea { FUEL, CARS, ELECTRICITY, GAS, WATER, HOMES, INSURANCE }
+
 /** Los datos extra en una línea: «Seat León · 40,5 l · 620 km». [asset] da el nombre del coche o la vivienda. */
 fun ExpenseDetails.summary(asset: (Long) -> String?): String = listOfNotNull(
     vehicleId?.let(asset),

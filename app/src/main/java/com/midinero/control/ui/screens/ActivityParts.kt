@@ -375,7 +375,7 @@ private fun ExpenseRow(
             Text(
                 (category?.name ?: when {
                     expense.isIncome -> tr("Ingreso", "Income")
-                    uncategorised -> tr("Sin categoría · toca para asignar", "Uncategorised · tap to assign")
+                    uncategorised -> tr("Toca para ponerle categoría", "Tap to set its category")
                     else -> tr("Sin categoría", "Uncategorised")
                 }) +
                     " · " + if (showDate) dateOf(expense.timestamp).shortLabel() else timeLabel(expense.timestamp),

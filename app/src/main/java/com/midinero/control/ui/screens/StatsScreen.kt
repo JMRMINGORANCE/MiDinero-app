@@ -120,7 +120,7 @@ fun StatsScreen(vm: MainViewModel, onOpenCategory: (Long) -> Unit, onOpenMerchan
                 }
             }
         }
-        fullLine("hint") {
+        if (view == 0) fullLine("hint") {
             HintCard(vm, "hint_stats", tr("Toca las barras para ver cada mes y usa Calendario o Año para otras vistas.", "Tap the bars to see each month and use Calendar or Year for other views."))
         }
         when (view) {

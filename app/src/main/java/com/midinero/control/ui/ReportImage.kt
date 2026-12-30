@@ -91,7 +91,7 @@ object ReportImage {
             tr("Media al día", "Daily average") to formatCents(r.dailyAverageCents),
         )
         mosaic(r.categories)
-        footer(tr("Hecho con MiDinero · tus datos, solo en tu móvil", "Made with MiDinero · your data stays on your phone"))
+        footer(tr("Hecho con MiDinero · sin cuentas ni anuncios", "Made with MiDinero · no accounts, no ads"))
     }
 
     fun renderYear(context: Context, r: YearReportImage): Bitmap = poster(context, tr("Mi año ${r.year}", "My ${r.year}")) {
@@ -105,7 +105,7 @@ object ReportImage {
         mosaic(r.categories)
         footer(
             r.topMerchant?.let { (name, cents) -> tr("Donde más: $name, ${formatCents(cents)} · Hecho con MiDinero", "Top merchant: $name, ${formatCents(cents)} · Made with MiDinero") }
-                ?: tr("Hecho con MiDinero · tus datos, solo en tu móvil", "Made with MiDinero · your data stays on your phone"),
+                ?: tr("Hecho con MiDinero · sin cuentas ni anuncios", "Made with MiDinero · no accounts, no ads"),
         )
     }
 
