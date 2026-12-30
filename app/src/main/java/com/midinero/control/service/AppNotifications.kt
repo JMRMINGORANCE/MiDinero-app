@@ -1,6 +1,5 @@
 package com.midinero.control.service
 
-import com.midinero.control.domain.tr
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,11 +16,14 @@ import com.midinero.control.data.Category
 import com.midinero.control.data.Expense
 import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
-import com.midinero.control.data.Trip
 import com.midinero.control.data.RecurringExpense
+import com.midinero.control.data.Trip
+import com.midinero.control.domain.MonthClosing
 import com.midinero.control.domain.PendingBizum
 import com.midinero.control.domain.PersonBalance
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.monthName
+import com.midinero.control.domain.tr
 import com.midinero.control.share.SharedPerson
 import com.midinero.control.ui.MainActivity
 
@@ -67,8 +69,8 @@ object AppNotifications {
             }
         )
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_SUMMARY, tr("Resumen semanal", "Weekly summary"), NotificationManager.IMPORTANCE_LOW).apply {
-                description = tr("Cuánto gastaste la semana pasada, cada lunes", "How much you spent last week, every Monday")
+            NotificationChannel(CHANNEL_SUMMARY, tr("Resúmenes", "Summaries"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = tr("Lo que gastaste la semana pasada, el cierre de cada mes y los retos cumplidos", "What you spent last week, how each month closed and completed challenges")
             }
         )
         manager.createNotificationChannel(
@@ -279,6 +281,15 @@ object AppNotifications {
             }
         }
         notify(context, tag = "weekly", id = 1, channel = CHANNEL_SUMMARY, title = tr("Tu resumen semanal", "Your weekly summary"), text = text, open = "stats")
+    }
+
+    /** Al empezar el mes, cómo acabó el anterior. */
+    fun monthClosing(context: Context, closing: MonthClosing) {
+        val text = listOfNotNull(
+            closing.spentLine(), closing.leftLine(),
+            tr("Toca para pasarlo a una meta.", "Tap to put it towards a goal.").takeIf { (closing.leftCents ?: 0) > 0 },
+        ).joinToString(" ")
+        notify(context, tag = "closing", id = 1, channel = CHANNEL_SUMMARY, title = tr("Así ha ido ${closing.month.monthName()}", "How ${closing.month.monthName()} went"), text = text, open = "closing/${closing.month}")
     }
 
     /** «¡Reto cumplido!» */

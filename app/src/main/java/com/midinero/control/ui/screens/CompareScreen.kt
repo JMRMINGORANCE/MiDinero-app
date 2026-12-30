@@ -25,7 +25,9 @@ import com.midinero.control.domain.CompareRow
 import com.midinero.control.domain.DateRange
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.formatQuantity
+import com.midinero.control.domain.longName
 import com.midinero.control.domain.percentLabel
+import com.midinero.control.domain.shortName
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.theme.Grout

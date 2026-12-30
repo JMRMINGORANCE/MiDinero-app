@@ -25,8 +25,10 @@ import com.midinero.control.domain.MerchantInsight
 import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.longName
 import com.midinero.control.domain.roundMoney
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.shortName
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel

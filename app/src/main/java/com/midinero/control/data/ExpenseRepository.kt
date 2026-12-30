@@ -1,51 +1,58 @@
 package com.midinero.control.data
 
-import com.midinero.control.domain.Lang
-import com.midinero.control.domain.PaymentParser
-import com.midinero.control.domain.tr
-import com.midinero.control.domain.CategoryNames
-import com.midinero.control.domain.currentPeriod
 import android.content.Context
 import androidx.core.content.edit
+import androidx.room.withTransaction
 import com.midinero.control.domain.Bizum
 import com.midinero.control.domain.Categorizer
-import com.midinero.control.domain.PendingBizum
-import com.midinero.control.domain.PersonBalance
-import com.midinero.control.domain.MerchantCatalog
-import com.midinero.control.domain.ImportedRow
+import com.midinero.control.domain.CategoryNames
 import com.midinero.control.domain.Currencies
+import com.midinero.control.domain.CustomMerchants
+import com.midinero.control.domain.HomeLayout
+import com.midinero.control.domain.ImportedRow
+import com.midinero.control.domain.Lang
+import com.midinero.control.domain.MerchantCatalog
+import com.midinero.control.domain.MonthClosing
+import com.midinero.control.domain.ParsedPayment
+import com.midinero.control.domain.PaymentParser
+import com.midinero.control.domain.PendingBizum
 import com.midinero.control.domain.Period
-import com.midinero.control.domain.Split
-import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.PersonBalance
+import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.RuleMatcher
 import com.midinero.control.domain.SharedAccounts
 import com.midinero.control.domain.SharedBooks
-import com.midinero.control.domain.ParsedPayment
-import com.midinero.control.domain.Recurrence
-import com.midinero.control.domain.zone
-import com.midinero.control.domain.endMillis
-import com.midinero.control.domain.monthOf
-import com.midinero.control.domain.startMillis
+import com.midinero.control.domain.Split
+import com.midinero.control.domain.TripStats
+import com.midinero.control.domain.Usual
+import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
+import com.midinero.control.domain.endMillis
+import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.monthName
+import com.midinero.control.domain.monthOf
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.startMillis
+import com.midinero.control.domain.tr
+import com.midinero.control.domain.zone
 import com.midinero.control.service.AppNotifications
+import com.midinero.control.share.ShareSync
 import com.midinero.control.share.ShareWorker
 import com.midinero.control.share.SharedData
 import com.midinero.control.share.SharedPerson
-import com.midinero.control.share.ShareSync
-import androidx.room.withTransaction
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import com.midinero.control.domain.CustomMerchants
-import com.midinero.control.domain.TripStats
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.LocalDate
-import java.time.YearMonth
 
 /** Marca de los gastos de ejemplo (en rawText) para poder borrarlos sin tocar los reales. */
 const val DEMO_MARKER = "__demo__"
@@ -1187,8 +1194,21 @@ class ExpenseRepository(
 
     suspend fun deleteGoal(goal: SavingsGoal) = goalDao.delete(goal)
 
-    suspend fun contribute(goalId: Long, amountCents: Long, note: String = "") {
-        goalDao.insert(GoalContribution(goalId = goalId, amountCents = amountCents, timestamp = System.currentTimeMillis(), note = note))
+    suspend fun contribute(goalId: Long, amountCents: Long, note: String = "", at: Long = System.currentTimeMillis()): GoalContribution =
+        GoalContribution(goalId = goalId, amountCents = amountCents, timestamp = at, note = note).let { it.copy(id = goalDao.insert(it)) }
+
+    /** Cómo acabó un mes ya pasado. */
+    fun closing(month: YearMonth): Flow<MonthClosing> =
+        combine(expensesBetween(month.minusMonths(Usual.MONTHS.toLong()), month), categories, contributions, prefs.changes) { expenses, categories, contributions, _ ->
+            MonthClosing.of(month, expenses, categories, contributions, prefs.monthlyBudgetCents, prefs.rolloverEnabled)
+        }.flowOn(Dispatchers.Default)
+
+    /**
+     * Aparta para una meta lo que sobró en [month]. Lleva la fecha de su último día: es dinero de ese mes, y con la de hoy se
+     * descontaría de lo que sobre en este.
+     */
+    suspend fun saveLeftover(month: YearMonth, goalId: Long, cents: Long): GoalContribution {
+        return contribute(goalId, cents, tr("Lo que sobró en ${month.monthName()}", "Left over from ${month.monthName()}"), at = month.endMillis() - 60_000)
     }
 
     suspend fun deleteContribution(c: GoalContribution) = goalDao.delete(c)
@@ -1217,11 +1237,13 @@ class ExpenseRepository(
                 alertThreshold = prefs.alertThreshold,
                 periodStartDay = prefs.periodStartDay,
                 weeklySummary = prefs.weeklySummary,
+                monthClosing = prefs.monthClosing,
                 enabledPaymentApps = prefs.enabledPaymentApps,
                 challengesJson = AppPrefs.challengesToJson(prefs.challenges),
                 mainCurrency = prefs.mainCurrency,
                 defaultPaymentMethod = prefs.defaultPaymentMethod,
                 paymentMethodApps = prefs.paymentMethodApps,
+                homeLayout = prefs.homeLayout.takeIf { it != HomeLayout.DEFAULT }?.encode(),
             ),
         )
     }
@@ -1258,12 +1280,14 @@ class ExpenseRepository(
             prefs.periodStartDay = st.periodStartDay
             Period.startDay = st.periodStartDay
             prefs.weeklySummary = st.weeklySummary
+            prefs.monthClosing = st.monthClosing
             prefs.enabledPaymentApps = st.enabledPaymentApps
             st.challengesJson?.let { json -> runCatching { prefs.challenges = AppPrefs.challengesFromJson(json) } }
             st.mainCurrency?.let { prefs.mainCurrency = it }
             val methodIds = data.accounts.map { it.id }.toSet()
             prefs.defaultPaymentMethod = st.defaultPaymentMethod?.takeIf { it in methodIds }
             prefs.paymentMethodApps = st.paymentMethodApps.filterValues { it in methodIds }
+            prefs.homeLayout = HomeLayout.parse(st.homeLayout)
         }
         ensureDefaults()
     }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,10 +39,12 @@ import com.midinero.control.data.Category
 import com.midinero.control.domain.Budgets
 import com.midinero.control.domain.ChallengeState
 import com.midinero.control.domain.Forecast
+import com.midinero.control.domain.HomeBlock
 import com.midinero.control.domain.Split
 import com.midinero.control.domain.Tip
 import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
+import com.midinero.control.domain.monthName
 import com.midinero.control.domain.tr
 import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.ui.DebtsViewModel
@@ -52,6 +55,7 @@ import com.midinero.control.ui.ReportImage
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.BudgetColors
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +85,7 @@ fun HomeScreen(
     onOpenExpense: (Long) -> Unit = {},
     onOpenChallenges: () -> Unit = {},
     onOpenBizum: (String) -> Unit = {},
+    onOpenClosing: (YearMonth) -> Unit = {},
     goalsVm: GoalsViewModel = viewModel(),
     debtsVm: DebtsViewModel = viewModel(),
     paidBackVm: PaidBackViewModel = viewModel(),
@@ -90,6 +95,7 @@ fun HomeScreen(
     val loaded = vm.loaded.collectAsStateWithLifecycle().value
     val split = vm.split.collectAsStateWithLifecycle().value
     val books = vm.books.collectAsStateWithLifecycle().value
+    val closing = vm.pendingClosing.collectAsStateWithLifecycle().value
     val categories by vm.expenseCategories.collectAsStateWithLifecycle()
     val totals by vm.totals.collectAsStateWithLifecycle()
     val expenses by vm.expenses.collectAsStateWithLifecycle()
@@ -115,10 +121,12 @@ fun HomeScreen(
     val lastBackup = remember(prefsVersion) { vm.prefs.lastBackupAt }
     val demoLoaded = remember(prefsVersion) { vm.prefs.demoIds.isNotEmpty() }
     val asList = remember(prefsVersion) { vm.prefs.categoriesAsList }
+    val blocks = remember(prefsVersion) { vm.prefs.homeLayout.visible }
     val context = LocalContext.current
     val shareScope = rememberCoroutineScope()
     var detectionOn by remember { mutableStateOf(PaymentNotificationListener.isEnabled(context)) }
     var showShare by rememberSaveable { mutableStateOf(false) }
+    var arranging by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         detectionOn = PaymentNotificationListener.isEnabled(context)
@@ -204,6 +212,18 @@ fun HomeScreen(
 
             if (pendingBizums.isNotEmpty()) item(key = "bizums") { PendingBizums(pendingBizums, onOpenBizum) }
 
+            if (closing != null && month == currentPeriod()) item(key = "closing") {
+                InfoCard(
+                    title = tr("Así ha ido ${closing.month.monthName()}", "How ${closing.month.monthName()} went"),
+                    text = listOfNotNull(closing.spentLine(), closing.leftLine()).joinToString(" "),
+                    button = if ((closing.leftCents ?: 0) > 0) tr("Apartar lo que sobra", "Put it aside") else tr("Ver el cierre", "See how it closed"),
+                    onClick = { onOpenClosing(closing.month) },
+                    secondary = tr("Ahora no", "Not now") to { vm.dismissClosing(closing.month) },
+                    icon = AppIcons.Piggy,
+                    color = SectionColors.goals,
+                )
+            }
+
             if (expenses.isEmpty() && recurring.isEmpty()) {
                 item(key = "start") {
                     InfoCard(
@@ -218,182 +238,153 @@ fun HomeScreen(
                 }
             }
 
-            item(key = "categories") {
-                Column(Modifier.entrance(entrance, 1)) {
-                    val spent = spends.filter { it.spentCents > 0 }
-                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Gasto por categoría", "Spending by category"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).asHeading())
-                        if (spent.isNotEmpty()) ActionCluster {
-                            RoundAction(
-                                if (asList) AppIcons.Mosaic else AppIcons.Rows,
-                                if (asList) tr("Ver en mosaico", "Show as mosaic") else tr("Ver en lista", "Show as list"),
-                                { vm.prefs.categoriesAsList = !asList },
-                            )
-                        }
-                    }
-                    when {
-                        spent.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            GhostMosaic(148.dp)
-                            Text(
-                                if (month == currentPeriod()) tr("Con tu primer gasto se coloca la primera tesela.", "Your first expense lays the first tile.")
-                                else tr("No hay gastos apuntados en este mes.", "No expenses were logged this month."),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 12.dp),
-                            )
-                        }
-                        asList -> TileGroup {
-                            val top = spends.maxOf { it.spentCents }
-                            spends.forEach { s -> SpendRow(s, monthTotal, top, onClick = { openSpend(s.category) }) }
-                        }
-                        else -> {
-                            // Con pocas categorías basta un mosaico más bajo; con la letra grande, crece para que quepa
-                            val base = when (spent.size) { 1 -> 150; 2 -> 180; 3, 4 -> 240; else -> 304 }
-                            CategoryMosaic(
-                                items = spent.map { MosaicItem(it.category, it.category?.name ?: tr("Sin categoría", "Uncategorised"), it.spentCents, it.limitCents) },
-                                height = (base * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp,
-                                onOpen = ::openSpend,
-                                onOpenRest = { vm.prefs.categoriesAsList = true },
+            // Tus bloques, en tu orden. Lo que hay que resolver va siempre: los gastos sin categoría, tras las categorías (o arriba, si no
+            // se ven), y los avisos de la app, detrás de los tres primeros bloques
+            val uncategorizedCard = {
+                if (uncategorized > 0) {
+                    item(key = "uncategorized") {
+                        MenuGroup(null) {
+                            MenuRow(
+                                AppIcons.Shapes, BudgetColors.warning,
+                                if (uncategorized == 1) tr("1 gasto sin categoría", "1 uncategorised expense") else tr("$uncategorized gastos sin categoría", "$uncategorized uncategorised expenses"),
+                                if (uncategorized == 1) tr("Toca para asignarle una", "Tap to assign one") else tr("Toca para asignarles una", "Tap to assign them one"),
+                                onClick = onOpenUncategorized,
                             )
                         }
                     }
                 }
             }
+            val notices = {
+                if (demoLoaded) {
+                    item(key = "demo") {
+                        InfoCard(
+                            title = tr("Estás viendo datos de ejemplo", "You're viewing sample data"),
+                            text = tr("Explora la app con ellos. Cuando quieras empezar con tus datos, bórralos: lo que hayas apuntado tú se queda.", "Explore the app with it. When you want to start with your own data, delete it: anything you logged yourself stays."),
+                            button = tr("Borrar ejemplos", "Delete samples"),
+                            onClick = { vm.clearDemo() },
+                            icon = AppIcons.Mosaic,
+                        )
+                    }
+                }
 
-            if (uncategorized > 0) {
-                item(key = "uncategorized") {
-                    MenuGroup(null) {
-                        MenuRow(
-                            AppIcons.Shapes, BudgetColors.warning,
-                            if (uncategorized == 1) tr("1 gasto sin categoría", "1 uncategorised expense") else tr("$uncategorized gastos sin categoría", "$uncategorized uncategorised expenses"),
-                            if (uncategorized == 1) tr("Toca para asignarle una", "Tap to assign one") else tr("Toca para asignarles una", "Tap to assign them one"),
-                            onClick = onOpenUncategorized,
+                if (!detectionOn) {
+                    item(key = "detection") {
+                        TurnOnDetectionCard(onOpenSettings)
+                    }
+                }
+
+                // Recordatorio de copia de seguridad si hay datos y hace más de un mes de la última
+                if (merchants.sumOf { it.uses } >= 20 && System.currentTimeMillis() - lastBackup > 30L * 24 * 3600 * 1000) {
+                    item(key = "backup") {
+                        TipCard(
+                            Tip("💾", if (lastBackup == 0L) tr("Aún no has guardado ninguna copia de seguridad. Actívala en Ajustes → Tus datos.", "You haven't saved a backup yet. Turn it on in Settings → Your data.")
+                            else tr("Hace más de un mes de tu última copia de seguridad. Guárdala en Ajustes → Tus datos.", "Your last backup is more than a month old. Save one in Settings → Your data.")),
+                            onClick = onOpenSettings,
                         )
                     }
                 }
             }
-
-            item(key = "quick") { QuickEntryBar(vm, Modifier.entrance(entrance, 2)) }
-
-            item(key = "actions") {
-                QuickActions(
-                    modifier = Modifier.entrance(entrance, 3),
-                    actions = listOf(
-                        QuickAction(AppIcons.Repeat, tr("Fijos", "Recurring"), onOpenRecurring),
-                        QuickAction(AppIcons.Gauge, tr("Límites", "Limits"), onOpenLimits),
-                        QuickAction(AppIcons.Trophy, tr("Metas", "Goals"), onOpenGoals),
-                        QuickAction(AppIcons.Plane, tr("Viajes", "Trips"), onOpenTrips),
-                        QuickAction(AppIcons.People, tr("Amigos", "Friends"), onOpenDebts),
-                    ),
-                )
-            }
-
-            if (demoLoaded) {
-                item(key = "demo") {
-                    InfoCard(
-                        title = tr("Estás viendo datos de ejemplo", "You're viewing sample data"),
-                        text = tr("Explora la app con ellos. Cuando quieras empezar con tus datos, bórralos: lo que hayas apuntado tú se queda.", "Explore the app with it. When you want to start with your own data, delete it: anything you logged yourself stays."),
-                        button = tr("Borrar ejemplos", "Delete samples"),
-                        onClick = { vm.clearDemo() },
-                        icon = AppIcons.Mosaic,
-                    )
-                }
-            }
-
-            if (!detectionOn) {
-                item(key = "detection") {
-                    InfoCard(
-                        title = tr("Activa la detección de Google Pay", "Turn on Google Pay detection"),
-                        text = tr("Dale a MiDinero acceso a las notificaciones para registrar automáticamente lo que pagas con el móvil.", "Give MiDinero notification access to log what you pay with your phone automatically."),
-                        button = tr("Activar", "Turn on"),
-                        onClick = {
-                            // Algunos móviles (Android Go, perfiles de trabajo) no traen esta pantalla
-                            runCatching {
-                                context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }.onFailure {
-                                Toast.makeText(context, tr("Abre Ajustes → Notificaciones → Acceso a notificaciones", "Open Settings → Notifications → Notification access"), Toast.LENGTH_LONG).show()
-                            }
-                        },
-                        secondary = tr("Más info", "Learn more") to onOpenSettings,
-                        icon = AppIcons.Contactless,
-                    )
-                }
-            }
-
-            // Recordatorio de copia de seguridad si hay datos y hace más de un mes de la última
-            if (merchants.sumOf { it.uses } >= 20 && System.currentTimeMillis() - lastBackup > 30L * 24 * 3600 * 1000) {
-                item(key = "backup") {
-                    TipCard(
-                        Tip("💾", if (lastBackup == 0L) tr("Aún no has guardado ninguna copia de seguridad. Actívala en Ajustes → Tus datos.", "You haven't saved a backup yet. Turn it on in Settings → Your data.")
-                        else tr("Hace más de un mes de tu última copia de seguridad. Guárdala en Ajustes → Tus datos.", "Your last backup is more than a month old. Save one in Settings → Your data.")),
-                        onClick = onOpenSettings,
-                    )
-                }
-            }
-
-            tips.take(2).forEachIndexed { i, tip ->
-                item(key = "tip_$i") { TipCard(tip, onClick = tip.categoryId?.let { id -> { onOpenCategory(id) } }) }
-            }
-
-            if (expenses.isNotEmpty()) {
-                item(key = "rhythm") {
-                    Column {
-                        SectionHeader(tr("Ritmo del mes", "Month pace"))
-                        MonthRhythm(month, expenses, monthlyBudget, stats, Modifier.padding(top = 6.dp))
+            if (HomeBlock.CATEGORIES !in blocks) uncategorizedCard()
+            blocks.forEachIndexed { position, block ->
+                when (block) {
+                    HomeBlock.CATEGORIES -> {
+                        item(key = "categories") {
+                            CategoriesBlock(month, spends, monthTotal, asList, { vm.prefs.categoriesAsList = it }, ::openSpend, Modifier.entrance(entrance, 1))
+                        }
+                        uncategorizedCard()
                     }
-                }
-            }
 
-            if (recent.isNotEmpty()) {
-                item(key = "recent") {
-                    Column {
-                        SectionHeader(title = tr("Últimos movimientos", "Latest activity"), action = tr("Ver todos", "See all"), onAction = onOpenMovements)
-                        TileGroup(Modifier.padding(top = 6.dp)) {
-                            recent.forEach { e ->
-                                val category = e.categoryId?.let { categoryById[it] }
-                                MovementTile(e, category, listOfNotNull(relativeDay(dateOf(e.timestamp)), category?.name).joinToString(" · "), onClick = { onOpenExpense(e.id) })
+                    HomeBlock.QUICK -> item(key = "quick") { QuickEntryBar(vm, Modifier.entrance(entrance, 2)) }
+
+                    HomeBlock.SHORTCUTS -> item(key = "actions") {
+                        QuickActions(
+                            modifier = Modifier.entrance(entrance, 3),
+                            actions = listOf(
+                                QuickAction(AppIcons.Repeat, tr("Fijos", "Recurring"), onOpenRecurring),
+                                QuickAction(AppIcons.Gauge, tr("Límites", "Limits"), onOpenLimits),
+                                QuickAction(AppIcons.Trophy, tr("Metas", "Goals"), onOpenGoals),
+                                QuickAction(AppIcons.Plane, tr("Viajes", "Trips"), onOpenTrips),
+                                QuickAction(AppIcons.People, tr("Amigos", "Friends"), onOpenDebts),
+                            ),
+                        )
+                    }
+
+                    HomeBlock.TIPS -> tips.take(2).forEachIndexed { i, tip ->
+                        item(key = "tip_$i") { TipCard(tip, onClick = tip.categoryId?.let { id -> { onOpenCategory(id) } }) }
+                    }
+
+                    HomeBlock.RHYTHM -> if (expenses.isNotEmpty()) {
+                        item(key = "rhythm") {
+                            Column {
+                                SectionHeader(tr("Ritmo del mes", "Month pace"))
+                                MonthRhythm(month, expenses, monthlyBudget, stats, Modifier.padding(top = 6.dp))
                             }
                         }
                     }
+
+                    HomeBlock.RECENT -> if (recent.isNotEmpty()) {
+                        item(key = "recent") {
+                            Column {
+                                SectionHeader(title = tr("Últimos movimientos", "Latest activity"), action = tr("Ver todos", "See all"), onAction = onOpenMovements)
+                                TileGroup(Modifier.padding(top = 6.dp)) {
+                                    recent.forEach { e ->
+                                        val category = e.categoryId?.let { categoryById[it] }
+                                        MovementTile(e, category, listOfNotNull(relativeDay(dateOf(e.timestamp)), category?.name).joinToString(" · "), onClick = { onOpenExpense(e.id) })
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HomeBlock.PLAN -> {
+                        item(key = "plan") { SectionHeader(title = tr("Tu plan", "Your plan")) }
+
+                        // Previsión de fin de mes (solo en el mes actual y con algún gasto)
+                        stats?.let { Forecast.of(it, monthlyBudget, recurring) }?.let { forecast ->
+                            item(key = "forecast") { ForecastCard(forecast, onClick = onOpenLimits) }
+                        }
+
+                        // Pagos que se repiten cada mes y aún no están en Fijos: se ofrecen de uno en uno
+                        subscriptionCandidates.firstOrNull()?.let { c ->
+                            item(key = "subscription_${c.merchantKey}") {
+                                SubscriptionSuggestionCard(
+                                    candidate = c,
+                                    category = c.categoryId?.let { categoryById[it] },
+                                    more = subscriptionCandidates.size - 1,
+                                    onAdd = {
+                                        vm.addSubscription(c)
+                                        Toast.makeText(context, tr("«${c.merchant}» añadido a Fijos", "“${c.merchant}” added to Recurring"), Toast.LENGTH_SHORT).show()
+                                    },
+                                    onIgnore = { vm.ignoreSubscription(c) },
+                                    onSeeAll = onOpenRecurring,
+                                )
+                            }
+                        }
+
+                        // Retos de ahorro en marcha (los dos más avanzados)
+                        challenges.filter { it.state != ChallengeState.FAILED }.sortedByDescending { it.ratio }.take(2).forEach { p ->
+                            item(key = "challenge_${p.challenge.id}") { ChallengeCard(p, categories, onClick = onOpenChallenges) }
+                        }
+
+                        item(key = "plan_recurring") { RecurringPlanCard(recurring.filter { it.active && !it.isIncome }, categoryById, onOpenRecurring) }
+                        item(key = "plan_goals") { GoalsPlanCard(goals, onOpenGoals) }
+                        item(key = "plan_trips") { TripsPlanCard(trips, tripTotals, onOpenTrips, onOpenTrip) }
+                        if (debtBalances.isNotEmpty()) item(key = "plan_debts") { DebtsPlanCard(debtBalances, onOpenDebts) }
+                    }
+                }
+                if (position == 2) notices()
+            }
+            if (blocks.size < 3) notices()
+
+            item(key = "arrange") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    QuietButton(onClick = { arranging = true }) { Text(tr("Cambiar lo que se ve en Inicio", "Change what Home shows")) }
                 }
             }
-
-            item(key = "plan") { SectionHeader(title = tr("Tu plan", "Your plan")) }
-
-            // Previsión de fin de mes (solo en el mes actual y con algún gasto)
-            stats?.let { Forecast.of(it, monthlyBudget, recurring) }?.let { forecast ->
-                item(key = "forecast") { ForecastCard(forecast, onClick = onOpenLimits) }
-            }
-
-            // Pagos que se repiten cada mes y aún no están en Fijos: se ofrecen de uno en uno
-            subscriptionCandidates.firstOrNull()?.let { c ->
-                item(key = "subscription_${c.merchantKey}") {
-                    SubscriptionSuggestionCard(
-                        candidate = c,
-                        category = c.categoryId?.let { categoryById[it] },
-                        more = subscriptionCandidates.size - 1,
-                        onAdd = {
-                            vm.addSubscription(c)
-                            Toast.makeText(context, tr("«${c.merchant}» añadido a Fijos", "“${c.merchant}” added to Recurring"), Toast.LENGTH_SHORT).show()
-                        },
-                        onIgnore = { vm.ignoreSubscription(c) },
-                        onSeeAll = onOpenRecurring,
-                    )
-                }
-            }
-
-            // Retos de ahorro en marcha (los dos más avanzados)
-            challenges.filter { it.state != ChallengeState.FAILED }.sortedByDescending { it.ratio }.take(2).forEach { p ->
-                item(key = "challenge_${p.challenge.id}") { ChallengeCard(p, categories, onClick = onOpenChallenges) }
-            }
-
-            item(key = "plan_recurring") { RecurringPlanCard(recurring.filter { it.active && !it.isIncome }, categoryById, onOpenRecurring) }
-            item(key = "plan_goals") { GoalsPlanCard(goals, onOpenGoals) }
-            item(key = "plan_trips") { TripsPlanCard(trips, tripTotals, onOpenTrips, onOpenTrip) }
-            if (debtBalances.isNotEmpty()) item(key = "plan_debts") { DebtsPlanCard(debtBalances, onOpenDebts) }
         }
     }
 
+    if (arranging) HomeLayoutSheet(vm, onDismiss = { arranging = false })
     if (showShare) {
         ShareMonthSheet(
             onDismiss = { showShare = false },
@@ -414,4 +405,69 @@ fun HomeScreen(
             },
         )
     }
+}
+
+/** Lo gastado en cada categoría, en mosaico o en lista. */
+@Composable
+private fun CategoriesBlock(
+    month: YearMonth, spends: List<CategorySpend>, total: Long, asList: Boolean, onAsList: (Boolean) -> Unit, onOpen: (Category?) -> Unit, modifier: Modifier = Modifier,
+) = Column(modifier) {
+    val spent = spends.filter { it.spentCents > 0 }
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Gasto por categoría", "Spending by category"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).asHeading())
+        if (spent.isNotEmpty()) ActionCluster {
+            RoundAction(
+                if (asList) AppIcons.Mosaic else AppIcons.Rows,
+                if (asList) tr("Ver en mosaico", "Show as mosaic") else tr("Ver en lista", "Show as list"),
+                { onAsList(!asList) },
+            )
+        }
+    }
+    when {
+        spent.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            GhostMosaic(148.dp)
+            Text(
+                if (month == currentPeriod()) tr("Con tu primer gasto se coloca la primera tesela.", "Your first expense lays the first tile.")
+                else tr("No hay gastos apuntados en este mes.", "No expenses were logged this month."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        asList -> TileGroup {
+            val top = spends.maxOf { it.spentCents }
+            spends.forEach { s -> SpendRow(s, total, top, onClick = { onOpen(s.category) }) }
+        }
+        else -> {
+            // Con pocas categorías basta un mosaico más bajo; con la letra grande, crece para que quepa
+            val base = when (spent.size) { 1 -> 150; 2 -> 180; 3, 4 -> 240; else -> 304 }
+            CategoryMosaic(
+                items = spent.map { MosaicItem(it.category, it.category?.name ?: tr("Sin categoría", "Uncategorised"), it.spentCents, it.limitCents) },
+                height = (base * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp,
+                onOpen = onOpen,
+                onOpenRest = { onAsList(true) },
+            )
+        }
+    }
+}
+
+/** La app aún no puede leer los avisos de pago: se ofrece darle permiso. */
+@Composable
+private fun TurnOnDetectionCard(onMore: () -> Unit) {
+    val context = LocalContext.current
+    InfoCard(
+        title = tr("Activa la detección de Google Pay", "Turn on Google Pay detection"),
+        text = tr("Dale a MiDinero acceso a las notificaciones para registrar automáticamente lo que pagas con el móvil.", "Give MiDinero notification access to log what you pay with your phone automatically."),
+        button = tr("Activar", "Turn on"),
+        onClick = {
+            // Algunos móviles (Android Go, perfiles de trabajo) no traen esta pantalla
+            runCatching {
+                context.startActivity(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure {
+                Toast.makeText(context, tr("Abre Ajustes → Notificaciones → Acceso a notificaciones", "Open Settings → Notifications → Notification access"), Toast.LENGTH_LONG).show()
+            }
+        },
+        secondary = tr("Más info", "Learn more") to onMore,
+        icon = AppIcons.Contactless,
+    )
 }

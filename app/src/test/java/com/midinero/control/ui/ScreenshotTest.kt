@@ -61,7 +61,7 @@ abstract class LongTour(private val theme: String, private val part: Int) : Scre
             "category/1" to "60_categoria", "merchant/mercadona" to "61_comercio", "panel/FUEL" to "62_combustible", "panel/ELECTRICITY" to "63_luz",
             "vehicles" to "64_coches", "vehicle/1" to "65_coche", "homes" to "66_viviendas", "home/2" to "67_vivienda", "policies" to "68_seguros",
             "methods" to "69_metodos", "profiles" to "70_perfiles", "compare" to "71_comparar", "search" to "72_buscar", "import" to "73_importar",
-            "help" to "74_ayuda", "settings" to "75_ajustes",
+            "help" to "74_ayuda", "settings" to "75_ajustes", "closing/${java.time.YearMonth.now().minusMonths(1)}" to "76_cierre",
         )
     }
 }
@@ -116,9 +116,10 @@ abstract class SheetTour(private val theme: String) : Screenshots() {
             listOf("98_mes", "settings", "Mi mes empieza", ""),
             listOf("99_ayuda", "help", "No se detectan", ""),
             listOf("100_bancos", "settings", "Bancos", ""),
-            listOf("101_sin_categoria", "search", "SumUp", ""),
+            listOf("101_sin_categoria", "expenses?filter=uncategorized", "SumUp", ""),
             listOf("102_repostaje", "panel/FUEL", "Repsol", ""),
             listOf("103_nomina", "expenses", "Nómina", ""),
+            listOf("104_inicio_a_tu_gusto", "settings", "Inicio a tu gusto", ""),
         ),
     )
 

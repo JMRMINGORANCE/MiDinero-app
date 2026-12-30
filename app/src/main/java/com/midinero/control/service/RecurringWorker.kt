@@ -7,11 +7,13 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.midinero.control.MiDineroApp
+import com.midinero.control.domain.MonthClosing
 import com.midinero.control.domain.zone
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 /** Revisa varias veces al día si toca apuntar algún recurrente o avisar de uno, aunque no abras la app. */
 class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -22,6 +24,7 @@ class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val generated = runCatching { app.repository.generateDueRecurring() }
         runCatching { app.repository.remindUpcoming() }
         runCatching { sendWeeklySummary(app) }
+        runCatching { sendMonthClosing(app) }
         runCatching { app.repository.cleanReceipts() }
         runCatching { app.repository.checkChallenges() }
         runCatching { app.repository.checkReminders() }
@@ -45,6 +48,16 @@ class RecurringWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val previous = app.repository.spentBetween(millis(thisMonday.minusWeeks(2)), millis(thisMonday.minusWeeks(1)))
         prefs.lastWeeklySummary = thisMonday.toEpochDay()
         if (last > 0) AppNotifications.weeklySummary(app, last, previous)
+    }
+
+    /** Al empezar el mes, cómo acabó el anterior (una vez, y solo si no se ha visto ya en la app). */
+    private suspend fun sendMonthClosing(app: MiDineroApp) {
+        val prefs = app.prefs
+        if (!prefs.monthClosing) return
+        val month = MonthClosing.due(LocalDateTime.now(), listOfNotNull(prefs.closingSeen, prefs.closingNotified).maxOrNull()) ?: return
+        val closing = app.repository.closing(month).first()
+        prefs.closingNotified = month
+        if (closing.spentCents > 0) AppNotifications.monthClosing(app, closing)
     }
 
     companion object {

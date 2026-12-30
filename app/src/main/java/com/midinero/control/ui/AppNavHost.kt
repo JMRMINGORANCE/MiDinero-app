@@ -32,9 +32,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.midinero.control.data.Profiles
 import com.midinero.control.domain.TrackerKind
+import com.midinero.control.domain.currentPeriod
 import com.midinero.control.ui.screens.CategoriesScreen
 import com.midinero.control.ui.screens.CategoryDetailScreen
 import com.midinero.control.ui.screens.ChallengesScreen
+import com.midinero.control.ui.screens.ClosingScreen
 import com.midinero.control.ui.screens.CompareScreen
 import com.midinero.control.ui.screens.DebtsScreen
 import com.midinero.control.ui.screens.ExpensesScreen
@@ -63,6 +65,7 @@ import com.midinero.control.ui.screens.TripDetailScreen
 import com.midinero.control.ui.screens.TripsScreen
 import com.midinero.control.ui.screens.VehicleDetailScreen
 import com.midinero.control.ui.screens.VehiclesScreen
+import java.time.YearMonth
 
 // Las pantallas de la app y cómo se va de una a otra.
 
@@ -146,6 +149,7 @@ private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Bool
                         onAdd = onAdd,
                         onOpenMovements = { go.go(Tab.EXPENSES.route) },
                         onOpenExpense = { id -> go.open("expenses?edit=$id") },
+                        onOpenClosing = { go.open("closing/$it") },
                         onOpenChallenges = { go.open("challenges") },
                         onOpenGoals = { go.open("goals") },
                         onOpenDebts = { go.open("debts") },
@@ -188,7 +192,7 @@ private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Bool
         }
     }
     composable(Tab.STATS.route) {
-        AboveDock { StatsScreen(vm = vm, onOpenCategory = go::category, onOpenMerchant = go::merchant, onOpenMerchants = { go.open("merchants") }) }
+        AboveDock { StatsScreen(vm = vm, onOpenCategory = go::category, onOpenMerchant = go::merchant, onOpenMerchants = { go.open("merchants") }, onOpenClosing = { go.open("closing/$it") }) }
     }
     composable(Tab.MORE.route) {
         AboveDock {
@@ -226,6 +230,13 @@ private fun NavGraphBuilder.plan(go: Navigator, vm: MainViewModel) {
     composable("limits") { LimitsScreen(vm = vm, onBack = go::back) }
     composable("recurring") { RecurringScreen(vm = vm, onBack = go::back) }
     composable("goals") { GoalsScreen(onBack = go::back) }
+    composable("closing/{month}") { entry ->
+        val month = remember(entry) { runCatching { YearMonth.parse(entry.arguments?.getString("month")) }.getOrNull() ?: currentPeriod().minusMonths(1) }
+        ClosingScreen(
+            vm = vm, month = month, onBack = go::back,
+            onOpenGoals = { go.open("goals") }, onOpenRecurring = { go.open("recurring") }, onOpenLimits = { go.open("limits") }, onOpenStats = { go.go(Tab.STATS.route) },
+        )
+    }
     composable("trips") { TripsScreen(vm = vm, onBack = go::back, onOpenTrip = { id -> go.open("trip/$id") }) }
     composable("trip/{id}", arguments = idArgument) { TripDetailScreen(vm = vm, tripId = it.idArg, onBack = go::back, onOpenMerchant = go::merchant) }
     composable("debts") { DebtsScreen(onBack = go::back) }

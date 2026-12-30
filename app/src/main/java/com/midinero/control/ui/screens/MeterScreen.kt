@@ -40,8 +40,10 @@ import com.midinero.control.domain.TrackerKind
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.formatQuantity
 import com.midinero.control.domain.formatUnitPrice
+import com.midinero.control.domain.longName
 import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.shortMoney
+import com.midinero.control.domain.shortName
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.HouseholdViewModel
 import com.midinero.control.ui.MainViewModel

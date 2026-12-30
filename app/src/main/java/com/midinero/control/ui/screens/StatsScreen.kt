@@ -45,9 +45,11 @@ import com.midinero.control.domain.Tip
 import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.longName
 import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.roundMoney
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.shortName
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.ReportImage
@@ -64,23 +66,18 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
 
-private val shortMonth get() = Lang.dateFormat("MMM")
 private val weekdayLabels get() = if (Lang.english) listOf("M", "T", "W", "T", "F", "S", "S") else listOf("L", "M", "X", "J", "V", "S", "D")
 private val weekdayNames get() = if (Lang.english) listOf("Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays")
     else listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos")
-
-/** Nombre corto del mes sin punto: "sept", "oct". */
-fun YearMonth.shortName(): String = format(shortMonth).trimEnd('.')
-
-/** Nombre del mes: "septiembre"; con el año si no es el actual. */
-fun YearMonth.longName(): String = format(Lang.dateFormat(if (year == currentPeriod().year) "LLLL" else "LLLL yyyy"))
 
 internal fun categoryColor(category: Category?): Color = category?.let { parseHexColor(it.colorHex) } ?: NoCategory
 internal fun categoryName(category: Category?): String = category?.name ?: tr("Sin categoría", "Uncategorised")
 
 /** Análisis: el mes por dentro, el calendario de gasto y el año. */
 @Composable
-fun StatsScreen(vm: MainViewModel, onOpenCategory: (Long) -> Unit, onOpenMerchant: (String) -> Unit, onOpenMerchants: () -> Unit = {}) {
+fun StatsScreen(
+    vm: MainViewModel, onOpenCategory: (Long) -> Unit, onOpenMerchant: (String) -> Unit, onOpenMerchants: () -> Unit = {}, onOpenClosing: (YearMonth) -> Unit = {},
+) {
     val context = LocalContext.current
     val month by vm.month.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -132,7 +129,7 @@ fun StatsScreen(vm: MainViewModel, onOpenCategory: (Long) -> Unit, onOpenMerchan
             )
             1 -> calendarBlocks(month, expenses, categoryById, day?.let(LocalDate::ofEpochDay), { day = it?.toEpochDay() }, onOpenMerchant)
             else -> stats?.takeIf { it.month == month }?.let { s ->
-                monthBlocks(s, tips, categoryById, vm::setMonth, onOpenCategory, onOpenMerchant, onOpenMerchants)
+                monthBlocks(s, tips, categoryById, vm::setMonth, onOpenCategory, onOpenMerchant, onOpenMerchants, onOpenClosing)
             }
         }
     }
@@ -146,8 +143,9 @@ private fun LazyStaggeredGridScope.monthBlocks(
     onOpenCategory: (Long) -> Unit,
     onOpenMerchant: (String) -> Unit,
     onOpenMerchants: () -> Unit,
+    onOpenClosing: (YearMonth) -> Unit,
 ) {
-    if (s.totalCents > 0) item(key = "figures") { MonthFigures(s) }
+    if (s.totalCents > 0) item(key = "figures") { MonthFigures(s, onOpenClosing) }
     else fullLine("empty") {
         EmptyState(
             emoji = "📊",
@@ -242,7 +240,7 @@ internal fun ChartCard(modifier: Modifier = Modifier, content: @Composable () ->
 
 /** Las cifras del mes: el total en cobalto y, alrededor, la media, los fijos y la previsión. */
 @Composable
-private fun MonthFigures(s: MonthStats) {
+private fun MonthFigures(s: MonthStats, onOpenClosing: (YearMonth) -> Unit) {
     TileGroup {
         HeroWithFigures(
             hero = { modifier ->
@@ -279,7 +277,10 @@ private fun MonthFigures(s: MonthStats) {
             )
         }
         if (s.projectionCents != null) FigureTile(tr("Previsión a fin de mes", "Month-end forecast"), tr("Según tu ritmo y lo que sueles gastar", "From your pace and what you usually spend"), formatCents(s.projectionCents))
-        else FigureTile(tr("Mes anterior", "Previous month"), s.month.minusMonths(1).longName().replaceFirstChar { it.uppercase() }, formatCents(s.previousTotalCents))
+        else {
+            FigureTile(tr("Mes anterior", "Previous month"), s.month.minusMonths(1).longName().replaceFirstChar { it.uppercase() }, formatCents(s.previousTotalCents))
+            ListTile(tr("Cierre del mes", "Month closing"), tr("Lo que sobró, para pasarlo a una meta", "What was left, to put towards a goal"), onClick = { onOpenClosing(s.month) }, chevron = true)
+        }
     }
 }
 

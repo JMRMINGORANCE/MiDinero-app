@@ -99,6 +99,12 @@ private val dayFormatter get() = Lang.dateFormat("EEEE d 'de' MMMM", "EEEE d MMM
 private val shortDateFormatter get() = Lang.dateFormat("d MMM yyyy")
 private val timeFormatter get() = Lang.dateFormat("HH:mm")
 
+/** Nombre corto del mes sin punto: "sept", "oct". */
+fun YearMonth.shortName(): String = format(Lang.dateFormat("MMM")).trimEnd('.')
+
+/** Nombre del mes: "septiembre". Con [longName], también el año si no es el actual. */
+fun YearMonth.monthName(): String = format(Lang.dateFormat("LLLL"))
+fun YearMonth.longName(): String = if (year == currentPeriod().year) monthName() else format(Lang.dateFormat("LLLL yyyy"))
 fun YearMonth.label(): String = format(monthFormatter).replaceFirstChar { it.titlecase(Lang.locale) }
 fun LocalDate.dayLabel(): String = format(dayFormatter).replaceFirstChar { it.titlecase(Lang.locale) }
 fun LocalDate.shortLabel(): String = format(shortDateFormatter)

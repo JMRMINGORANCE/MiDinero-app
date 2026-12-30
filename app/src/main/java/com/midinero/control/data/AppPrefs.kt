@@ -1,9 +1,11 @@
 package com.midinero.control.data
 
 import android.content.Context
+import com.midinero.control.domain.HomeLayout
 import com.midinero.control.domain.PaymentApps
 import com.midinero.control.domain.PaymentParser
 import com.midinero.control.domain.PendingBizum
+import java.time.YearMonth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,12 +48,12 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getStringSet("not_duplicates", emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
         set(value) = edit { putStringSet("not_duplicates", value.map { it.toString() }.toSet()) }
 
-    /** Versión del catálogo de comercios ya aplicada a los gastos sin categoría (0 = nunca). */
     /** Ya se borraron las recargas de Revolut apuntadas solas por versiones anteriores. */
     var topUpsCleaned: Boolean
         get() = prefs.getBoolean("top_ups_cleaned", false)
         set(value) = edit { putBoolean("top_ups_cleaned", value) }
 
+    /** Versión del catálogo de comercios ya aplicada a los gastos sin categoría (0 = nunca). */
     var merchantCatalogApplied: Int
         get() = prefs.getInt("merchant_catalog_applied", 0)
         set(value) = edit { putInt("merchant_catalog_applied", value) }
@@ -84,6 +86,20 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getLong("last_weekly_summary", 0L)
         set(value) = edit { putLong("last_weekly_summary", value) }
 
+    /** Al empezar el mes, avisar de cómo acabó el anterior. */
+    var monthClosing: Boolean
+        get() = prefs.getBoolean("month_closing", true)
+        set(value) = edit { putBoolean("month_closing", value) }
+
+    /** Último mes cuyo cierre ya se ha visto y último del que ya se ha avisado. */
+    var closingSeen: YearMonth?
+        get() = prefs.getString("closing_seen", null)?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+        set(value) = edit { putString("closing_seen", value?.toString()) }
+
+    var closingNotified: YearMonth?
+        get() = prefs.getString("closing_notified", null)?.let { runCatching { YearMonth.parse(it) }.getOrNull() }
+        set(value) = edit { putString("closing_notified", value?.toString()) }
+
     /** Día en que empieza el mes de gastos (1..28). */
     var periodStartDay: Int
         get() = prefs.getInt("period_start_day", 1)
@@ -103,6 +119,11 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
     var categoriesAsList: Boolean
         get() = prefs.getBoolean("categories_as_list", false)
         set(value) = edit { putBoolean("categories_as_list", value) }
+
+    /** Qué bloques se ven en Inicio y en qué orden. */
+    var homeLayout: HomeLayout
+        get() = HomeLayout.parse(prefs.getString("home_layout", null))
+        set(value) = edit { if (value == HomeLayout.DEFAULT) remove("home_layout") else putString("home_layout", value.encode()) }
 
     var hideAmounts: Boolean
         get() = prefs.getBoolean("hide_amounts", false)
@@ -164,7 +185,6 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getStringSet("demo_ids", emptySet())?.toSet() ?: emptySet()
         set(value) = edit { putStringSet("demo_ids", value) }
 
-    /** Último cambio usado por moneda (euros por unidad). */
     /** Últimas búsquedas en el historial (la más reciente primero). */
     var recentSearches: List<String>
         get() = prefs.getString("recent_searches", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()

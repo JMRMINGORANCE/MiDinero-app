@@ -127,7 +127,8 @@ private fun CategoryOrderRow(category: Category, index: Int, group: List<Categor
     ) { Box(Modifier.alpha(if (category.hidden) 0.45f else 1f)) { CategoryBadge(category, size = 42) } }
 }
 
+/** Flecha para cambiar algo de sitio en una lista. */
 @Composable
-private fun MoveButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun MoveButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = description, modifier = Modifier.size(18.dp)) }
 }

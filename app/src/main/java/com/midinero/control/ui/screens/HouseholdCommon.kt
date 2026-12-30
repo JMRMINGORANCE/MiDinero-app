@@ -32,6 +32,7 @@ import com.midinero.control.data.Vehicle
 import com.midinero.control.domain.DateRange
 import com.midinero.control.domain.TrackerKind
 import com.midinero.control.domain.dateOf
+import com.midinero.control.domain.longName
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.signedAmount
 import com.midinero.control.domain.tr

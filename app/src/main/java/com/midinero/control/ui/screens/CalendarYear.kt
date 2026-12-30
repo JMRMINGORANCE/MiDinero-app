@@ -51,8 +51,10 @@ import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.dayLabel
 import com.midinero.control.domain.endDateExclusive
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.longName
 import com.midinero.control.domain.roundMoney
 import com.midinero.control.domain.shortLabel
+import com.midinero.control.domain.shortName
 import com.midinero.control.domain.startDate
 import com.midinero.control.domain.timeLabel
 import com.midinero.control.domain.tr

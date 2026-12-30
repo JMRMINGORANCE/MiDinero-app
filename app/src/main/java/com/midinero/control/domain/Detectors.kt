@@ -84,8 +84,9 @@ object Tips {
         val current = spending.filter { monthOf(it.timestamp) == month }
         val isCurrent = month == periodOf(today)
         val usual = Usual.before(month, expenses)
-        // Con un solo mes anterior aún no se sabe qué es lo normal; y en lo que apenas se gasta, no merece la pena
-        if (usual.months.size >= 2) usual.compare(month, current, recurring, today).filter { it.notable && it.usualCents >= 2_000 }.forEach { c ->
+        // Con un solo mes anterior aún no se sabe qué es lo normal; y en lo que apenas se gasta, no merece la pena.
+        // Bastan las que más se apartan: todas están en Análisis
+        if (usual.months.size >= 2) usual.compare(month, current, recurring, today).filter { it.notable && it.usualCents >= 2_000 }.take(3).forEach { c ->
             val cat = c.categoryId?.let { categories[it] } ?: return@forEach
             val much = tr("${c.label()} en ${cat.name}", "${c.label()} on ${cat.name}")
             if (c.deltaCents > 0) tips += Tip(

@@ -18,6 +18,10 @@ data class BackupSettings(
     /** Método de pago por defecto y el de cada app de pago. */
     val defaultPaymentMethod: Long? = null,
     val paymentMethodApps: Map<String, Long> = emptyMap(),
+    /** Avisar del cierre de cada mes. */
+    val monthClosing: Boolean = true,
+    /** Cómo está ordenado Inicio; null si está como viene de serie. */
+    val homeLayout: String? = null,
 )
 
 /** Contenido completo de una copia de seguridad. */
@@ -252,11 +256,13 @@ object Backup {
                         .put("alertThreshold", st.alertThreshold)
                         .put("periodStartDay", st.periodStartDay)
                         .put("weeklySummary", st.weeklySummary)
+                        .put("monthClosing", st.monthClosing)
                         .put("enabledPaymentApps", JSONArray(st.enabledPaymentApps.sorted()))
                         .apply { st.challengesJson?.let { put("challenges", JSONArray(it)) } }
                         .apply { st.mainCurrency?.let { put("mainCurrency", it) } }
                         .apply { st.defaultPaymentMethod?.let { put("defaultPaymentMethod", it) } }
-                        .apply { if (st.paymentMethodApps.isNotEmpty()) put("paymentMethodApps", JSONObject(st.paymentMethodApps as Map<*, *>)) },
+                        .apply { if (st.paymentMethodApps.isNotEmpty()) put("paymentMethodApps", JSONObject(st.paymentMethodApps as Map<*, *>)) }
+                        .apply { st.homeLayout?.let { put("homeLayout", it) } },
                 )
             }
         }
@@ -360,6 +366,7 @@ object Backup {
                 alertThreshold = o.optInt("alertThreshold", 80),
                 periodStartDay = o.optInt("periodStartDay", 1).coerceIn(1, 28),
                 weeklySummary = o.optBoolean("weeklySummary", true),
+                monthClosing = o.optBoolean("monthClosing", true),
                 enabledPaymentApps = o.optJSONArray("enabledPaymentApps")
                     ?.let { arr -> (0 until arr.length()).map { arr.getString(it) }.toSet() }
                     ?: com.midinero.control.domain.PaymentApps.defaultEnabled,
@@ -367,6 +374,7 @@ object Backup {
                 mainCurrency = o.optString("mainCurrency").takeIf { it in com.midinero.control.domain.Currencies.mainChoices },
                 defaultPaymentMethod = o.optLongOrNull("defaultPaymentMethod"),
                 paymentMethodApps = o.optJSONObject("paymentMethodApps")?.let { m -> m.keys().asSequence().associateWith { m.getLong(it) } }.orEmpty(),
+                homeLayout = o.optString("homeLayout").ifEmpty { null },
             )
         }
         val goals = root.optJSONArray("goals").objects().map { o ->

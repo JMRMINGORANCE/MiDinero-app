@@ -189,6 +189,10 @@ internal fun NoticesSection(vm: MainViewModel) {
         SwitchRow(tr("Resumen semanal", "Weekly summary"), tr("Cada lunes, cuánto gastaste la semana anterior", "Every Monday, how much you spent the previous week"), checked = weekly) {
             vm.prefs.weeklySummary = it
         }
+        SwitchRow(
+            tr("Cierre de mes", "Month closing"), tr("Al empezar cada mes, cómo ha ido el anterior y lo que te ha sobrado", "At the start of each month, how the previous one went and what you have left over"),
+            checked = remember(prefsVersion) { vm.prefs.monthClosing },
+        ) { vm.prefs.monthClosing = it }
     }
 }
 
@@ -207,6 +211,7 @@ internal fun AppearanceSection(vm: MainViewModel, onPickPeriod: () -> Unit) {
     val periodStartDay = remember(prefsVersion) { vm.prefs.periodStartDay }
     val lockAvailable = remember { AppLock.isAvailable(context) }
     var pendingCurrency by rememberSaveable { mutableStateOf<String?>(null) }
+    var arrangingHome by rememberSaveable { mutableStateOf(false) }
 
     val themes = listOf("system" to tr("Sistema", "System"), "light" to tr("Claro", "Light"), "dark" to tr("Oscuro", "Dark"))
     val languages = listOf("system" to tr("Automático", "Automatic"), "es" to "Español", "en" to "English")
@@ -232,6 +237,7 @@ internal fun AppearanceSection(vm: MainViewModel, onPickPeriod: () -> Unit) {
             value = "$periodStartDay",
             onClick = onPickPeriod,
         )
+        ActionRow(tr("Inicio a tu gusto", "Home, your way"), tr("Qué bloques se ven y en qué orden", "Which blocks are shown, and in what order")) { arrangingHome = true }
         SwitchRow(
             tr("Bloquear con huella o PIN", "Lock with fingerprint or PIN"),
             if (lockAvailable) tr("Se pide al abrir la app y tras 30 s en segundo plano", "Asked when opening the app and after 30 s in the background")
@@ -250,6 +256,7 @@ internal fun AppearanceSection(vm: MainViewModel, onPickPeriod: () -> Unit) {
         }
     }
 
+    if (arrangingHome) HomeLayoutSheet(vm, onDismiss = { arrangingHome = false })
     pendingCurrency?.let { code ->
         AppDialog(
             onDismissRequest = { pendingCurrency = null },

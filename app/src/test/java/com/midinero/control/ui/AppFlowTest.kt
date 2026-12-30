@@ -25,6 +25,8 @@ import com.midinero.control.TestApp
 import com.midinero.control.data.Expense
 import com.midinero.control.data.Features
 import com.midinero.control.data.Profiles
+import com.midinero.control.domain.HomeBlock
+import com.midinero.control.domain.HomeLayout
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -228,6 +230,38 @@ class AppFlowTest {
         compose.onNodeWithText("Viajes y eventos").performClick()
         see(hasText("Unas vacaciones, una boda", substring = true), 5_000)
         see(hasContentDescription("Nuevo") and hasClickAction(), 5_000)
+    }
+
+    /** Inicio a tu gusto: lo que se quita desaparece al momento, y al volver a ponerlo sigue en su sitio. */
+    @Test
+    fun inicioSeOrdenaATuGusto() {
+        skipOnboarding()
+        val list = compose.onAllNodes(hasScrollAction()).onFirst()
+        val arrange = hasText("Cambiar lo que se ve en Inicio") and hasClickAction()
+        list.performScrollToNode(arrange)
+        compose.onNode(arrange).performSemanticsAction(SemanticsActions.OnClick)
+        see(hasText("Inicio a tu gusto"))
+        val categories = hasText("Gasto por categoría") and hasClickAction()
+        compose.onNode(categories).performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(HomeLayout.DEFAULT.show(HomeBlock.CATEGORIES, false), (compose.activity.application as MiDineroApp).prefs.homeLayout)
+        compose.onNodeWithContentDescription("Subir Apuntar rápido").performClick()
+        // Tocando fuera de la hoja
+        compose.onNode(hasContentDescription("Close sheet")).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntilDoesNotExist(hasText("Inicio a tu gusto"), 5_000)
+        org.junit.Assert.assertTrue(compose.onAllNodes(hasText("Gasto por categoría")).fetchSemanticsNodes().isEmpty())
+
+        // Desde Ajustes se deja como al principio
+        list.performScrollToNode(hasContentDescription("Ajustes"))
+        compose.onNodeWithContentDescription("Ajustes").performClick()
+        val row = hasText("Inicio a tu gusto") and hasClickAction()
+        see(hasText("Detección automática de pagos"))
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(row)
+        compose.onNode(row).performSemanticsAction(SemanticsActions.OnClick)
+        see(hasText("Como al principio") and hasClickAction())
+        compose.onNodeWithText("Como al principio").performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(HomeLayout.DEFAULT, (compose.activity.application as MiDineroApp).prefs.homeLayout)
     }
 
     @Test

@@ -1,20 +1,5 @@
 package com.midinero.control.ui
 
-import com.midinero.control.domain.monthOf
-import com.midinero.control.domain.Rollover
-import com.midinero.control.domain.tr
-import kotlinx.coroutines.flow.first
-import com.midinero.control.domain.DailyCurve
-import com.midinero.control.domain.Lang
-import com.midinero.control.domain.label
-import com.midinero.control.domain.lengthInDays
-import com.midinero.control.domain.rangeLabel
-import com.midinero.control.domain.MonthReport
-import com.midinero.control.domain.SearchQuery
-import com.midinero.control.ui.screens.ExpenseDraft
-import com.midinero.control.ui.theme.NoCategory
-import com.midinero.control.ui.theme.parseHexColor
-import com.midinero.control.domain.currentPeriod
 import android.app.Application
 import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.AndroidViewModel
@@ -23,7 +8,6 @@ import com.midinero.control.MiDineroApp
 import com.midinero.control.data.Category
 import com.midinero.control.data.CategoryTotal
 import com.midinero.control.data.CustomRule
-import com.midinero.control.data.Trip
 import com.midinero.control.data.DefaultCategories
 import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseSource
@@ -31,27 +15,47 @@ import com.midinero.control.data.MerchantRule
 import com.midinero.control.data.MerchantSuggestion
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.RecurringHistory
-import com.midinero.control.share.SharedPerson
-import com.midinero.control.share.SharedWho
 import com.midinero.control.data.SharedAuthor
-import com.midinero.control.domain.SharedBooks
+import com.midinero.control.data.Trip
 import com.midinero.control.domain.Budgets
 import com.midinero.control.domain.CategoryInsight
+import com.midinero.control.domain.DailyCurve
+import com.midinero.control.domain.Insights
+import com.midinero.control.domain.Lang
+import com.midinero.control.domain.MerchantInsight
+import com.midinero.control.domain.MonthClosing
+import com.midinero.control.domain.MonthReport
+import com.midinero.control.domain.MonthStats
+import com.midinero.control.domain.Period
+import com.midinero.control.domain.QuickEntry
+import com.midinero.control.domain.QuickEntryParser
+import com.midinero.control.domain.Rollover
+import com.midinero.control.domain.SearchQuery
+import com.midinero.control.domain.SharedBooks
+import com.midinero.control.domain.SpendingCalendar
+import com.midinero.control.domain.Stats
 import com.midinero.control.domain.SubscriptionCandidate
 import com.midinero.control.domain.SubscriptionDetector
 import com.midinero.control.domain.Tip
 import com.midinero.control.domain.Tips
 import com.midinero.control.domain.Usual
-import com.midinero.control.domain.SpendingCalendar
 import com.midinero.control.domain.YearSummary
-import com.midinero.control.domain.QuickEntry
-import com.midinero.control.domain.QuickEntryParser
+import com.midinero.control.domain.currentPeriod
+import com.midinero.control.domain.dayIndex
+import com.midinero.control.domain.label
+import com.midinero.control.domain.lengthInDays
+import com.midinero.control.domain.monthOf
+import com.midinero.control.domain.rangeLabel
+import com.midinero.control.domain.tr
 import com.midinero.control.domain.zone
-import com.midinero.control.domain.Insights
-import com.midinero.control.domain.MerchantInsight
-import com.midinero.control.domain.MonthStats
-import com.midinero.control.domain.Period
-import com.midinero.control.domain.Stats
+import com.midinero.control.share.SharedPerson
+import com.midinero.control.share.SharedWho
+import com.midinero.control.ui.screens.ExpenseDraft
+import com.midinero.control.ui.theme.NoCategory
+import com.midinero.control.ui.theme.parseHexColor
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,17 +63,20 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.YearMonth
+
+/** Cuántos días se ofrece en Inicio el cierre del mes anterior. */
+private const val CLOSING_DAYS = 7
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -227,6 +234,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun ignoreSubscription(c: SubscriptionCandidate) {
         prefs.ignoredSubscriptions = prefs.ignoredSubscriptions + c.merchantKey
     }
+
+    /** El cierre del mes anterior, los primeros días de este y mientras no se haya visto ni descartado; se ofrece en Inicio. */
+    val pendingClosing: StateFlow<MonthClosing?> = prefs.changes
+        .map { currentPeriod().takeIf { it.dayIndex(java.time.LocalDate.now()) <= CLOSING_DAYS }?.minusMonths(1)?.takeIf { m -> prefs.closingSeen.let { it == null || it < m } } }
+        .distinctUntilChanged()
+        .flatMapLatest { m -> if (m == null) flowOf(null) else repo.closing(m).map { c -> c.takeIf { it.spentCents > 0 } } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun dismissClosing(month: YearMonth) { prefs.closingSeen = month }
 
     /** Consejos del mes visto. */
     val tips: StateFlow<List<Tip>> = _month
@@ -671,7 +687,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearDemo(onDone: () -> Unit = {}) {
         viewModelScope.launch { repo.clearDemo(); onDone() }
     }
-
-
 }
-
