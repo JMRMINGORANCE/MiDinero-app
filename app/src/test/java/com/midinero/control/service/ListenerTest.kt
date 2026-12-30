@@ -106,10 +106,21 @@ class ListenerTest {
         until("solo el otro") { app.prefs.unrecognized.size == 3 }
         assertTrue(app.prefs.unrecognized.none { "ENDESA" in it.text })
 
-        // Al quitar la app se olvida lo suyo
+        // Al quitar la app se olvida lo suyo y deja de leerse, aunque siguiera marcada en otro perfil
         Detection.removeApp(app, mine)
         assertEquals(emptyList<TaughtNotice>(), Detection.taught.value)
-        assertEquals(mine, PaymentApps.nameOf(mine))
+        notice("Límite de tu tarjeta", "Tarjeta *1234: anotados 9,00 EUR a favor de ALDI con fecha 3/06", from = mine)
+        assertTrue(app.prefs.unrecognized.none { "ALDI" in it.text })
+    }
+
+    @Test
+    fun borrarTodosLosDatosSeLlevaLoEnsenado() {
+        Detection.addApp(app, "com.banco.pueblo", "Banco del Pueblo")
+        app.prefs.setPaymentAppEnabled("com.banco.pueblo", true)
+        Detection.teach(app, TaughtNotice("1", "com.banco.pueblo", "Banco del Pueblo", "", "Pago de 5,00 € en LIDL", TaughtKind.EXPENSE, 2, 5..5))
+        runBlocking { app.repository.deleteAllData() }
+        assertEquals(0 to 0, Detection.taught.value.size to Detection.apps.value.size)
+        assertEquals(setOf(bank) + PaymentApps.defaultEnabled, app.prefs.enabledPaymentApps)
     }
 
     @Test

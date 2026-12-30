@@ -61,6 +61,12 @@ object Detection {
         saveTaught(context, taught.value.filter { it.packageName != packageName })
     }
 
+    /** Olvida todo: lo enseñado, las apps añadidas y si la detección ha estado viva. */
+    fun clear(context: Context) {
+        store(context).edit { clear() }
+        load(context)
+    }
+
     private fun saveApps(context: Context, list: List<PaymentApp>) {
         setApps(list)
         store(context).edit { putString("apps", appsJson(list).toString()) }

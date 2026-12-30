@@ -1337,6 +1337,11 @@ class ExpenseRepository(
         prefs.monthlyBudgetCents = 0
         prefs.lastDetectionAt = 0
         prefs.clearUnrecognized()
+        // Lo que se le ha enseñado a la detección es de todos los perfiles: si hay más, les sigue haciendo falta
+        if (Profiles.list(context).size <= 1) {
+            prefs.enabledPaymentApps -= Detection.apps.value.map { it.packageName }.toSet()
+            Detection.clear(context)
+        }
         ensureDefaults()
     }
 

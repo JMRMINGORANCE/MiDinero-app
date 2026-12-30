@@ -114,6 +114,8 @@ object PaymentApps {
     /** Al revés: de qué app es un nombre («Google Wallet ⌚» es el del reloj). */
     fun packageOf(name: String): String? = all.firstOrNull { it.name == name.removeSuffix("⌚").trim() }?.packageName
 
+    fun isListed(packageName: String): Boolean = all.any { it.packageName == packageName }
+
     fun nameOf(packageName: String): String = all.firstOrNull { it.packageName == packageName }?.name ?: packageName
 
     /** ¿Parece un aviso de dinero? (para guardar los que el parser no entiende y poder revisarlos) */

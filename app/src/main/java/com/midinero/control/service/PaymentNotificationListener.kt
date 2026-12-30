@@ -40,7 +40,8 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     private fun handle(sbn: StatusBarNotification) {
         val app = applicationContext as MiDineroApp
-        if (sbn.packageName !in app.prefs.enabledPaymentApps) return
+        // Una app añadida que ya se ha quitado de la lista puede seguir marcada en los ajustes de otro perfil
+        if (sbn.packageName !in app.prefs.enabledPaymentApps || !PaymentApps.isListed(sbn.packageName)) return
         val notification = sbn.notification ?: return
         // Los resúmenes de grupo repiten el texto de otra notificación, y las persistentes son "pago en curso".
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
