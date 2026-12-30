@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import com.midinero.control.MiDineroApp
-import com.midinero.control.domain.Bizum
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.PaidBackViewModel
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +42,7 @@ class BizumActionReceiver : BroadcastReceiver() {
                 return PaidBackViewModel.costText(purchase, repo.refunded.first()[purchase.id] ?: 0)
             }
             ACTION_SETTLE -> {
-                val debtor = Bizum.debtor(bizum, repo.debts.first()) ?: return null
+                val debtor = repo.debtorOf(bizum) ?: return null
                 repo.settleWithBizum(bizum, debtor)
                 return PaidBackViewModel.settledText(debtor, bizum)
             }

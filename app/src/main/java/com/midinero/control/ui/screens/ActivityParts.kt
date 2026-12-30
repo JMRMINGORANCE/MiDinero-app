@@ -297,8 +297,8 @@ internal fun SwipeableExpenseRow(
     duplicate: Boolean,
     /** De un pago de un cargo fijo con fin: cuántos quedan después de él. */
     paymentsLeft: Int?,
-    /** En un perfil compartido, quién lo apuntó si no eres tú. */
-    author: SharedPerson?,
+    /** En un perfil compartido, quién lo ha pagado si no eres tú. */
+    payer: SharedPerson?,
     /** Lo que ya te han devuelto de este gasto. */
     refundedCents: Long,
 ) {
@@ -337,7 +337,7 @@ internal fun SwipeableExpenseRow(
                 .background(if (selected) MaterialTheme.app.wash else MaterialTheme.colorScheme.surfaceContainerLowest)
                 // Quien usa TalkBack no puede deslizar: se le ofrece eliminar como acción
                 .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(); true }) },
-        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate, paymentsLeft, author, refundedCents) }
+        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate, paymentsLeft, payer, refundedCents) }
     }
 }
 
@@ -352,7 +352,7 @@ private fun ExpenseRow(
     selected: Boolean,
     duplicate: Boolean,
     paymentsLeft: Int?,
-    author: SharedPerson?,
+    payer: SharedPerson?,
     refundedCents: Long,
 ) {
     Row(
@@ -393,9 +393,9 @@ private fun ExpenseRow(
                 ExpenseSource.IMPORTED -> tr("Banco", "Bank")
                 ExpenseSource.MANUAL -> null
             }
-            if (duplicate || expense.isRefund || source != null || expense.receipt != null || author != null || refundedCents > 0) {
+            if (duplicate || expense.isRefund || source != null || expense.receipt != null || payer != null || refundedCents > 0) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 5.dp)) {
-                    if (author != null) Pill("${author.emoji} ${author.name}", author.color())
+                    if (payer != null) Pill("${payer.emoji} ${payer.name}", payer.color())
                     when {
                         duplicate -> Pill(tr("¿Repetido?", "Repeated?"), SectionColors.limits)
                         expense.isRefund -> Pill(Bizum.label(expense.note), SectionColors.goals)

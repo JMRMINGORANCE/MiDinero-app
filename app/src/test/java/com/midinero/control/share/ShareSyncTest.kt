@@ -281,7 +281,7 @@ class ShareSyncTest {
         ShareSync.sync(app, Profiles.current)
         assertEquals(listOf("Mercadona", "Taxi"), mine())
         // Es la misma persona, así que sigue siendo «tuyo»
-        assertEquals(setOf(app.prefs.shareDevice), app.repository.authors.first().values.toSet())
+        assertEquals(setOf(app.prefs.shareDevice), app.repository.authors.first().values.map { it.author }.toSet())
         assertEquals(listOf("Luis"), app.repository.people.first().filter { it.id == app.prefs.shareDevice }.map { it.name })
 
         // Y desde ahora los tres se entienden, también el viejo si se sigue usando

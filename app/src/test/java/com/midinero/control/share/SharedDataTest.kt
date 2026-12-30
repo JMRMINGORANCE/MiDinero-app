@@ -13,8 +13,13 @@ import com.midinero.control.data.ExpenseRepository
 import com.midinero.control.data.ExpenseSource
 import com.midinero.control.data.Profile
 import com.midinero.control.data.RecurringExpense
+import com.midinero.control.data.SharedAuthor
 import com.midinero.control.data.SharedRow
+import com.midinero.control.domain.Owed
 import com.midinero.control.domain.PendingBizum
+import com.midinero.control.domain.SplitRules
+import com.midinero.control.domain.SplitTerms
+import com.midinero.control.domain.monthOf
 import java.time.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
@@ -67,10 +72,15 @@ class SharedDataTest {
             val names = categories().associate { it.id to it.name }
             val charges = charges().associateBy { it.id }
             val purchases = expenses().associateBy { it.id }
+            val who = repo.authors.first()
+            val chargeWho = repo.chargeAuthors.first()
+            fun SharedAuthor?.text() = "${this?.payer ?: this?.author}→${this?.forWhom.orEmpty()}"
+            val books = repo.books.first()
             return (
                 categories().map { "C ${it.name} ${it.emoji} ${it.colorHex} ${it.monthlyLimitCents} ${it.isIncome} ${it.hidden} ${it.sortOrder} ${it.kind}" } +
-                    charges.values.map { "R ${it.name} ${it.amountCents} ${names[it.categoryId]} ${it.nextDueEpochDay} ${it.remainingCharges} ${it.active} ${it.note}" } +
-                    expenses().map { "E ${it.merchant} ${it.amountCents} ${it.note} ${names[it.categoryId]} ${it.timestamp} ${it.source} ${it.isIncome} ${charges[it.recurringId]?.name} ${purchases[it.refundOf]?.merchant} ${it.paidBackAt}" } +
+                    charges.values.map { "R ${it.name} ${it.amountCents} ${names[it.categoryId]} ${it.nextDueEpochDay} ${it.remainingCharges} ${it.active} ${it.note} ${chargeWho[it.id].text()}" } +
+                    expenses().map { "E ${it.merchant} ${it.amountCents} ${it.note} ${names[it.categoryId]} ${it.timestamp} ${it.source} ${it.isIncome} ${charges[it.recurringId]?.name} ${purchases[it.refundOf]?.merchant} ${it.paidBackAt} ${who[it.id].text()}" } +
+                    "B ${books.rules} ${books.settlements.sortedBy { it.id }} ${books.owed}" +
                     "S ${prefs.monthlyBudgetCents} ${prefs.periodStartDay} ${prefs.rolloverEnabled} ${prefs.fixedDailyBudget} ${prefs.mainCurrency}"
                 ).sorted()
         }
@@ -246,6 +256,138 @@ class SharedDataTest {
         assertFalse(ana.repo.addReceivedBizum(PendingBizum("1", 2_500, "Luis Perez", "", NOON)))
         assertTrue(ana.repo.addReceivedBizum(PendingBizum("2", 2_500, "Eva", "", NOON)))
         assertEquals(listOf("Eva"), ana.prefs.pendingBizums.map { it.from })
+    }
+
+    // ---------- Quién debe a quién ----------
+
+    private val half = SplitRules(true, listOf(SplitTerms(0, mapOf("ana" to 1, "luis" to 1))))
+
+    private suspend fun owed(p: Phone) = p.repo.books.first().owed
+
+    /** Los dos con su nombre y llevando las cuentas a medias. */
+    private suspend fun pairWithBooks() {
+        pair()
+        for (p in listOf(ana, luis)) p.prefs.shareDevice = p.id
+        ana.shared.setMe(SharedPerson("ana", "Ana", "👩")); luis.shared.setMe(SharedPerson("luis", "Luis", "👨"))
+        ana.shared.setSplitRules(half)
+        sync()
+    }
+
+    @Test
+    fun lasCuentasDanLoMismoEnLosDosMoviles() = runBlocking {
+        pair()
+        ana.add("Mercadona", 6_000); luis.add("Cine", 2_000)
+        sync()
+        assertTrue("apagadas de serie", owed(ana).isEmpty() && !ana.repo.books.first().rules.on)
+
+        luis.shared.setSplitRules(half)
+        sync()
+        assertEquals(listOf(Owed("luis", "ana", 2_000)), owed(ana))
+        assertSame()
+
+        // Lo apuntó Ana, pero lo pagó Luis; y el cine era solo de él
+        ana.repo.setPayer(ana.expense("Mercadona").id, "luis", null)
+        luis.repo.setPayer(luis.expense("Cine").id, "luis", "luis")
+        sync()
+        assertEquals(listOf(Owed("ana", "luis", 3_000)), owed(luis))
+        assertEquals(mapOf("luis" to 8_000L), ana.repo.spentByPerson(monthOf(NOON)).first())
+        assertSame()
+
+        val paid = luis.shared.settle("ana", "luis", 3_000)
+        sync()
+        assertTrue(owed(ana).isEmpty())
+        ana.shared.removeSettlement(paid.id)
+        sync()
+        assertEquals(listOf(Owed("ana", "luis", 3_000)), owed(luis))
+        luis.shared.restoreSettlement(paid)
+        ana.shared.setSplitRules(half.copy(on = false))
+        sync()
+        assertTrue(owed(luis).isEmpty())
+        assertSame()
+    }
+
+    @Test
+    fun loQueDevuelvenDeUnGastoEsParaLosMismos() = runBlocking {
+        pairWithBooks()
+        ana.add("Regalo", 5_000)
+        ana.repo.setPayer(ana.expense("Regalo").id, "ana", "luis")
+        ana.repo.payBack(ana.expense("Regalo"), 2_000, "Eva", NOON)
+        sync()
+        assertEquals(listOf(Owed("luis", "ana", 3_000)), owed(luis))
+        assertSame()
+    }
+
+    /** Los apunta cada móvil, y antes cada uno se los atribuía a su dueño. */
+    @Test
+    fun unCargoFijoLoPagaSiempreElMismo() = runBlocking {
+        pairWithBooks()
+        val today = LocalDate.now()
+        luis.repo.saveRecurring(RecurringExpense(name = "Luz", amountCents = 6_000, dayOfMonth = today.dayOfMonth, nextDueEpochDay = today.plusDays(3).toEpochDay()))
+        luis.repo.saveRecurring(RecurringExpense(name = "Agua", amountCents = 2_000, dayOfMonth = today.dayOfMonth, nextDueEpochDay = today.plusDays(3).toEpochDay()))
+        sync()
+        ana.repo.setChargePayer(ana.charges().single { it.name == "Agua" }.id, "ana", null)
+        sync()
+        for (p in listOf(ana, luis)) {
+            p.charges().forEach { p.db.recurringDao().update(it.copy(nextDueEpochDay = today.toEpochDay())) }
+            assertEquals(2, p.repo.generateDueRecurring())
+            p.shared.collect()
+            assertEquals("antes de hablarse ya coinciden", listOf(Owed("ana", "luis", 2_000)), owed(p))
+        }
+        sync()
+        assertEquals(listOf(Owed("ana", "luis", 2_000)), owed(ana))
+        assertSame()
+    }
+
+    /** Como llega (y como se guarda) en un móvil que sigue en la 5.2: sin quién paga ni las cuentas. */
+    private fun old(packet: ByteArray): ByteArray = SharePacket.fromBytes(key.open(packet)).let { p ->
+        key.seal(SharePacket(p.from, p.records.filter { it.kind != SharedRow.SPLIT && it.kind != SharedRow.SETTLEMENT }.map { r ->
+            r.copy(content = r.content?.apply { remove("payer"); remove("for") })
+        }).toBytes())
+    }
+
+    @Test
+    fun seEntiendeConLaVersionAnteriorYAlActualizarSeCompleta() = runBlocking {
+        pair()
+        for (p in listOf(ana, luis)) p.prefs.shareDevice = p.id
+        ana.add("Mercadona", 6_000); ana.add("Lidl", 1_000)
+        ana.shared.setSplitRules(half)
+        ana.shared.settle("luis", "ana", 500)
+        ana.repo.setPayer(ana.expense("Mercadona").id, "luis", null)
+        ana.repo.setPayer(ana.expense("Lidl").id, "ana", "luis")
+        luis.receive(old(ana.send()))
+        assertTrue(owed(luis).isEmpty())
+        // Con la 5.2, Luis corrige uno: Ana no pierde quién lo pagó
+        luis.change(luis.expense("Mercadona"), luis.expense("Mercadona").copy(amountCents = 8_000))
+        ana.receive(old(luis.send()))
+        assertEquals(8_000L, ana.expense("Mercadona").amountCents)
+        assertEquals(listOf(Owed("ana", "luis", 4_000 - 1_000 + 500)), owed(ana))
+
+        // Luis actualiza: pide todo otra vez y queda como Ana
+        ana.shared.sendAllAgain()
+        luis.receive(ana.send())
+        assertEquals(owed(ana), owed(luis))
+        sync()
+        assertSame()
+    }
+
+    @Test
+    fun unBizumDeQuienTeDebeSaldaLasCuentas() = runBlocking {
+        pairWithBooks()
+        ana.add("Mercadona", 6_000)
+        sync()
+        val bizum = PendingBizum("1", 3_000, "Luis Perez", "", System.currentTimeMillis())
+        // A quien debe no se le pregunta: ese dinero no es de las cuentas
+        assertFalse(luis.repo.addReceivedBizum(bizum.copy(from = "Ana")))
+        assertTrue(ana.repo.addReceivedBizum(bizum))
+        val debtor = ana.repo.debtorOf(bizum)!!
+        assertEquals("Luis" to 3_000L, debtor.person to debtor.balanceCents)
+        val undo = ana.repo.settleWithBizum(bizum, debtor)
+        sync()
+        assertTrue(owed(luis).isEmpty() && ana.prefs.pendingBizums.isEmpty())
+        undo()
+        sync()
+        assertEquals(listOf(Owed("luis", "ana", 3_000)), owed(luis))
+        assertEquals(1, ana.prefs.pendingBizums.size)
     }
 
     @Test
@@ -458,7 +600,7 @@ class SharedDataTest {
     fun conCambiosAlAzarAcabanIguales() = runBlocking {
         val (from, to) = (System.getenv("SEMILLAS") ?: "1-8").split("-").map { it.toInt() }
         val different = (from..to).mapNotNull { seed ->
-            val phones = listOf("ana", "luis", "eva").take(2 + seed % 2).map { Phone("$it$seed") }
+            val phones = listOf("ana", "luis", "eva").take(2 + seed % 2).map { Phone("$it$seed") }.onEach { it.prefs.shareDevice = it.id }
             try {
                 val kept = fuzz(phones, Random(seed))
                 val lost = phones.flatMap { p -> p.expenses().filter { !it.isRefund }.groupingBy { it.merchant }.eachCount().let { n -> kept.filter { n[it] != 1 } } }
@@ -481,22 +623,33 @@ class SharedDataTest {
         val names = listOf("Mascotas", "Regalos", "Viajes", "Ocio", "Hogar", "Bebé", "mascotas")
         val undo = mutableListOf<suspend () -> Unit>()
         val kept = mutableSetOf<String>()
+        val deletedBy = mutableMapOf<String, String>()
         var added = 0
         suspend fun act(p: Phone) {
             val expense = p.expenses().randomOrNull(r)
             val category = p.categories().filter { !it.isIncome }.randomOrNull(r)
             val charge = p.charges().randomOrNull(r)
-            when (r.nextInt(16)) {
+            val ids = phones.map { it.id }
+            when (r.nextInt(20)) {
+                16 -> expense?.let { p.repo.setPayer(it.id, ids.random(r), (ids + null).random(r)) }
+                17 -> charge?.let { p.repo.setChargePayer(it.id, ids.random(r), (ids + null).random(r)) }
+                18 -> p.shared.setSplitRules(SplitRules(r.nextInt(4) != 0, listOf(SplitTerms(0, ids.associateWith { r.nextInt(1, 100) }))))
+                19 -> {
+                    val done = p.repo.books.first().settlements.randomOrNull(r)
+                    if (done != null && r.nextBoolean()) p.shared.removeSettlement(done.id) else p.shared.settle(ids.random(r), ids.random(r), r.nextLong(1, 9_999))
+                }
                 0, 1, 2 -> "M${added++}".let { kept += it; p.repo.addExpense(Expense(amountCents = r.nextLong(1, 9_999), merchant = it, categoryId = category?.id, timestamp = NOON + r.nextInt(100_000))) }
                 3, 4 -> expense?.takeIf { !it.isRefund }?.let { p.change(it, it.copy(amountCents = r.nextLong(1, 9_999), categoryId = category?.id)) }
                 5 -> expense?.let { chosen ->
                     // Con el gasto se va lo que devolvieron de él, y al deshacer vuelve todo
                     val deleted = p.repo.deleteExpense(chosen)
-                    if (!chosen.isRefund) kept -= chosen.merchant
+                    val was = chosen.merchant in kept
+                    if (!chosen.isRefund) { kept -= chosen.merchant; deletedBy[chosen.merchant] = p.id }
                     undo += {
                         deleted.filter { p.db.expenseDao().getById(it.id) == null }.forEach {
                             p.repo.restoreExpense(it.copy(categoryId = null))
-                            if (!it.isRefund && it.merchant.startsWith("M")) kept += it.merchant
+                            // Si mientras tanto lo ha borrado otro, deshacer lo tuyo no lo trae de vuelta
+                            if (!it.isRefund && it.merchant.startsWith("M") && was && deletedBy[it.merchant] == p.id) kept += it.merchant
                         }
                     }
                 }

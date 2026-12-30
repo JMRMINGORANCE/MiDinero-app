@@ -2,8 +2,8 @@ package com.midinero.control.domain
 
 import com.midinero.control.data.Debt
 
-/** Saldo pendiente con una persona. > 0: te debe; < 0: le debes. */
-data class PersonBalance(val person: String, val balanceCents: Long, val pending: Int)
+/** Saldo pendiente con una persona. > 0: te debe; < 0: le debes. [sharedId]: es de las cuentas del perfil compartido (y no de Cuentas con amigos). */
+data class PersonBalance(val person: String, val balanceCents: Long, val pending: Int, val sharedId: String? = null)
 
 object Split {
 

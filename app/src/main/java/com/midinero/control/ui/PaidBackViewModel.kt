@@ -43,8 +43,8 @@ class PaidBackViewModel(app: Application) : AndroidViewModel(app) {
     /** Gastos de los que puede ser un dinero recibido: primero, los que más se parecen; al final, los que valían menos. */
     suspend fun purchasesFor(money: PendingBizum): List<Expense> = repo.bizumCandidates(money, all = true)
 
-    /** Lo que debía quien ha hecho el Bizum, si está en Cuentas con amigos. */
-    suspend fun debtor(bizum: PendingBizum): PersonBalance? = Bizum.debtor(bizum, repo.debts.first())
+    /** Lo que debía quien ha hecho el Bizum. */
+    suspend fun debtor(bizum: PendingBizum): PersonBalance? = repo.debtorOf(bizum)
 
     // ---------- Qué hacer con un Bizum ----------
 

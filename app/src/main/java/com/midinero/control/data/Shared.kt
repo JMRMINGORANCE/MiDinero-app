@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import com.midinero.control.domain.SharedExpense
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -38,6 +39,10 @@ data class SharedRow(
     val charge: String? = null,
     /** En lo que te devuelven, el identificador del gasto del que es: se recuerda igual que los anteriores. */
     val refund: String? = null,
+    /** Quién lo ha pagado, si no es quien lo apuntó. En un cargo fijo, quién paga sus pagos. (v19) */
+    val payer: String? = null,
+    /** Para quién es; null = para todos (o, en lo que devuelven de un gasto, para los mismos que el gasto). En un cargo fijo, lo de sus pagos. (v19) */
+    val forWhom: String? = null,
 ) {
     companion object {
         const val CATEGORY = "category"
@@ -46,6 +51,10 @@ data class SharedRow(
         const val PERSON = "person"
         const val SETTINGS = "settings"
         const val PROFILE = "profile"
+        /** Si se llevan las cuentas de quién debe a quién, y cómo se reparte. (v19) */
+        const val SPLIT = "split"
+        /** Alguien ha pagado a otro lo que le debía. (v19) */
+        const val SETTLEMENT = "settlement"
     }
 }
 
@@ -53,8 +62,8 @@ data class SharedRow(
 @Entity(tableName = "shared_marks", primaryKeys = ["kind", "localId"])
 data class SharedMark(val kind: String, val localId: Long, val at: Long)
 
-/** Quién ha apuntado un movimiento que no es tuyo. */
-data class SharedAuthor(val expenseId: Long, val author: String)
+/** Quién ha apuntado un movimiento, quién lo ha pagado y para quién es (ver [SharedRow]). */
+data class SharedAuthor(val expenseId: Long, val author: String, val payer: String?, val forWhom: String?)
 
 /** Lo gastado por cada persona. */
 data class SharedSpent(val author: String, val cents: Long)
@@ -123,12 +132,27 @@ interface SharedDao {
     @Query("SELECT * FROM shared_rows WHERE kind = '${SharedRow.PERSON}'")
     fun observePeople(): Flow<List<SharedRow>>
 
-    @Query("SELECT localId AS expenseId, author FROM shared_rows WHERE kind = '${SharedRow.EXPENSE}' AND deleted = 0")
+    @Query("SELECT localId AS expenseId, author, payer, forWhom FROM shared_rows WHERE kind = '${SharedRow.EXPENSE}' AND deleted = 0")
     fun observeAuthors(): Flow<List<SharedAuthor>>
 
+    @Query("SELECT localId AS expenseId, author, payer, forWhom FROM shared_rows WHERE kind = '${SharedRow.RECURRING}' AND deleted = 0")
+    fun observeChargeAuthors(): Flow<List<SharedAuthor>>
+
+    /** Lo que ha pagado cada persona entre dos fechas. */
     @Query(
-        "SELECT r.author, SUM(e.amountCents) AS cents FROM expenses e JOIN shared_rows r ON r.kind = '${SharedRow.EXPENSE}' AND r.localId = e.id AND r.deleted = 0 " +
-            "WHERE e.isIncome = 0 AND e.timestamp >= :from AND e.timestamp < :to GROUP BY r.author"
+        "SELECT COALESCE(r.payer, r.author) AS author, SUM(e.amountCents) AS cents FROM expenses e JOIN shared_rows r ON r.kind = '${SharedRow.EXPENSE}' AND r.localId = e.id AND r.deleted = 0 " +
+            "WHERE e.isIncome = 0 AND e.timestamp >= :from AND e.timestamp < :to GROUP BY COALESCE(r.payer, r.author)"
     )
     fun observeSpentByAuthor(from: Long, to: Long): Flow<List<SharedSpent>>
+
+    /** Los gastos con quién los ha pagado y para quién son. Lo que devuelven de un gasto es para los mismos que el gasto. */
+    @Query(
+        "SELECT e.amountCents AS cents, e.timestamp AS timestamp, COALESCE(r.payer, r.author) AS payer, COALESCE(r.forWhom, p.forWhom) AS forWhom FROM expenses e " +
+            "JOIN shared_rows r ON r.kind = '${SharedRow.EXPENSE}' AND r.localId = e.id AND r.deleted = 0 " +
+            "LEFT JOIN shared_rows p ON p.kind = '${SharedRow.EXPENSE}' AND p.localId = e.refundOf AND p.deleted = 0 WHERE e.isIncome = 0"
+    )
+    fun observeSharedExpenses(): Flow<List<SharedExpense>>
+
+    @Query("SELECT * FROM shared_rows WHERE kind IN ('${SharedRow.SPLIT}', '${SharedRow.SETTLEMENT}') AND deleted = 0")
+    fun observeBooks(): Flow<List<SharedRow>>
 }

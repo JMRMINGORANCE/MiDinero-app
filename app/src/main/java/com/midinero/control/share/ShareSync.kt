@@ -9,6 +9,7 @@ import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseRepository
 import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
+import com.midinero.control.domain.SharedBooks
 import com.midinero.control.service.AppNotifications
 import java.io.File
 import java.io.IOException
@@ -46,6 +47,8 @@ object ShareSync {
     }
 
     private const val TAG = "MiDinero"
+    /** 2: quién ha pagado cada cosa, para quién es y las cuentas entre todos (5.3). */
+    private const val FORMAT = 2
     /** Lo que admite el servidor en un paquete son 128 KB. */
     private const val MAX_PACKET = 120 * 1024
     private const val RECORDS_PER_PACKET = 400
@@ -77,6 +80,7 @@ object ShareSync {
             repository(context, id) { it.ensureDefaults() }
             data(context, id, device) { it.start(profile); it.setMe(SharedPerson(device, name, emoji)) }
             prefs.shareDevice = device
+            prefs.shareFormat = FORMAT
             prefs.shareCursor = 0
             prefs.shareCode = key.code
             send(context, id, prefs, key)
@@ -111,6 +115,7 @@ object ShareSync {
             data(context, profile.id, device) { it.receive(records); it.install(); it.setMe(SharedPerson(device, name, emoji)) }
             val prefs = prefsOf(context, profile.id)
             prefs.shareDevice = device
+            prefs.shareFormat = FORMAT
             prefs.shareCursor = cursor
             prefs.shareAskAll = gap || records.isEmpty()
             prefs.shareSyncedAt = System.currentTimeMillis()
@@ -120,17 +125,27 @@ object ShareSync {
         }
     }
 
-    /** Lo que se enseña de un perfil compartido: el código para invitar, quién está y lo gastado este mes por cada uno. */
-    class Info(val code: String, val me: String, val people: List<SharedPerson>, val spent: Map<String, Long>, val syncedAt: Long)
+    /** Lo que se enseña de un perfil compartido: el código para invitar, quién está, lo gastado este mes por cada uno y las cuentas entre todos. */
+    class Info(val code: String, val me: String, val people: List<SharedPerson>, val spent: Map<String, Long>, val syncedAt: Long, val books: SharedBooks)
 
     /** null si no se comparte. */
     suspend fun info(context: Context, id: Int): Info? {
         val prefs = prefsOf(context, id)
         val code = prefs.shareCode ?: return null
         val month = com.midinero.control.domain.currentPeriod()
-        val (people, spent) = repository(context, id) { it.people.first() to it.spentByPerson(month).first() }
-        // Tú primero
-        return Info(code, prefs.shareDevice, people.sortedBy { if (it.id == prefs.shareDevice) "" else it.name.lowercase() }, spent, prefs.shareSyncedAt)
+        return repository(context, id) { repo ->
+            // Tú primero
+            val people = repo.people.first().sortedBy { if (it.id == prefs.shareDevice) "" else it.name.lowercase() }
+            Info(code, prefs.shareDevice, people, repo.spentByPerson(month).first(), prefs.shareSyncedAt, repo.books.first())
+        }
+    }
+
+    /** Cambia algo de las cuentas de un perfil, esté abierto o no, y lo cuenta a los demás en cuanto se pueda. */
+    suspend fun edit(context: Context, id: Int, block: suspend (SharedData) -> Unit) {
+        val prefs = prefsOf(context, id)
+        if (prefs.shareCode == null) return
+        data(context, id, prefs.shareDevice, block)
+        ShareWorker.soon(context)
     }
 
     /** Pone al día un perfil. No hace nada si no se comparte. */
@@ -138,6 +153,7 @@ object ShareSync {
         translating {
             val prefs = prefsOf(context, id)
             val key = prefs.shareCode?.let(ShareKey::parse) ?: return@translating
+            if (prefs.shareFormat < FORMAT) { prefs.shareAskAll = true; prefs.shareFormat = FORMAT }
             val news = receive(context, id, prefs, key)
             send(context, id, prefs, key)
             prefs.shareSyncedAt = System.currentTimeMillis()

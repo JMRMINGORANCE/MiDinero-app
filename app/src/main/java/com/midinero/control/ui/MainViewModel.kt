@@ -32,6 +32,9 @@ import com.midinero.control.data.MerchantSuggestion
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.RecurringHistory
 import com.midinero.control.share.SharedPerson
+import com.midinero.control.share.SharedWho
+import com.midinero.control.data.SharedAuthor
+import com.midinero.control.domain.SharedBooks
 import com.midinero.control.domain.Budgets
 import com.midinero.control.domain.CategoryInsight
 import com.midinero.control.domain.SubscriptionCandidate
@@ -110,13 +113,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { r -> if (r == null) kotlinx.coroutines.flow.flowOf(emptyList()) else repo.expensesBetweenDates(r.start, r.end) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Quién apuntó cada movimiento (por su id) que no es tuyo, en un perfil compartido. */
-    val authors: StateFlow<Map<Long, SharedPerson>> = combine(repo.authors, repo.people) { authors, people ->
+    /** En un perfil compartido, quién apuntó cada movimiento (por su id), quién lo ha pagado y para quién es. */
+    val who: StateFlow<Map<Long, SharedWho>> = whoIs(repo.authors)
+
+    /** Lo mismo de cada cargo fijo: vale para sus próximos pagos. */
+    val chargeWho: StateFlow<Map<Long, SharedWho>> = whoIs(repo.chargeAuthors)
+
+    private fun whoIs(authors: Flow<Map<Long, SharedAuthor>>): StateFlow<Map<Long, SharedWho>> = combine(authors, repo.people) { list, people ->
         val byId = people.associateBy { it.id }
-        authors.filterValues { it != prefs.shareDevice }.mapNotNull { (id, author) -> byId[author]?.let { id to it } }.toMap()
+        list.mapNotNull { (id, a) ->
+            val payer = byId[a.payer ?: a.author] ?: return@mapNotNull null
+            id to SharedWho(byId[a.author] ?: payer, payer, a.forWhom?.let { byId[it] }, prefs.shareDevice)
+        }.toMap()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** Lo gastado por cada persona del perfil compartido en el mes que se ve, tú primero. Vacío si no se comparte. */
+    /** Las personas del perfil compartido, tú primero; vacío si no se comparte. */
+    val people: StateFlow<List<SharedPerson>> = repo.people.map { list -> list.sortedBy { if (it.id == prefs.shareDevice) "" else it.name.lowercase() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Quién debe a quién; null si no se llevan las cuentas. */
+    val books: StateFlow<SharedBooks?> = repo.books.map { b -> b.takeIf { it.rules.on } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Lo que ha pagado cada persona del perfil compartido en el mes que se ve, tú primero. Vacío si no se comparte. */
     val split: StateFlow<List<Pair<SharedPerson, Long>>> = combine(repo.people, _month.flatMapLatest { repo.spentByPerson(it) }) { people, spent ->
         people.map { it to (spent[it.id] ?: 0L) }.filter { (p, cents) -> !p.left || cents > 0 }
             .sortedBy { (p, _) -> if (p.id == prefs.shareDevice) "" else p.name.lowercase() }

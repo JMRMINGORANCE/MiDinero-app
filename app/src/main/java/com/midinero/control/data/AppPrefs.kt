@@ -244,6 +244,11 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getLong("share_cursor", 0L)
         set(value) = prefs.edit().putLong("share_cursor", value).apply()
 
+    /** Hasta dónde entiende lo que recibe: al subir de versión se pide a los demás que repitan lo que antes se dejaba pasar. */
+    var shareFormat: Int
+        get() = prefs.getInt("share_format", 1)
+        set(value) = prefs.edit().putInt("share_format", value).apply()
+
     /** Se ha perdido algo: falta pedir a los demás que lo manden todo otra vez. */
     var shareAskAll: Boolean
         get() = prefs.getBoolean("share_ask_all", false)
@@ -264,7 +269,7 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getBoolean("share_alerts", false)
         set(value) = prefs.edit().putBoolean("share_alerts", value).apply()
 
-    fun clearShare() = edit { for (key in listOf("share_code", "share_device", "share_cursor", "share_ask_all", "share_synced_at", "share_push", "share_alerts")) remove(key) }
+    fun clearShare() = edit { for (key in listOf("share_code", "share_device", "share_cursor", "share_ask_all", "share_synced_at", "share_push", "share_alerts", "share_format")) remove(key) }
 
     /** Quita los avisos del último rato con ese importe: el pago del que hablaban ya se ha apuntado. */
     fun forgetUnrecognized(amountCents: Long, at: Long) = unrecognized

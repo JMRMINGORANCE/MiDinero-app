@@ -18,17 +18,29 @@ import com.midinero.control.data.SharedRow.Companion.PERSON
 import com.midinero.control.data.SharedRow.Companion.RECURRING
 import com.midinero.control.data.SharedRow.Companion.PROFILE
 import com.midinero.control.data.SharedRow.Companion.SETTINGS
+import com.midinero.control.data.SharedRow.Companion.SETTLEMENT
+import com.midinero.control.data.SharedRow.Companion.SPLIT
 import com.midinero.control.data.sharedPaymentUid
 import com.midinero.control.domain.Recurrence
+import com.midinero.control.domain.Settlement
+import com.midinero.control.domain.SplitRules
+import com.midinero.control.domain.SplitTerms
 import com.midinero.control.domain.zone
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
 import java.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Una persona del perfil compartido: su móvil, cómo se llama y su emoji. [left] = ya no está. [order] decide su color. */
 data class SharedPerson(val id: String, val name: String, val emoji: String, val left: Boolean = false, val order: Int = 0)
+
+/** De un movimiento (o un cargo fijo) compartido: quién lo apuntó, quién lo paga y para quién es (null = para todos). [me] eres tú. */
+data class SharedWho(val author: SharedPerson, val payer: SharedPerson, val forWhom: SharedPerson?, val me: String) {
+    /** Quien lo paga, si no eres tú. */
+    val other: SharedPerson? get() = payer.takeIf { it.id != me }
+}
 
 /**
  * Junta los datos de un perfil compartido con los de los demás móviles, sin duplicar ni perder nada.
@@ -108,13 +120,17 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
             return
         }
         if (rows.isEmpty()) {
-            val payment = if (mark.kind == EXPENSE) paymentUid(expenses.getById(mark.localId)!!) else null
+            val e = if (mark.kind == EXPENSE) expenses.getById(mark.localId)!! else null
+            val payment = e?.let { paymentUid(it) }
             if (payment != null && dao.row(payment) != null) {
                 // Este pago ya lo ha apuntado otro móvil
                 expenses.deleteById(mark.localId)
                 return
             }
-            dao.put(SharedRow(payment ?: newId(), mark.kind, mark.localId, mark.at, me, me).with(now))
+            // Un cargo fijo lo apunta cualquiera de los móviles, pero lo paga siempre el mismo
+            val charge = e?.takeIf { it.source == ExpenseSource.RECURRING }?.recurringId?.let { dao.uidOf(RECURRING, it) }?.let { dao.row(it) }
+            val row = SharedRow(payment ?: newId(), mark.kind, mark.localId, mark.at, me, me, payer = charge?.whoPays(), forWhom = charge?.forWhom)
+            dao.put(row.with(describe(mark.kind, mark.localId, row)!!))
         } else rows.filter { it.deleted || it.known != now.known }.forEach { row ->
             // Que un cargo fijo pase solo a su siguiente fecha no es un cambio de nadie: no debe pisar lo que otro haya corregido
             val advanced = mark.kind == RECURRING && !row.deleted && onlyAdvanced(JSONObject(row.known), now.content)
@@ -127,19 +143,27 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
 
     private fun SharedRow.with(s: Shared) = copy(known = s.known, category = s.category, charge = s.charge, refund = s.refund)
 
+    private fun SharedRow.whoPays(): String = payer ?: author
+
+    /** Quién paga y para quién es van siempre: si faltan, lo ha cambiado alguien con la versión 5.2, que no lo sabe. */
+    private fun JSONObject.who(row: SharedRow?) = apply { if (row != null) put("payer", row.whoPays()).put("for", row.forWhom.orEmpty()) }
+
+    private fun SharedRow.withWho(c: JSONObject) =
+        if (c.has("payer")) copy(payer = c.getString("payer"), forWhom = c.getString("for").ifEmpty { null }) else this
+
     /** Cómo está ahora una fila de este móvil, o null si ya no existe. */
     private suspend fun describe(kind: String, id: Long, row: SharedRow?): Shared? = when (kind) {
         CATEGORY -> categories.getById(id)?.content()?.let { Shared(it, summary(it)) }
         RECURRING -> charges.getById(id)?.let { r ->
             val category = categoryOf(r.categoryId, row?.category)
             // Entero, para poder ver si solo ha avanzado de fecha
-            r.content(category).let { Shared(it, it.toString(), category) }
+            r.content(category).who(row).let { Shared(it, it.toString(), category) }
         }
         EXPENSE -> expenses.getById(id)?.let { e ->
             val category = categoryOf(e.categoryId, row?.category)
             val charge = chargeOf(e.recurringId, row?.charge)
             val refund = purchaseOf(e.refundOf, row?.refund)
-            e.content(category, charge, refund).let { Shared(it, summary(it), category, charge, refund) }
+            e.content(category, charge, refund).who(row).let { Shared(it, summary(it), category, charge, refund) }
         }
         else -> row?.let { Shared(JSONObject(it.known), it.known) }
     }
@@ -190,12 +214,13 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
         val added = records.sortedWith(compareBy({ order(it.kind) }, { it.changedAt })).mapNotNull { r ->
             val row = dao.row(r.uid)
             when {
-                row != null && !r.wins(row) -> { if (r.kind == RECURRING) advance(row, r); null }
+                row != null && !r.wins(row) -> { val now = complete(row, r); if (r.kind == RECURRING) advance(now, r); null }
                 r.kind == CATEGORY -> { receiveCategory(r, row); null }
                 r.kind == RECURRING -> { receiveCharge(r, row); null }
                 r.kind == EXPENSE -> receiveExpense(r, row)
                 r.kind == PERSON || r.kind == PROFILE -> { r.content?.let { dao.put(r.row(0, known = it.toString())) }; null }
                 r.kind == SETTINGS -> { r.content?.let { apply(it); dao.put(r.row(0, known = settings().toString())) }; null }
+                r.kind == SPLIT || r.kind == SETTLEMENT -> { dao.put(r.row(0, known = r.content?.toString().orEmpty())); null }
                 // De una versión más nueva de la app
                 else -> null
             }
@@ -211,8 +236,21 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
     /** Apunta que [r] es ahora la fila [id] de este móvil. */
     private suspend fun received(r: ShareRecord, id: Long, before: SharedRow?) {
         val c = r.content!!
-        val row = r.row(id, author = before?.author ?: r.author).copy(category = c.stringOrNull("category"), charge = c.stringOrNull("charge"), refund = c.stringOrNull("refund"))
+        val row = r.row(id, author = before?.author ?: r.author).copy(
+            category = c.stringOrNull("category"), charge = c.stringOrNull("charge"), refund = c.stringOrNull("refund"),
+            payer = before?.payer ?: dao.row(r.uid.substringBefore('@', missingDelimiterValue = ""))?.whoPays(), forWhom = before?.forWhom,
+        ).withWho(c)
         dao.put(row.with(describe(r.kind, id, row)!!))
+    }
+
+    /** El mismo cambio que ya está aquí, pero recibido con la versión 5.2, que dejó fuera quién lo pagó y para quién es. */
+    private suspend fun complete(row: SharedRow, r: ShareRecord): SharedRow {
+        val c = r.content ?: return row
+        if (row.deleted || r.changedAt != row.changedAt || r.changedBy != row.changedBy) return row
+        val whole = row.withWho(c)
+        if (whole == row) return row
+        val now = describe(row.kind, row.localId, whole) ?: return row
+        return whole.with(now).also { dao.put(it) }
     }
 
     private suspend fun receiveCategory(r: ShareRecord, row: SharedRow?) {
@@ -335,7 +373,11 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
     }
 
     private fun onlyAdvanced(before: JSONObject, now: JSONObject): Boolean {
-        fun JSONObject.rest() = JSONObject(toString()).apply { remove("next"); remove("left"); remove("active") }.toString()
+        fun JSONObject.rest() = JSONObject(toString()).apply {
+            remove("next"); remove("left"); remove("active")
+            // Guardado con la versión 5.2
+            if (!before.has("payer")) { remove("payer"); remove("for") }
+        }.toString()
         val left = before.optInt("left", -1) to now.optInt("left", -1)
         return now.getLong("next") > before.getLong("next") && before.rest() == now.rest() &&
             (left == (-1 to -1) || (left.second in 0 until left.first)) && (before.getBoolean("active") == now.getBoolean("active") || left.second == 0)
@@ -356,6 +398,41 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
         val known = contentOf(person).toString()
         val row = dao.row(me)
         if (row?.known != known) dao.put((row ?: SharedRow(me, PERSON, 0, 0, me, me)).changed(System.currentTimeMillis()).copy(known = known))
+    }
+
+    // ---------- Quién debe a quién ----------
+
+    /** Empieza a llevar las cuentas (o deja de llevarlas), o cambia el reparto. Vale para todos. */
+    suspend fun setSplitRules(rules: SplitRules) = put(SPLIT, SPLIT, contentOf(rules))
+
+    /** [from] le ha pagado [cents] a [to]. */
+    suspend fun settle(from: String, to: String, cents: Long, at: Long = System.currentTimeMillis()): Settlement =
+        Settlement(newId(), from, to, cents, at).also { restoreSettlement(it) }
+
+    suspend fun removeSettlement(id: String) = db.withTransaction {
+        dao.row(id)?.takeIf { !it.deleted }?.let { dao.put(it.changed(System.currentTimeMillis()).copy(deleted = true)) }
+    }
+
+    suspend fun restoreSettlement(s: Settlement) = put(SETTLEMENT, s.id, JSONObject().put("from", s.from).put("to", s.to).put("amount", s.cents).put("at", s.at))
+
+    private suspend fun put(kind: String, uid: String, content: JSONObject) = db.withTransaction {
+        val row = dao.row(uid) ?: SharedRow(uid, kind, 0, 0, me, me)
+        dao.put(row.changed(System.currentTimeMillis()).copy(deleted = false, known = content.toString()))
+    }
+
+    /** Quién ha pagado un gasto y para quién es (null = para todos). */
+    suspend fun setPayer(expenseId: Long, payer: String, forWhom: String?) = setWho(EXPENSE, expenseId, payer, forWhom)
+
+    /** Lo mismo para los pagos de un cargo fijo, desde ahora. */
+    suspend fun setChargePayer(chargeId: Long, payer: String, forWhom: String?) = setWho(RECURRING, chargeId, payer, forWhom)
+
+    private suspend fun setWho(kind: String, id: Long, payer: String, forWhom: String?) = db.withTransaction {
+        // Lo recién apuntado aún no tiene su identificador
+        collectHere()
+        val row = dao.rowsOf(kind, id).firstOrNull { !it.deleted } ?: return@withTransaction
+        if (row.whoPays() == payer && row.forWhom == forWhom) return@withTransaction
+        val changed = row.changed(System.currentTimeMillis()).copy(payer = payer, forWhom = forWhom)
+        dao.put(changed.with(describe(kind, id, changed)!!))
     }
 
     /** Presupuesto y periodo: los mismos para todos, porque las cuentas son de todos. */
@@ -427,13 +504,32 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
             SharedPerson(row.uid, c.getString("name"), c.getString("emoji"), c.optBoolean("left"), i)
         }
 
+        /** Cómo se reparte y lo ya saldado, de las filas de [SharedDao.observeBooks]. */
+        fun rulesOf(rows: List<SharedRow>): SplitRules {
+            val c = rows.firstOrNull { it.kind == SPLIT }?.let { JSONObject(it.known) } ?: return SplitRules(false, emptyList())
+            val terms = c.getJSONArray("terms")
+            return SplitRules(c.getBoolean("on"), (0 until terms.length()).map { terms.getJSONObject(it) }.map { t ->
+                val parts = t.getJSONObject("parts")
+                SplitTerms(t.getLong("from"), parts.keys().asSequence().associateWith { parts.getInt(it) })
+            })
+        }
+
+        fun settlementsOf(rows: List<SharedRow>): List<Settlement> = rows.filter { it.kind == SETTLEMENT }.map { row ->
+            val c = JSONObject(row.known)
+            Settlement(row.uid, c.getString("from"), c.getString("to"), c.getLong("amount"), c.getLong("at"))
+        }
+
+        private fun contentOf(rules: SplitRules) = JSONObject().put("on", rules.on).put("terms", JSONArray().apply {
+            rules.terms.forEach { t -> put(JSONObject().put("from", t.from).put("parts", JSONObject().apply { t.parts.toSortedMap().forEach { (id, part) -> put(id, part) } })) }
+        })
+
         private fun contentOf(p: SharedPerson) = JSONObject().put("name", p.name).put("emoji", p.emoji).apply { if (p.left) put("left", true) }
 
         /** Lo que ven los demás cuando alguien deja de compartir: sigue su nombre, pero ya no está. */
         fun farewell(me: SharedPerson) = ShareRecord(PERSON, me.id, System.currentTimeMillis(), me.id, me.id, contentOf(me.copy(left = true)))
 
         private val TABLES = mapOf("categories" to CATEGORY, "recurring_expenses" to RECURRING, "expenses" to EXPENSE)
-        private val ORDER = listOf(SETTINGS, PROFILE, PERSON, CATEGORY, RECURRING, EXPENSE)
+        private val ORDER = listOf(SETTINGS, PROFILE, PERSON, CATEGORY, RECURRING, EXPENSE, SPLIT, SETTLEMENT)
         private val random = SecureRandom()
 
         private fun order(kind: String) = ORDER.indexOf(kind)

@@ -219,6 +219,30 @@ class MigrationTest {
         }
     }
 
+    /** v19: el pago de un cargo fijo es de quien puso el cargo, no de cada uno en su móvil. */
+    @Test
+    fun migrate18To19() = runBlocking {
+        val name = "migrate-18-19.db"
+        createDatabase(name, 18).apply {
+            fun row(uid: String, kind: String, id: Int, author: String) = execSQL(
+                "INSERT INTO shared_rows (uid, kind, localId, changedAt, changedBy, author, deleted, pending, known) VALUES ('$uid', '$kind', $id, 1, '$author', '$author', 0, 0, '')"
+            )
+            row("luz", "recurring", 3, "ana")
+            row("luz@20500", "expense", 7, "luis")
+            row("cine", "expense", 8, "luis")
+            row("sin@1", "expense", 9, "luis")
+            close()
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*ALL_MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            db.openHelper.writableDatabase
+            suspend fun payer(uid: String) = db.sharedDao().row(uid)!!.payer
+            assertEquals(listOf("ana", null, null, null), listOf(payer("luz@20500"), payer("cine"), payer("sin@1"), payer("luz")))
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

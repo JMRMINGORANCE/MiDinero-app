@@ -18,6 +18,8 @@ import com.midinero.control.domain.Period
 import com.midinero.control.domain.Split
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.RuleMatcher
+import com.midinero.control.domain.SharedAccounts
+import com.midinero.control.domain.SharedBooks
 import com.midinero.control.domain.ParsedPayment
 import com.midinero.control.domain.Recurrence
 import com.midinero.control.domain.zone
@@ -32,8 +34,11 @@ import com.midinero.control.share.SharedData
 import com.midinero.control.share.SharedPerson
 import com.midinero.control.share.ShareSync
 import androidx.room.withTransaction
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import com.midinero.control.domain.CustomMerchants
 import com.midinero.control.domain.TripStats
@@ -83,12 +88,30 @@ class ExpenseRepository(
     /** Las personas del perfil compartido, también las que ya no están; vacío si no se comparte. */
     val people: Flow<List<SharedPerson>> = db.sharedDao().observePeople().map(SharedData::peopleOf)
 
-    /** Qué persona (por su id) apuntó cada movimiento. */
-    val authors: Flow<Map<Long, String>> = db.sharedDao().observeAuthors().map { list -> list.associate { it.expenseId to it.author } }
+    /** Quién apuntó cada movimiento, quién lo ha pagado y para quién es. */
+    val authors: Flow<Map<Long, SharedAuthor>> = db.sharedDao().observeAuthors().map { list -> list.associateBy { it.expenseId } }
 
-    /** Lo gastado en [month] por cada persona (por su id). */
+    /** Lo mismo de cada cargo fijo. */
+    val chargeAuthors: Flow<Map<Long, SharedAuthor>> = db.sharedDao().observeChargeAuthors().map { list -> list.associateBy { it.expenseId } }
+
+    /** Quién debe a quién en un perfil compartido; con las cuentas apagadas, solo cómo se repartía. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val books: Flow<SharedBooks> = db.sharedDao().observeBooks().flatMapLatest { rows ->
+        val rules = SharedData.rulesOf(rows)
+        val settlements = SharedData.settlementsOf(rows)
+        if (!rules.on) flowOf(SharedAccounts.books(rules, emptyList(), settlements))
+        else db.sharedDao().observeSharedExpenses().map { SharedAccounts.books(rules, it, settlements) }
+    }
+
+    /** Lo que ha pagado cada persona (por su id) en [month]. */
     fun spentByPerson(month: YearMonth): Flow<Map<String, Long>> =
         db.sharedDao().observeSpentByAuthor(month.startMillis(), month.endMillis()).map { list -> list.associate { it.author to it.cents } }
+
+    /** Quién ha pagado un gasto y para quién es (null = para todos). */
+    suspend fun setPayer(expenseId: Long, payer: String, forWhom: String?) = shared(prefs.shareDevice).setPayer(expenseId, payer, forWhom)
+
+    /** Lo mismo para los pagos de un cargo fijo, desde ahora. */
+    suspend fun setChargePayer(chargeId: Long, payer: String, forWhom: String?) = shared(prefs.shareDevice).setChargePayer(chargeId, payer, forWhom)
 
     /** Cuántos cambios faltan por contar a los demás (siempre 0 si no se comparte). */
     val unsent: Flow<Int> = db.sharedDao().observeUnsent()
@@ -425,8 +448,9 @@ class ExpenseRepository(
         val list = prefs.pendingBizums
         if (db.ingestionDao().contains(eventId)) return@withLock false
         db.ingestionDao().insert(IngestionReceipt(eventId))
-        // De alguien del perfil compartido: el dinero pasa de un bolsillo a otro, pero lo gastado entre los dos es lo mismo
-        if (people.first().any { it.id != prefs.shareDevice && !it.left && Bizum.sameName(it.name, bizum.from) }) return@withLock false
+        // De alguien del perfil compartido: el dinero pasa de un bolsillo a otro, y lo gastado entre los dos es lo mismo. Solo
+        // importa si lleváis las cuentas y te lo debía
+        if (sharerOf(bizum) != null && sharedDebtor(bizum) == null) return@withLock false
         list.firstOrNull { Bizum.isSame(it, bizum) }?.let { known ->
             val both = known.copy(from = known.from.ifBlank { bizum.from }, concept = known.concept.ifBlank { bizum.concept }, apps = known.apps + bizum.apps)
             prefs.pendingBizums = list.map { if (it.id == known.id) both else it }
@@ -443,8 +467,21 @@ class ExpenseRepository(
         true
     }
 
+    /** Quien envía el Bizum, si comparte contigo este perfil. */
+    private suspend fun sharerOf(bizum: PendingBizum): SharedPerson? =
+        people.first().firstOrNull { it.id != prefs.shareDevice && !it.left && Bizum.sameName(it.name, bizum.from) }
+
+    private suspend fun sharedDebtor(bizum: PendingBizum): PersonBalance? {
+        val person = sharerOf(bizum) ?: return null
+        val owed = books.first().owed.firstOrNull { it.from == person.id && it.to == prefs.shareDevice } ?: return null
+        return PersonBalance(person.name, owed.cents, 1, sharedId = person.id)
+    }
+
+    /** Si quien envía el Bizum te debía dinero, cuánto: en las cuentas del perfil compartido o en Cuentas con amigos. */
+    suspend fun debtorOf(bizum: PendingBizum): PersonBalance? = sharedDebtor(bizum) ?: Bizum.debtor(bizum, debtDao.getAll())
+
     private suspend fun askAboutBizum(bizum: PendingBizum) {
-        val debtor = Bizum.debtor(bizum, debtDao.getAll())
+        val debtor = debtorOf(bizum)
         AppNotifications.bizumReceived(context, bizum, debtor, if (debtor != null) emptyList() else bizumCandidates(bizum).take(2))
     }
 
@@ -472,6 +509,11 @@ class ExpenseRepository(
     /** El Bizum es de alguien que te debía dinero: salda lo suyo o, si no llega (o se pasa), lo que cubra. Devuelve cómo deshacerlo. */
     suspend fun settleWithBizum(bizum: PendingBizum, debtor: PersonBalance): suspend () -> Unit {
         removePendingBizum(bizum.id)
+        debtor.sharedId?.let { person ->
+            val shared = shared(prefs.shareDevice)
+            val paid = shared.settle(person, prefs.shareDevice, bizum.amountCents, bizum.time)
+            return { shared.removeSettlement(paid.id); keepPendingBizum(bizum) }
+        }
         if (bizum.amountCents == debtor.balanceCents) {
             val pending = debtDao.getAll().filter { it.settledAt == null && it.person.trim().equals(debtor.person.trim(), ignoreCase = true) }
             settlePerson(debtor.person)

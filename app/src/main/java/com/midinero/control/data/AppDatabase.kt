@@ -59,7 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         /** Versión del esquema. Al subirla: añadir la migración en Migrations.kt y guardar el esquema en schemas/. */
-        const val VERSION = 18
+        const val VERSION = 19
 
         const val FILE_NAME = "midinero.db"
 

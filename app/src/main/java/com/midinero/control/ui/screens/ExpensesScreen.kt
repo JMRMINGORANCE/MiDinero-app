@@ -97,7 +97,7 @@ fun ExpensesScreen(
     val merchants by vm.merchants.collectAsStateWithLifecycle()
     val trips by vm.trips.collectAsStateWithLifecycle()
     val paymentsLeft by vm.paymentsLeft.collectAsStateWithLifecycle()
-    val authors by vm.authors.collectAsStateWithLifecycle()
+    val who by vm.who.collectAsStateWithLifecycle()
     val refunded by paidBackVm.refunded.collectAsStateWithLifecycle()
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     val snackbar = LocalSnackbarHostState.current
@@ -204,7 +204,7 @@ fun ExpensesScreen(
         selected = expense.id in selected,
         duplicate = expense.id in duplicates,
         paymentsLeft = paymentsLeft[expense.id],
-        author = authors[expense.id],
+        payer = who[expense.id]?.other,
         refundedCents = refunded[expense.id] ?: 0,
     )
 
@@ -386,7 +386,7 @@ fun ExpensesScreen(
         ExpenseEditorDialog(
             expense = old,
             paymentsLeft = paymentsLeft[old.id],
-            author = authors[old.id],
+            author = who[old.id]?.other,
             categories = pickerCategories,
             incomeCategories = incomeCategories,
             merchantSuggestions = merchants,
