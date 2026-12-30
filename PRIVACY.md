@@ -1,6 +1,6 @@
 # Política de privacidad de MiDinero
 
-_Última actualización: 9 de octubre de 2026_
+_Última actualización: 30 de diciembre de 2026_
 
 MiDinero es una app para controlar tus gastos. Está diseñada para que **tus datos no salgan de tu móvil** (salvo un resumen a tu propio reloj, si instalas su app).
 
@@ -10,13 +10,16 @@ MiDinero es una app para controlar tus gastos. Está diseñada para que **tus da
 - **Pagos detectados en notificaciones**: si le das permiso de «Acceso a notificaciones», MiDinero lee
   **solo** las notificaciones de las apps de pago que elijas en *Ajustes → Apps de pago* (por defecto,
   Google Wallet / Google Pay). De cada pago guarda el importe, el nombre del comercio, la hora y el texto
-  de la notificación (para que puedas revisarlo). Las notificaciones de cualquier otra app se ignoran
-  sin leerse.
+  de la notificación (para que puedas revisarlo). Si es un Bizum que te hacen, guarda también quién lo envía
+  y el concepto. Los avisos con un código para autorizar una compra no se guardan. Las notificaciones de
+  cualquier otra app se ignoran sin leerse. Para enseñarte primero las tuyas, mira cuáles de esas apps de
+  pago están instaladas en tu móvil; esa lista no se guarda ni sale de él.
 - **Fotos de tickets** (opcional): si adjuntas una foto a un gasto, se guarda una copia reducida en la
   carpeta privada de la app. MiDinero solo ve la foto que eliges o la que haces en ese momento; no tiene
   acceso al resto de tu galería ni permiso de cámara (la foto la hace la app de cámara del móvil).
 - **Ficheros del banco que importas** (opcional): se leen para apuntar los movimientos y no se guardan.
-- **Personas con las que compartes gastos**: solo el nombre que escribes tú, para llevar las cuentas.
+- **Personas con las que compartes gastos o que te devuelven dinero**: solo el nombre que escribes tú o el que
+  pone el aviso de tu banco, para llevar las cuentas.
 - **Ajustes de la app**: límites, presupuesto, preferencias de avisos, tema, cambios de moneda, etc.
 
 ## Dónde se guardan

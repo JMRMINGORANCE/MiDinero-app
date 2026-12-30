@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +35,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.UnrecognizedNotification
 import com.midinero.control.domain.Currencies
-import com.midinero.control.domain.PaymentApps
 import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.service.PaymentNotificationListener
@@ -63,7 +61,6 @@ private fun openSystemSettings(context: Context, action: String): Boolean =
     runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
 /** «Detección de pagos»: el permiso, las apps de las que se lee y si Android deja a la app trabajar en segundo plano. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DetectionSection(vm: MainViewModel) {
     val context = LocalContext.current
@@ -76,7 +73,6 @@ internal fun DetectionSection(vm: MainViewModel) {
     }
     val enabledApps = remember(prefsVersion) { vm.prefs.enabledPaymentApps }
     val lastDetection = remember(prefsVersion) { vm.prefs.lastDetectionAt }
-    var showAllApps by rememberSaveable { mutableStateOf(false) }
 
     SettingsGroup(AppIcons.Bolt, SectionColors.rules, tr("Detección de pagos", "Payment detection")) {
         StatusTile(
@@ -103,27 +99,12 @@ internal fun DetectionSection(vm: MainViewModel) {
             Text(tr("Apps de pago", "Payment apps"), style = MaterialTheme.typography.titleSmall)
             SettingText(
                 tr(
-                    "Elige de qué apps se leen los pagos. Las de bancos dependen del texto de cada banco; si alguna no se reconoce, aparecerá en «Avisos no reconocidos».",
-                    "Choose which apps payments are read from. Bank apps depend on each bank's wording; if one isn't recognised, it will appear under “Unrecognised notifications”.",
+                    "Elige de qué apps se leen los pagos y los Bizums que te hacen. Cada banco escribe sus avisos a su manera: si alguno no se reconoce, aparecerá en «Avisos no reconocidos».",
+                    "Choose which apps your payments and received Bizums are read from. Each bank words its notifications differently: if one isn't recognised, it will appear under “Unrecognised notifications”.",
                 ),
             )
-            val apps = if (showAllApps) PaymentApps.all else PaymentApps.all.filter { it.enabledByDefault || it.packageName in enabledApps }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-                apps.forEach { app ->
-                    val on = app.packageName in enabledApps
-                    AppChip(
-                        selected = on,
-                        onClick = { vm.prefs.setPaymentAppEnabled(app.packageName, !on) },
-                        label = { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = if (on) { { Icon(AppIcons.Check, contentDescription = null) } } else null,
-                    )
-                }
-            }
         }
-        ActionRow(
-            if (showAllApps) tr("Mostrar menos", "Show less") else tr("Añadir bancos y otras apps", "Add banks and other apps"),
-            icon = if (showAllApps) AppIcons.Up else AppIcons.Down,
-        ) { showAllApps = !showAllApps }
+        PaymentAppsPicker(enabledApps) { packageName, on -> vm.prefs.setPaymentAppEnabled(packageName, on) }
         StatusTile(
             title = tr("Funcionar en segundo plano", "Run in the background"),
             ok = batteryOk,

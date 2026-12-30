@@ -11,9 +11,11 @@ import com.midinero.control.data.ExpenseRepository
 import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.UnrecognizedNotification
+import com.midinero.control.domain.Bizum
 import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.PaymentApps
 import com.midinero.control.domain.PaymentParser
+import com.midinero.control.domain.PendingBizum
 import kotlinx.coroutines.launch
 import java.security.MessageDigest
 
@@ -45,11 +47,17 @@ class PaymentNotificationListener : NotificationListenerService() {
         val body = listOfNotNull(text, sub).joinToString("\n")
         val postedAt = eventTime(sbn)
 
+        // Te han hecho un Bizum: no es un gasto ni, casi nunca, un ingreso. Se pregunta de qué gasto es
+        Bizum.received(title, body, fromBizumApp = sbn.packageName == PaymentApps.BIZUM)?.let { b ->
+            val pending = PendingBizum(notificationId(sbn, title.orEmpty(), body), b.amountCents, b.from, b.concept, postedAt, b.bizum)
+            app.appScope.launch { if (app.repository.addReceivedBizum(pending)) app.prefs.lastDetectionAt = System.currentTimeMillis() }
+            return
+        }
+
         val payment = PaymentParser.parse(title, body)
         if (payment == null) {
             // Guardamos los avisos con importes que no entendemos, para poder revisarlos en Ajustes.
-            val all = "${title.orEmpty()} $body"
-            if (PaymentApps.looksLikeMoney(all)) {
+            if (PaymentParser.worthReviewing(title, body)) {
                 app.prefs.addUnrecognized(
                     UnrecognizedNotification(PaymentApps.nameOf(sbn.packageName), title.orEmpty(), body, postedAt)
                 )
@@ -80,6 +88,8 @@ class PaymentNotificationListener : NotificationListenerService() {
                 }
                 if (saved != null) {
                     app.prefs.lastDetectionAt = System.currentTimeMillis()
+                    // «Autoriza la compra de 45,90 €» y luego la compra: lo primero ya no hay que revisarlo
+                    app.prefs.forgetUnrecognized(payment.amountCents, postedAt)
                 }
             } catch (e: Exception) {
                 // Si no se pudo guardar, que el mismo aviso pueda volver a intentarlo

@@ -101,7 +101,7 @@ object Stats {
         return MonthStats(
             month = month,
             totalCents = total,
-            count = current.size,
+            count = current.count { !it.isRefund },
             previousTotalCents = previous,
             byCategory = byCategory,
             trend = trend,
@@ -109,7 +109,10 @@ object Stats {
             projectionCents = projection,
             topMerchants = topMerchants,
             byWeekday = weekday.toList(),
-            biggest = current.maxByOrNull { it.amountCents },
+            // Lo que te ha costado de verdad: la cena que pagaste por todos cuenta sin lo que te devolvieron
+            biggest = current.groupBy { it.refundOf }.let { back ->
+                current.filter { !it.isRefund }.map { e -> e.copy(amountCents = e.amountCents + back[e.id].orEmpty().sumOf { it.amountCents }) }
+            }.maxByOrNull { it.amountCents },
             recurringCents = recurring,
             incomeCents = incomesByMonth[month].orEmpty().sumOf { it.amountCents },
             incomeTrend = trend.map { (ym, _) -> ym to incomesByMonth[ym].orEmpty().sumOf { it.amountCents } },

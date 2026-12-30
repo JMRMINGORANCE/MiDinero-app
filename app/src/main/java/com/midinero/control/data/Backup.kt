@@ -114,6 +114,8 @@ object Backup {
                         .put("receipt", e.receipt ?: JSONObject.NULL)
                         .put("accountId", e.accountId ?: JSONObject.NULL)
                         .put("details", e.details ?: JSONObject.NULL)
+                        .put("refundOf", e.refundOf ?: JSONObject.NULL)
+                        .put("paidBackAt", e.paidBackAt ?: JSONObject.NULL)
                 )
             }
         })
@@ -328,6 +330,8 @@ object Backup {
                 receipt = if (o.isNull("receipt")) null else o.optString("receipt").ifBlank { null },
                 accountId = o.optLongOrNull("accountId"),
                 details = if (o.isNull("details")) null else o.optString("details").ifBlank { null },
+                refundOf = o.optLongOrNull("refundOf"),
+                paidBackAt = o.optLongOrNull("paidBackAt"),
             )
         }
         val rules = root.optJSONArray("rules").objects()

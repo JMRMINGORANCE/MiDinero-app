@@ -49,7 +49,7 @@ object PaymentParser {
 
     /** "... en COMERCIO", "... at MERCHANT", "... a COMERCIO" */
     // Un punto solo corta el comercio si acaba la frase («… en MERCADONA. Tu saldo…»), no en «AMAZON.ES» ni «E.S. 1234».
-    private const val END = """(?:\s+con\s+|\s+with\s+|\s+usando\s+|\s+mediante\s+|\s+el\s+\d|\.(?=\s+\p{Lu}\p{Ll}|\s*$)|[·•|]|$)"""
+    private const val END = """(?:\s+con\s+|\s+with\s+|\s+usando\s+|\s+mediante\s+|\s+el\s+\d|,?\s+fecha\b|,\s+(?:con|el|a\s+las|tarjeta|saldo)\b|\s+\(|\.(?=\s+\p{Lu}\p{Ll}|\s*$)|[·•|]|$)"""
 
     private val merchantAfterPreposition = Regex(
         """(?:\ben|\bat|\bto|\ba)\s+(.+?)$END""",
@@ -58,6 +58,24 @@ object PaymentParser {
 
     /** Recibos domiciliados: «recibo de 45,20 € de IBERDROLA». Solo se usa si no hay «en/a/at…». */
     private val merchantAfterDe = Regex("""^\s*de\s+(.+?)$END""", RegexOption.IGNORE_CASE)
+
+    // Hay bancos que ponen el comercio delante del importe
+    private const val BEFORE_AMOUNT = """\s*[,:\-–]?\s*(?:(?:por|de|for|of)\s+)?(?:un\s+)?(?:(?:importe|total|valor|amount)\s+(?:de|of)\s+)?[\-−]?\s*$"""
+
+    /** «Compra en MERCADONA por 12,50 €», «Bizum enviado a ANA por 25 €». Salta «en tu tarjeta», «a las 14:05»… */
+    private val merchantBeforeAmount = Regex("""(?:\ben|\bat|\bto|\ba)\s+(?!tu\b|su\b|la\s+tarjeta|la\s+cuenta|las\s+\d|el\s+\d|\W*\d)(.+?)$BEFORE_AMOUNT""", RegexOption.IGNORE_CASE)
+
+    /** «Recibo de IBERDROLA por importe de 45,20 €». */
+    private val billBeforeAmount = Regex("""\b(?:recibo|adeudo|cargo|domiciliaci[oó]n|factura)\s+(?:de|del)\s+(.+?)$BEFORE_AMOUNT""", RegexOption.IGNORE_CASE)
+
+    /** «Compra realizada: MERCADONA 12,50 €», «MERCADONA: 12,50 €». */
+    private val labelBeforeAmount = Regex("""(?:^|\n|[:\-–]\s)\s*([^\n:]+?)$BEFORE_AMOUNT""")
+
+    /** «12,50 EUR. MERCADONA», «Compra 12,50 EUR MERCADONA»: justo detrás y con mayúscula. */
+    private val merchantRightAfter = Regex("""^[\s.,;:\-–]*(\p{Lu}.*?)$END""")
+
+    /** «tarjeta acabada en 1234»: ese «en» no lleva a ningún comercio. */
+    private val cardEnding = Regex("""\b(?:acabad|terminad|finalizad)[oa]\s+en\s+\W*\d+""", RegexOption.IGNORE_CASE)
 
     /**
      * Notificaciones que no son un gasto. Se buscan como palabras (o raíces al principio de palabra),
@@ -68,6 +86,41 @@ object PaymentParser {
             """cancelad|has recibido|te han enviado|received|ingreso\b|ingresad|abono\b|anulad|not completed|""" +
             """no completad|promoci|oferta\b|cashback|recompensa|gana\b|consigue|transferencia recibida|""" +
             """n[oó]mina\b|l[ií]mite\b)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Frases de los bancos que llevan un importe y todavía no son un pago: una compra por autorizar (con su código), dinero que
+     * te piden, un recibo que llegará o una oferta para pagar a plazos.
+     */
+    private val notYet = Regex(
+        """(?:^|[.!¡?¿:\n]\s*)(?:quieres\s+|debes\s+|necesitas\s+|puedes\s+)?(?:autoriza|confirma|valida|firma|aprueba|acepta|autorice|confirme|authori[sz]e|confirm|approve|fracciona|aplaza|financia|divide)(?:r|la|lo)?\s+(?:la|tu|esta|este|el|su|una|un|the|your|this)\b|""" +
+            """\bpara\s+(?:autorizar|confirmar|validar|firmar|aprobar)\b|\bpendientes?\s+de\s+(?:autoriza|confirma|aproba|valida|firma|acepta|pago)|\bpagos?\s+pendientes?\b|""" +
+            """\bsolicit(?:a|ado|ada|an|ud|udes)\b|\bte\s+(?:pide|piden|ha\s+pedido|han\s+pedido)\b|\brequest(?:s|ed)?\b|""" +
+            """\brecibo[^.\n]{0,60}\bse\s+(?:cargar|cobrar)[aá]|\bse\s+(?:cargar|cobrar)[aá][^.\n]{0,30}\brecibo|""" +
+            """\bpago[^.\n]{0,40}\bvence\b|\bvence\s+(?:hoy|mañana|pronto|el\s+\d|en\s+\d)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Mensajes con un código para autorizar algo: ni se apuntan ni se guardan. */
+    private val withCode = Regex("""\b(?:c[oó]digo|clave|otp|code)\b[^\n]{0,25}\b\d{4,8}\b|\b\d{4,8}\b[^\n]{0,15}\b(?:es\s+tu\s+(?:c[oó]digo|clave)|is\s+your\s+code)\b""", RegexOption.IGNORE_CASE)
+
+    /** Mover dinero tuyo, intereses e inversiones: no son un gasto salvo que el aviso hable también de un pago. */
+    private val ownMoney = Regex(
+        """\b(?:traspas(?:o|ad[oa]|aste)|hucha|vault|pocket|intereses|saveback|round-?ups?|aportaci[oó]n|pr[oó]xim[oa]\s+(?:recibo|cargo|pago|cuota)|""" +
+            """plan\s+de\s+inversi[oó]n|savings?\s+plan|orden\s+de\s+(?:compra|venta)|(?:orden|compra|venta)\s+ejecutad[oa])\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Publicidad del banco, con la misma salvedad. */
+    private val ads = Regex(
+        """\b(?:preconcedid|pre-?aprobad|pre-?approved|sorteo|cup[oó]n)|\bde\s+descuento\b|\bhasta\s+(?:$NUM)\s?(?:€|EUR)|\bup\s+to\s+[€$£]\s?\d""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Lo que solo se dice de un pago hecho: «Has pagado…», «Compra de…». */
+    private val paidWords = Regex(
+        """\b(?:has\s+pagado|ha\s+pagado|pagaste|has\s+gastado|(?:compra|pago|cargo)\s+(?:de|por|en|con|realizad[oa]|aceptad[oa])|you(?:'ve)?\s+(?:paid|spent)|payment\s+(?:of|at|to)|purchase\s+(?:of|at))\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -84,6 +137,15 @@ object PaymentParser {
     /** Primer importe en euros que aparezca en el texto, para proponerlo al apuntar a mano un aviso no reconocido. */
     fun guessAmount(text: String): Long? =
         (amountAfter.find(text) ?: amountBefore.find(text))?.groupValues?.get(1)?.let { parseAmountToCents(it) }?.takeIf { it > 0 }
+
+    /**
+     * ¿Merece la pena enseñar en «Avisos no reconocidos» un aviso que no se ha apuntado? Los que llevan un código no se guardan
+     * nunca, y la publicidad solo estorba.
+     */
+    fun worthReviewing(title: String?, text: String?): Boolean {
+        val all = "${title.orEmpty()}\n${text.orEmpty()}"
+        return PaymentApps.looksLikeMoney(all) && !withCode.containsMatchIn(all) && !(ads.containsMatchIn(all) && !paidWords.containsMatchIn(all))
+    }
 
     /** ¿El texto (de un aviso o de una fila del banco) es una devolución que sí se ha hecho? */
     fun isRefundText(text: String): Boolean = refundWords.containsMatchIn(text) && !refundIgnoreWords.containsMatchIn(text)
@@ -103,6 +165,15 @@ object PaymentParser {
         "transacción", "transaccion", "tarjeta", "visa", "mastercard",
         "devolución", "devolucion", "reembolso", "refund", "has recibido",
     )
+
+    /** Palabras de banco: si un texto solo tiene de estas («Cargo en cuenta», «Compra con tarjeta 1234»), no es un comercio. */
+    private val bankWords = Regex(
+        """(?i)(?:nuev[oa]|pago|pagado|compra|cargo|cargado|recibo|adeudo|movimientos?|operaci[oó]n|transacci[oó]n|aviso|alerta|notificaci[oó]n|domiciliaci[oó]n|transferencia|bizum|""" +
+            """tarjeta|cuenta|saldo|importe|total|fecha|hora|ref|comercio|establecimiento|internet|cr[eé]dito|d[eé]bito|visa|mastercard|contactless|m[oó]vil|online|banco|has|he|se|ha|hemos|""" +
+            """realizad[oa]|efectuad[oa]|aceptad[oa]|aprobad[oa]|autorizad[oa]|confirmad[oa]|enviad[oa]|hecho|listo|en|con|de|del|a|al|por|tu|su|la|el|un|una|card|payment|purchase|account|new|with|your|[\W\d]+)""",
+    )
+
+    private fun onlyBankWords(text: String): Boolean = text.split(Regex("""\s+""")).filter { it.isNotEmpty() }.all { bankWords.matches(it.trim('.', ',', ':', ';', '!', '¡')) }
 
     private val leadingVerb = Regex(
         """(?i)^\s*(has\s+)?(pagado|pago|compra|compraste|cargo|paid|payment|purchase)(\s+(realizad[oa]|de))?\s+(en|a|at|to)\s+""",
@@ -139,7 +210,8 @@ object PaymentParser {
         val refund = refundWords.containsMatchIn(all)
         if (refund) {
             if (refundIgnoreWords.containsMatchIn(all)) return null
-        } else if (ignoreWords.containsMatchIn(all)) return null
+        } else if (ignoreWords.containsMatchIn(all) || notYet.containsMatchIn(all) || withCode.containsMatchIn(all)) return null
+        else if ((ownMoney.containsMatchIn(all) || ads.containsMatchIn(all)) && !paidWords.containsMatchIn(all)) return null
 
         val amountMatch = amountAfter.find(body) ?: amountBefore.find(body)
             ?: amountAfter.find(t) ?: amountBefore.find(t) ?: return parseForeign(t, body)
@@ -176,29 +248,49 @@ object PaymentParser {
                 }
             }
         }
-        // 2) Título = comercio (formato habitual de Google Wallet)
-        if (title.isNotBlank() && amountAfter.find(title) == null && amountBefore.find(title) == null) {
-            val lt = title.lowercase(SPANISH)
-            if (genericTitles.none { lt == it || lt.startsWith("$it ") && lt.length < it.length + 12 }) {
-                clean(title)?.let { return it }
-            }
+        // 2) «Compra en MERCADONA por 12,50 €», «Recibo de IBERDROLA de 45,20 €»: el comercio va delante
+        for (source in listOf(body, title)) {
+            val before = beforeAmount(source)?.replace(cardEnding, "") ?: continue
+            (merchantBeforeAmount.find(before) ?: billBeforeAmount.find(before))?.groupValues?.get(1)
+                ?.let { clean(it) }?.takeUnless { onlyBankWords(it) }?.let { return it }
         }
-        // 3) Primera línea del texto que no sea el importe ni la tarjeta
+        // 3) Título = comercio (formato habitual de Google Wallet)
+        val named = title.isNotBlank() && amountAfter.find(title) == null && amountBefore.find(title) == null
+        val lt = title.lowercase(SPANISH)
+        val generic = onlyBankWords(title) || genericTitles.any { lt == it || lt.startsWith("$it ") && lt.length < it.length + 12 }
+        val fromBank = PaymentApps.isAppName(title)
+        if (named && !generic && !fromBank) clean(title)?.let { return it }
+        // 4) El título solo dice qué banco es: «Compra realizada: MERCADONA 12,50 €», «12,50 EUR. MERCADONA»
+        if (generic || fromBank) {
+            val around = listOfNotNull(
+                beforeAmount(body)?.let { labelBeforeAmount.find(it) },
+                (amountAfter.find(body) ?: amountBefore.find(body))?.let { merchantRightAfter.find(body.substring(it.range.last + 1)) },
+            )
+            around.firstNotNullOfOrNull { m -> clean(m.groupValues[1])?.takeUnless { onlyBankWords(it) || paidWords.containsMatchIn(it) } }?.let { return it }
+        }
+        // 5) Primera línea del texto que no sea el importe ni la tarjeta
         body.lines().map { it.trim() }.firstOrNull { line ->
             line.isNotEmpty() && amountAfter.find(line) == null && amountBefore.find(line) == null &&
                 !line.contains("••") && !line.contains("**")
-        }?.let { clean(it)?.let { m -> return m } }
-        return null
+        }?.let { clean(it)?.takeUnless { m -> onlyBankWords(m) }?.let { m -> return m } }
+        // Sin nada mejor, el banco
+        return if (named && fromBank) clean(title) else null
     }
+
+    /** Lo que hay delante del importe, en su misma línea. */
+    private fun beforeAmount(text: String): String? =
+        (amountAfter.find(text) ?: amountBefore.find(text))?.let { text.substring(0, it.range.first).substringAfterLast('\n') }?.takeIf { it.isNotBlank() }
 
     private fun clean(raw: String): String? {
         val s = raw
+            // Emojis delante o detrás del nombre
+            .replace(Regex("""^[\p{So}\p{Sk}\uFE0F\u200D\s]+|[\p{So}\p{Sk}\uFE0F\u200D\s]+$"""), "")
             .replace(Regex("""\s+"""), " ")
             .replace(Regex("""(?i)\s*(con|with)\s+(visa|mastercard|tarjeta|card).*$"""), "")
             .replace(Regex("""[•*]{2,}\s*\d{2,4}"""), "")
             // "… at Lidl was successful", "… en Zara ha sido aprobado": el final no es parte del comercio
             .replace(Regex("""(?i)\s+(was|has been|is)\s+(successful|approved|completed|declined)\b.*$"""), "")
-            .replace(Regex("""(?i)\s+(ha sido|se ha|fue)\s+(aprobad[oa]|realizad[oa]|completad[oa]|autorizad[oa]|exitos[oa])\b.*$"""), "")
+            .replace(Regex("""(?i)\s+(ha sido|se ha|fue|est[aá])\s+(aprobad[oa]|realizad[oa]|completad[oa]|autorizad[oa]|confirmad[oa]|exitos[oa])\b.*$"""), "")
             // "Pagado en MERCADONA", "Compra en Zara", "Payment at Starbucks" -> solo el comercio
             .replace(leadingVerb, "")
             .replace(leadingRefund, "")

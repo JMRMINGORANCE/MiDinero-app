@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,7 +52,7 @@ import com.midinero.control.service.AppNotifications
 import com.midinero.control.ui.DebtsViewModel
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
-import com.midinero.control.ui.showUndo
+import com.midinero.control.ui.PaidBackViewModel
 import com.midinero.control.ui.theme.AppIcons
 import kotlinx.coroutines.launch
 
@@ -69,8 +70,11 @@ fun ExpensesScreen(
     openNewExpense: Boolean = false,
     onOpenMerchant: (String) -> Unit = {},
     newExpenseCategory: Long? = null,
+    /** Cambia cada vez que un aviso, un widget o un acceso directo piden abrir algo de lo anterior. */
+    request: Long = 0L,
     onOpenSearch: () -> Unit = {},
     debtsVm: DebtsViewModel = viewModel(),
+    paidBackVm: PaidBackViewModel = viewModel(),
 ) {
     val month by vm.month.collectAsStateWithLifecycle()
     val monthExpenses by vm.expenses.collectAsStateWithLifecycle()
@@ -93,20 +97,33 @@ fun ExpensesScreen(
     val merchants by vm.merchants.collectAsStateWithLifecycle()
     val trips by vm.trips.collectAsStateWithLifecycle()
     val paymentsLeft by vm.paymentsLeft.collectAsStateWithLifecycle()
+    val refunded by paidBackVm.refunded.collectAsStateWithLifecycle()
     val categoryById = remember(categories) { categories.associateBy { it.id } }
     val snackbar = LocalSnackbarHostState.current
     val scope = rememberCoroutineScope()
 
-    var filter by rememberSaveable(initialFilter) {
+    var filter by rememberSaveable {
         mutableStateOf(if (initialFilter == "uncategorized") ExpenseFilter.UNCATEGORIZED else ExpenseFilter.ALL)
     }
-    var categoryFilter by rememberSaveable(initialFilter) { mutableStateOf(initialCategory(initialFilter)) }
+    var categoryFilter by rememberSaveable { mutableStateOf(initialCategory(initialFilter)) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var sort by remember { mutableStateOf(ActivitySort.entries.getOrElse(vm.prefs.activitySort) { ActivitySort.NEWEST }) }
-    var editingId by rememberSaveable(openExpenseId) { mutableStateOf(openExpenseId) }
-    var creating by rememberSaveable(openNewExpense) { mutableStateOf(openNewExpense) }
+    var editingId by rememberSaveable { mutableStateOf(openExpenseId) }
+    var creating by rememberSaveable { mutableStateOf(openNewExpense) }
     var sharingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Si Actividad ya estaba abierta, al llegar una petición nueva se recupera su estado guardado: lo que se pide se pone aquí
+    var attended by rememberSaveable { mutableLongStateOf(request) }
+    LaunchedEffect(request) {
+        if (attended == request) return@LaunchedEffect
+        attended = request
+        editingId = openExpenseId
+        creating = openNewExpense
+        if (initialFilter != null) {
+            filter = if (initialFilter == "uncategorized") ExpenseFilter.UNCATEGORIZED else ExpenseFilter.ALL
+            categoryFilter = initialCategory(initialFilter)
+        }
+    }
     val editing = editingId?.let { id -> expenses.firstOrNull { it.id == id } }
     val context = LocalContext.current
     val haptics = rememberHaptics()
@@ -133,11 +150,12 @@ fun ExpensesScreen(
     }
 
     fun delete(expense: Expense) {
-        vm.deleteExpense(expense)
-        scope.launch {
-            val deleted = if (expense.isIncome) tr("Ingreso eliminado", "Income deleted") else tr("Gasto eliminado", "Expense deleted")
-            snackbar.showUndo("$deleted: ${expense.merchant}") { vm.restoreExpense(expense) }
+        val deleted = when {
+            expense.isIncome -> tr("Ingreso eliminado", "Income deleted")
+            expense.isRefund -> tr("Devolución eliminada", "Refund deleted")
+            else -> tr("Gasto eliminado", "Expense deleted")
         }
+        vm.deleteExpenses(listOf(expense), "$deleted: ${expense.merchant}", snackbar)
     }
 
     val normalizedQuery = Categorizer.normalize(query)
@@ -148,7 +166,7 @@ fun ExpensesScreen(
                 ExpenseFilter.ALL -> true
                 ExpenseFilter.EXPENSES -> !it.isIncome && !it.isRefund
                 ExpenseFilter.REFUNDS -> it.isRefund
-                ExpenseFilter.UNCATEGORIZED -> it.categoryId == null && !it.isIncome
+                ExpenseFilter.UNCATEGORIZED -> it.isUncategorized
                 ExpenseFilter.INCOME -> it.isIncome
                 ExpenseFilter.GOOGLE_PAY -> it.source == ExpenseSource.GOOGLE_PAY
                 ExpenseFilter.RECURRING -> it.source == ExpenseSource.RECURRING
@@ -185,6 +203,7 @@ fun ExpensesScreen(
         selected = expense.id in selected,
         duplicate = expense.id in duplicates,
         paymentsLeft = paymentsLeft[expense.id],
+        refundedCents = refunded[expense.id] ?: 0,
     )
 
     val controls: @Composable (wide: Boolean) -> Unit = { wide ->
@@ -227,7 +246,7 @@ fun ExpensesScreen(
                     }
                 },
                 counts = mapOf(
-                    ExpenseFilter.UNCATEGORIZED to expenses.count { it.categoryId == null && !it.isIncome },
+                    ExpenseFilter.UNCATEGORIZED to expenses.count { it.isUncategorized },
                     ExpenseFilter.DUPLICATES to duplicates.size,
                 ),
                 wrap = wide,
@@ -353,10 +372,7 @@ fun ExpensesScreen(
                     bulkDelete = false
                     selected = emptySet()
                     haptics.reject()
-                    vm.deleteExpenses(toDelete)
-                    scope.launch {
-                        snackbar.showUndo(tr("${toDelete.size} movimientos eliminados", "${toDelete.size} transactions deleted")) { vm.restoreExpenses(toDelete) }
-                    }
+                    vm.deleteExpenses(toDelete, tr("${toDelete.size} movimientos eliminados", "${toDelete.size} transactions deleted"), snackbar)
                 }) { Text(tr("Borrar", "Delete"), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { QuietButton(onClick = { bulkDelete = false }) { Text(tr("Cancelar", "Cancel")) } },
@@ -408,18 +424,13 @@ fun ExpensesScreen(
                 vm.duplicateExpense(old)
                 scope.launch { snackbar.showSnackbar(tr("Gasto duplicado con fecha de hoy", "Expense duplicated with today's date")) }
             },
-            onRefund = { cents ->
-                editingId = null
-                vm.addRefund(old, cents)
-                scope.launch { snackbar.showSnackbar(tr("Devolución de ${formatCents(cents)} apuntada", "Refund of ${formatCents(cents)} logged")) }
-            },
         )
     }
 
     sharingId?.let { id ->
         expenses.firstOrNull { it.id == id }?.let { e ->
             ShareExpenseDialog(
-                totalCents = e.amountCents,
+                totalCents = e.amountCents - (refunded[e.id] ?: 0),
                 onDismiss = { sharingId = null },
                 onShare = { people ->
                     debtsVm.shareExpense(e, people)

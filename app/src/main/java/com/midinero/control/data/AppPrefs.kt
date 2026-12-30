@@ -2,6 +2,8 @@ package com.midinero.control.data
 
 import android.content.Context
 import com.midinero.control.domain.PaymentApps
+import com.midinero.control.domain.PaymentParser
+import com.midinero.control.domain.PendingBizum
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -222,6 +224,29 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         list.forEach { arr.put(JSONObject().put("app", it.app).put("title", it.title).put("text", it.text).put("time", it.time)) }
         edit { putString("unrecognized", arr.toString()) }
     }
+
+    /** Quita los avisos del último rato con ese importe: el pago del que hablaban ya se ha apuntado. */
+    fun forgetUnrecognized(amountCents: Long, at: Long) = unrecognized
+        .filter { at - it.time in 0..30 * 60_000L && PaymentParser.guessAmount("${it.title}\n${it.text}") == amountCents }
+        .forEach(::removeUnrecognized)
+
+    // ---------- Bizums recibidos ----------
+
+    /** Bizums recibidos de los que aún no se ha dicho de qué gasto son, el más reciente primero. */
+    var pendingBizums: List<PendingBizum>
+        get() = runCatching {
+            val arr = JSONArray(prefs.getString("pending_bizums", "[]"))
+            (0 until arr.length()).map { arr.getJSONObject(it) }.map { o ->
+                PendingBizum(o.getString("id"), o.getLong("cents"), o.optString("from"), o.optString("concept"), o.getLong("time"), o.optBoolean("bizum", true))
+            }
+        }.getOrDefault(emptyList())
+        set(value) = edit {
+            val arr = JSONArray()
+            value.sortedByDescending { it.time }.take(30).forEach {
+                arr.put(JSONObject().put("id", it.id).put("cents", it.amountCents).put("from", it.from).put("concept", it.concept).put("time", it.time).put("bizum", it.bizum))
+            }
+            putString("pending_bizums", arr.toString())
+        }
 
     // ---------- Retos de ahorro ----------
 

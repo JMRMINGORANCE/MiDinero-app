@@ -1,4 +1,6 @@
-• Recurring charges with an end: in Activity, each payment says how many are left.
-• With several profiles, each transaction and each detected-payment notification say which profile it's in, and you can move it from there.
-
-Since 5.0, a brand-new design, in light and dark: a mosaic of colourful tiles, with matching widgets and watch app. Your data and settings stay the same.
+• Bizums received: say which expense they're for and they're subtracted from it. If you pay for everyone's dinner, only what it cost you counts.
+• 53 payment apps in three tabs (Wallets, Neobanks and Banks), with their logos.
+• Better at reading bank notifications.
+• Recurring charges with an end: each payment says how many are left.
+• With several profiles, each transaction says which one it's in.
+• Fixed: tapping a payment's notification always opens it.

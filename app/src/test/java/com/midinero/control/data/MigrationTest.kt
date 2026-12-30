@@ -177,6 +177,26 @@ class MigrationTest {
         }
     }
 
+    /** v17: lo que ya había no es la devolución de ningún gasto concreto. */
+    @Test
+    fun migrate16To17() = runBlocking {
+        val name = "migrate-16-17.db"
+        createDatabase(name, 16).apply {
+            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome) VALUES (1, 10000, 'Zara', '', NULL, 1000, 'MANUAL', '', 0)")
+            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome) VALUES (2, -3000, 'Zara', 'Devolución', NULL, 2000, 'MANUAL', '', 0)")
+            close()
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*ALL_MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            db.openHelper.writableDatabase
+            val all = db.expenseDao().getAll()
+            assertEquals(listOf(10_000L, -3_000L), all.map { it.amountCents })
+            assertEquals(listOf(null, null), all.map { it.refundOf })
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

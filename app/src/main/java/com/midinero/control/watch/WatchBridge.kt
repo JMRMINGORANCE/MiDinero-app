@@ -157,7 +157,7 @@ object WatchBridge {
         val payment = PaymentParser.parse(notice.title, notice.body)
         if (payment == null) {
             // Como en el móvil: los avisos con importe que no se entienden se guardan para revisarlos y apuntarlos a mano
-            if (com.midinero.control.domain.PaymentApps.looksLikeMoney("${notice.title} ${notice.body}")) {
+            if (PaymentParser.worthReviewing(notice.title, notice.body)) {
                 app.prefs.addUnrecognized(com.midinero.control.data.UnrecognizedNotification("$appName ⌚", notice.title, notice.body, notice.time))
             }
             return

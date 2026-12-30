@@ -19,8 +19,8 @@ private val topicsEs = listOf(
     Topic(
         "Pagos detectados",
         "No se detectan mis pagos con el móvil" to
-            "1) En Ajustes, comprueba que la detección está «Activada». 2) En «Apps de pago» marca la app con la que pagas " +
-                "(Google Wallet viene activada; bancos y Samsung Wallet hay que marcarlos). 3) Mira «Avisos no reconocidos»: si tu " +
+            "1) En Ajustes, comprueba que la detección está «Activada». 2) En «Apps de pago», toca Pago móvil, Neobancos o Bancos y activa la app con la que pagas " +
+                "(Google Wallet ya viene activada; las demás, no). 3) Mira «Avisos no reconocidos»: si tu " +
                 "banco usa otro formato, aparecerá ahí y puedes apuntarlo a mano. 4) Algunos móviles (Xiaomi, Huawei, Oppo...) " +
                 "cierran las apps en segundo plano: quita a MiDinero de la optimización de batería y, si existe, activa el «Inicio automático».",
         "Se ha apuntado un pago dos veces" to
@@ -41,9 +41,15 @@ private val topicsEs = listOf(
                 "(se propone uno aproximado y se recuerda el último que uses). Se guarda en euros para tus límites y estadísticas, " +
                 "y en la lista verás también el importe original. Si Google Wallet avisa de un pago en dólares o libras, " +
                 "MiDinero lo convierte con ese mismo cambio.",
+        "Pago la cena de todos y luego me hacen un Bizum" to
+            "Di de qué gasto es cada Bizum y se resta de él: si pagas 100 € y te devuelven 75 €, en Restaurantes cuentan los 25 € que te ha costado a ti. " +
+                "Con la app de tu banco activada en Ajustes → Apps de pago, MiDinero lo ve y te lo pregunta con un aviso y en Inicio. " +
+                "También puedes abrir el gasto y pulsar «Me han devuelto». Y si ya lo tenías apuntado como ingreso, ábrelo y pulsa «Restar de un gasto».",
+        "Una tienda me devuelve el dinero" to
+            "Si el aviso del pago se detecta, la devolución se apunta sola. Si no, abre la compra, pulsa «Me han devuelto» y elige «La tienda»: resta de lo gastado, no cuenta como ingreso.",
         "¿Cómo apunto un gasto compartido?" to
             "Abre el gasto y pulsa «Compartir»: indica con quién (por ejemplo «Ana y Luis»). En tus gastos quedará solo tu parte " +
-                "y en Cuentas con amigos verás lo que te debe cada uno hasta que lo saldes.",
+                "y en Cuentas con amigos verás lo que te debe cada uno hasta que lo saldes. Si te lo paga por Bizum, MiDinero te ofrece saldarlo.",
     ),
     Topic(
         "Organizar tu dinero",
@@ -83,8 +89,8 @@ private val topicsEn = listOf(
     Topic(
         "Detected payments",
         "My phone payments aren't being detected" to
-            "1) In Settings, check that detection is “On”. 2) In “Payment apps”, tick the app you pay with " +
-                "(Google Wallet is on by default; banks and Samsung Wallet need to be ticked). 3) Look at “Unrecognised notifications”: if your " +
+            "1) In Settings, check that detection is “On”. 2) In “Payment apps”, tap Wallets, Neobanks or Banks and turn on the app you pay with " +
+                "(Google Wallet is already on; the rest aren't). 3) Look at “Unrecognised notifications”: if your " +
                 "bank uses a different format, it will show up there and you can log it by hand. 4) Some phones (Xiaomi, Huawei, Oppo...) " +
                 "close apps in the background: remove MiDinero from battery optimisation and, if available, turn on “Autostart”.",
         "A payment was logged twice" to
@@ -105,9 +111,15 @@ private val topicsEn = listOf(
                 "(an approximate one is suggested and the last one you use is remembered). It's saved in euros for your limits and insights, " +
                 "and the list also shows the original amount. If Google Wallet reports a payment in dollars or pounds, " +
                 "MiDinero converts it with that same rate.",
+        "I pay for everyone's dinner and then get Bizums" to
+            "Say which expense each Bizum is for and it's subtracted from it: if you pay €100 and get €75 back, Restaurants counts the €25 it cost you. " +
+                "With your bank's app turned on in Settings → Payment apps, MiDinero sees it and asks you with a notification and on Home. " +
+                "You can also open the expense and tap “I was paid back”. And if you'd already logged it as income, open it and tap “Take off an expense”.",
+        "A shop gives me my money back" to
+            "If its notification is detected, the refund is logged by itself. If not, open the purchase, tap “I was paid back” and pick “The shop”: it's subtracted from your spending, it doesn't count as income.",
         "How do I log a shared expense?" to
             "Open the expense and tap “Share”: say who with (for example “Ana and Luis”). Only your part stays in your expenses " +
-                "and Split with friends shows what each person owes you until you settle up.",
+                "and Split with friends shows what each person owes you until you settle up. If they pay you by Bizum, MiDinero offers to settle it.",
     ),
     Topic(
         "Organising your money",

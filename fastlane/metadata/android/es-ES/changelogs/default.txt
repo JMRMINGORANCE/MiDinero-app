@@ -1,4 +1,6 @@
-• Cargos fijos con fin: en Actividad, cada pago dice cuántos quedan.
-• Con varios perfiles, el detalle de cada movimiento y el aviso de cada pago detectado dicen en qué perfil está, y desde el detalle lo pasas a otro.
-
-Y desde la 5.0, diseño nuevo de arriba abajo, en claro y en oscuro: un mosaico de teselas de color, con widgets y app del reloj a juego. Tus datos y tus ajustes siguen igual.
+• Bizums recibidos: di de qué gasto son y se restan de él. Si pagas la cena de todos, cuenta solo lo que te ha costado a ti.
+• 53 apps de pago en tres pestañas (Pago móvil, Neobancos y Bancos), con su logo.
+• Lee mejor los avisos de los bancos.
+• Cargos fijos con fin: cada pago dice cuántos quedan.
+• Con varios perfiles, cada movimiento dice en cuál está.
+• Arreglado: tocar el aviso de un pago abre siempre ese gasto.

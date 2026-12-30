@@ -97,9 +97,9 @@ internal class Navigator(private val nav: NavHostController) {
     }
 }
 
-/** Todas las pantallas. [twoPane]: Inicio enseña Actividad a su lado. [onAdd] abre el editor de un gasto nuevo. */
+/** Todas las pantallas. [twoPane]: Inicio enseña Actividad a su lado. [onAdd] abre el editor de un gasto nuevo; [onOpenBizum], un Bizum recibido. */
 @Composable
-internal fun AppNavHost(nav: NavHostController, go: Navigator, vm: MainViewModel, twoPane: Boolean, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AppNavHost(nav: NavHostController, go: Navigator, vm: MainViewModel, twoPane: Boolean, onAdd: () -> Unit, onOpenBizum: (String) -> Unit, modifier: Modifier = Modifier) {
     NavHost(
         navController = nav,
         startDestination = Tab.HOME.route,
@@ -110,7 +110,7 @@ internal fun AppNavHost(nav: NavHostController, go: Navigator, vm: MainViewModel
         popEnterTransition = { fadeIn(tween(240)) },
         popExitTransition = { if (betweenTabs()) fadeOut(tween(140)) else fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { it / 6 } },
     ) {
-        tabs(go, vm, twoPane, onAdd)
+        tabs(go, vm, twoPane, onAdd, onOpenBizum)
         plan(go, vm)
         homeAndCar(go, vm)
         organize(go, vm)
@@ -118,7 +118,7 @@ internal fun AppNavHost(nav: NavHostController, go: Navigator, vm: MainViewModel
 }
 
 /** Las cuatro pestañas. */
-private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Boolean, onAdd: () -> Unit) {
+private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Boolean, onAdd: () -> Unit, onOpenBizum: (String) -> Unit) {
     composable(Tab.HOME.route) {
         AboveDock {
             Row(Modifier.fillMaxSize()) {
@@ -126,6 +126,7 @@ private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Bool
                     HomeScreen(
                         vm = vm,
                         onOpenUncategorized = { go.open("expenses?filter=uncategorized") },
+                        onOpenBizum = onOpenBizum,
                         onOpenCategory = go::category,
                         onOpenLimits = { go.open("limits") },
                         onOpenSettings = { go.open("settings") },
@@ -150,12 +151,14 @@ private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Bool
         }
     }
     composable(
-        route = "expenses?filter={filter}&edit={edit}&add={add}&cat={cat}",
+        route = "expenses?filter={filter}&edit={edit}&add={add}&cat={cat}&n={n}",
         arguments = listOf(
             navArgument("filter") { type = NavType.StringType; nullable = true; defaultValue = null },
             navArgument("edit") { type = NavType.LongType; defaultValue = -1L },
             navArgument("add") { type = NavType.BoolType; defaultValue = false },
             navArgument("cat") { type = NavType.LongType; defaultValue = -1L },
+            // Número de petición: distingue abrir lo mismo dos veces (el «+» del widget, por ejemplo)
+            navArgument("n") { type = NavType.LongType; defaultValue = 0L },
         ),
     ) { entry ->
         AboveDock {
@@ -166,6 +169,7 @@ private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Bool
                 openExpenseId = entry.arguments?.getLong("edit")?.takeIf { it > 0 },
                 openNewExpense = entry.arguments?.getBoolean("add") == true,
                 newExpenseCategory = entry.arguments?.getLong("cat")?.takeIf { it > 0 },
+                request = entry.arguments?.getLong("n") ?: 0L,
                 onOpenSearch = { go.open("search") },
             )
         }

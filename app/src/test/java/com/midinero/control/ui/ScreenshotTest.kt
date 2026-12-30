@@ -1,5 +1,10 @@
 package com.midinero.control.ui
 
+import com.midinero.control.data.DefaultCategories
+import com.midinero.control.data.Expense
+import com.midinero.control.domain.PendingBizum
+import com.midinero.control.service.AppNotifications
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -110,6 +115,7 @@ abstract class SheetTour(private val theme: String) : Screenshots() {
             listOf("96_perfil", "profiles", "Nuevo perfil", ""),
             listOf("98_mes", "settings", "Mi mes empieza", ""),
             listOf("99_ayuda", "help", "No se detectan", ""),
+            listOf("100_bancos", "settings", "Bancos", ""),
         ),
     )
 
@@ -130,6 +136,38 @@ class SheetScreenshotTest : SheetTour("claro")
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w393dp-h1300dp-night-xhdpi")
 class DarkSheetScreenshotTest : SheetTour("oscuro")
+
+/** Lo que te devuelven los amigos: los Bizums en Inicio, de qué gasto es cada uno y el gasto con lo devuelto. */
+abstract class BizumTour(private val theme: String) : Screenshots() {
+
+    @Test
+    fun bizums() {
+        start()
+        enter()
+        val repo = app.repository
+        val now = System.currentTimeMillis()
+        val dinner = runBlocking {
+            val e = Expense(amountCents = 10_000, merchant = "Pizzería Roma", categoryId = repo.categoryIdByName(DefaultCategories.RESTAURANTES), timestamp = now - 20 * 3_600_000)
+            e.copy(id = repo.addExpense(e)).also { dinner ->
+                repo.addReceivedBizum(PendingBizum("ana", 2_500, "Ana", "Cena del viernes", now - 600_000))
+                repo.addReceivedBizum(PendingBizum("luis", 2_500, "Luis Gómez", "", now - 1_200_000))
+                repo.payBack(dinner, 2_500, "Marta")
+            }
+        }
+        screen("home", "${theme}_bizum_110_inicio")
+        screen(AppNotifications.OPEN_BIZUM + "ana", "${theme}_bizum_111_de_que_gasto")
+        screen("expenses", "${theme}_bizum_112_actividad")
+        screen("expenses?edit=${dinner.id}", "${theme}_bizum_113_gasto")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h1300dp-xhdpi")
+class BizumScreenshotTest : BizumTour("claro")
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h1300dp-night-xhdpi")
+class DarkBizumScreenshotTest : BizumTour("oscuro")
 
 /** Pantallas anchas: plegable abierto, tablet y móvil en horizontal. */
 @RunWith(RobolectricTestRunner::class)

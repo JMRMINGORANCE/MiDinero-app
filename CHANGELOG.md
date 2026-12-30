@@ -2,8 +2,13 @@
 
 ## 5.1
 
+- **Bizums recibidos**: cuando te hacen un Bizum, MiDinero te pregunta de qué gasto es (con un aviso y en Inicio) y lo resta de él. Pagas 100 € de cena, te devuelven 75 € y en Restaurantes cuentan 25 €, en el mes de la cena. Propone primero los gastos más probables. Si esa persona te debía dinero en Cuentas con amigos, te ofrece saldarlo; y si es un regalo, se apunta como ingreso.
+- **Me han devuelto**: al abrir un gasto se ve quién te ha devuelto algo y lo que te ha costado al final. Desde ahí apuntas la parte de un amigo o la devolución de una tienda. Un ingreso que ya tenías apuntado se puede «Restar de un gasto». Si borras el gasto, se va con lo devuelto, y «Deshacer» lo trae todo.
+- **Apps de pago en tres pestañas**: Pago móvil, Neobancos y Bancos. Cada una despliega sus apps con su logo y su interruptor, y las que tienes en el móvil salen primero. Son 53, con 35 nuevas: imagin, Unicaja, Ibercaja, Kutxabank, ABANCA, Cajamar, Trade Republic, MyInvestor, B100, Bizum Pay…
+- **Entiende mejor a los bancos**: reconoce más formas de escribir un pago («Compra en… por…», «Recibo de…») y ya no apunta como gasto una compra sin autorizar, un préstamo que te ofrecen, un traspaso o dinero que te piden. Los avisos con un código no se guardan.
 - **Cuántos pagos quedan**: en Actividad, cada pago de un cargo fijo con fin dice cuántos quedan después de él («Fijo · quedan 5 pagos») y el último lo avisa («Fijo · último pago»). También se ve al abrirlo.
 - **En qué perfil está**: con varios perfiles, al abrir un movimiento se ve su perfil debajo de la fecha, y al tocarlo lo pasas a otro. El aviso de cada pago detectado también dice en qué perfil se ha apuntado.
+- **Arreglado**: tocar el aviso de un pago, el «+» del widget o un acceso directo no hacía nada si la app ya estaba abierta en Actividad. Con la letra muy grande, los nombres y la hora ya no se cortan.
 
 ## 5.0
 

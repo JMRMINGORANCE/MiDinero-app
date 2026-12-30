@@ -19,6 +19,8 @@ import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.Trip
 import com.midinero.control.data.RecurringExpense
+import com.midinero.control.domain.PendingBizum
+import com.midinero.control.domain.PersonBalance
 import com.midinero.control.domain.formatCents
 import com.midinero.control.ui.MainActivity
 
@@ -28,18 +30,28 @@ object AppNotifications {
     private const val CHANNEL_RECURRING = "recurring_charges"
     private const val CHANNEL_SUMMARY = "weekly_summary"
     private const val CHANNEL_REMINDERS = "due_reminders"
+    private const val CHANNEL_BIZUM = "received_bizums"
     const val TAG_PAYMENT = "payment"
     private const val TAG_RECURRING = "recurring"
     private const val TAG_BUDGET = "budget"
+    private const val TAG_BIZUM = "bizum"
 
     /** Ruta a abrir al tocar un aviso o un acceso directo ("home", "expenses?edit=12"...). */
     const val EXTRA_OPEN = "open_screen"
+
+    /** Delante del id de un Bizum recibido, en vez de una ruta: se abre la hoja para decir de qué gasto es. */
+    const val OPEN_BIZUM = "bizum:"
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_DETECTED, tr("Gastos detectados", "Detected expenses"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = tr("Aviso cuando MiDinero registra un pago detectado", "Notification when MiDinero logs a detected payment")
+            }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_BIZUM, tr("Bizums recibidos", "Bizums received"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Te pregunta de qué gasto es el dinero que te devuelve un amigo", "Asks which expense the money a friend pays you back is for")
             }
         )
         manager.createNotificationChannel(
@@ -120,6 +132,37 @@ object AppNotifications {
             actions = actions,
         )
     }
+
+    /** Te han hecho un Bizum: ¿de qué gasto es? Los más probables van en botones; si te debía dinero, el botón lo salda. */
+    fun bizumReceived(context: Context, bizum: PendingBizum, debtor: PersonBalance?, candidates: List<Expense>) {
+        fun action(label: String, what: String, expenseId: Long? = null): NotificationCompat.Action {
+            val intent = Intent(context, BizumActionReceiver::class.java).setAction(what).putExtra(BizumActionReceiver.EXTRA_BIZUM_ID, bizum.id)
+            if (expenseId != null) intent.putExtra(BizumActionReceiver.EXTRA_EXPENSE_ID, expenseId)
+            return NotificationCompat.Action(
+                0, label,
+                PendingIntent.getBroadcast(context, "$what${bizum.id}$expenseId".hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
+        }
+        val about = if (bizum.concept.isBlank()) "" else "«${bizum.concept}» · "
+        val profile = Profiles.currentAmongSeveral(context)
+        notify(
+            context,
+            tag = TAG_BIZUM,
+            id = bizum.id.hashCode(),
+            channel = CHANNEL_BIZUM,
+            title = "${bizum.title()}: ${formatCents(bizum.amountCents)}" + if (profile == null) "" else tr(" en ${profile.emoji} ${profile.name}", " in ${profile.emoji} ${profile.name}"),
+            text = about + if (debtor != null) tr("Te debía ${formatCents(debtor.balanceCents)}", "They owed you ${formatCents(debtor.balanceCents)}")
+            else tr("¿De qué gasto es? Se restará de él", "Which expense is it for? It will be subtracted from it"),
+            open = OPEN_BIZUM + bizum.id,
+            actions = if (debtor != null) listOf(
+                action(if (debtor.balanceCents == bizum.amountCents) tr("Saldar", "Settle up") else tr("Restar de su deuda", "Take off their debt"), BizumActionReceiver.ACTION_SETTLE),
+            )
+            else candidates.map { action("${it.merchant.take(18)} · ${formatCents(it.amountCents)}", BizumActionReceiver.ACTION_ASSIGN, it.id) } +
+                action(tr("Es un ingreso", "It's income"), BizumActionReceiver.ACTION_INCOME),
+        )
+    }
+
+    fun cancelBizum(context: Context, bizumId: String) = NotificationManagerCompat.from(context).cancel(TAG_BIZUM, bizumId.hashCode())
 
     fun cancelPayment(context: Context, expenseId: Long) {
         NotificationManagerCompat.from(context).cancel(TAG_PAYMENT, (expenseId % Int.MAX_VALUE).toInt())

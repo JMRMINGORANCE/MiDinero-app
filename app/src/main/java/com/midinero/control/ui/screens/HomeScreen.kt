@@ -1,6 +1,7 @@
 package com.midinero.control.ui.screens
 
 import android.content.Intent
+import android.provider.Settings as AndroidSettings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,14 +47,14 @@ import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.ui.DebtsViewModel
 import com.midinero.control.ui.GoalsViewModel
 import com.midinero.control.ui.MainViewModel
+import com.midinero.control.ui.PaidBackViewModel
 import com.midinero.control.ui.ReportImage
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.BudgetColors
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import android.provider.Settings as AndroidSettings
 
 /**
  * Inicio: el total del mes, cómo va el presupuesto y en qué se ha ido (el mosaico); después, apuntar, los avisos que
@@ -78,8 +79,10 @@ fun HomeScreen(
     onOpenMovements: () -> Unit = {},
     onOpenExpense: (Long) -> Unit = {},
     onOpenChallenges: () -> Unit = {},
+    onOpenBizum: (String) -> Unit = {},
     goalsVm: GoalsViewModel = viewModel(),
     debtsVm: DebtsViewModel = viewModel(),
+    paidBackVm: PaidBackViewModel = viewModel(),
 ) {
     val month by vm.month.collectAsStateWithLifecycle()
     // Como valor y no como estado («by»): la cuadrícula relee los estados al medirse y mezclaría lo de antes con lo de ahora
@@ -99,6 +102,7 @@ fun HomeScreen(
     val goals by goalsVm.goals.collectAsStateWithLifecycle()
     val tips by vm.tips.collectAsStateWithLifecycle()
     val debts by debtsVm.debts.collectAsStateWithLifecycle()
+    val pendingBizums by paidBackVm.pending.collectAsStateWithLifecycle()
     val debtBalances = remember(debts) { Split.balances(debts) }
     val prefsVersion by vm.prefs.changes.collectAsStateWithLifecycle()
     val rollover by vm.rollover.collectAsStateWithLifecycle()
@@ -119,7 +123,7 @@ fun HomeScreen(
 
     val totalByCategory = remember(totals) { totals.associate { it.categoryId to it.totalCents } }
     val monthTotal = remember(totals) { totals.sumOf { it.totalCents } }
-    val uncategorized = remember(expenses) { expenses.count { it.categoryId == null && !it.isIncome } }
+    val uncategorized = remember(expenses) { expenses.count { it.isUncategorized } }
     // Vibra si, con la app abierta, una categoría pasa de su límite (por ejemplo, al apuntar un gasto)
     val haptics = rememberHaptics()
     val overLimit = remember(categories, totalByCategory, rollover) {
@@ -174,7 +178,7 @@ fun HomeScreen(
                         month = month,
                         total = monthTotal,
                         stats = stats,
-                        count = expenses.count { !it.isIncome },
+                        count = expenses.count { !it.isIncome && !it.isRefund },
                         budget = monthlyBudget,
                         onPrevious = vm::previousMonth,
                         onNext = vm::nextMonth,
@@ -190,6 +194,8 @@ fun HomeScreen(
                     }
                 }
             }
+
+            if (pendingBizums.isNotEmpty()) item(key = "bizums") { PendingBizums(pendingBizums, onOpenBizum) }
 
             if (expenses.isEmpty() && recurring.isEmpty()) {
                 item(key = "start") {

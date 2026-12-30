@@ -72,6 +72,7 @@ import com.midinero.control.service.AppNotifications
 import com.midinero.control.service.CrashLog
 import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.ui.screens.AppDialog
+import com.midinero.control.ui.screens.BizumSheet
 import com.midinero.control.ui.screens.ExpenseEditorDialog
 import com.midinero.control.ui.screens.LocalBottomInset
 import com.midinero.control.ui.screens.LocalTabReselect
@@ -284,6 +285,7 @@ private fun MiDineroRoot(openRequest: String?, onOpenHandled: () -> Unit) {
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route?.substringBefore("?")
     var adding by rememberSaveable { mutableStateOf(false) }
+    var bizumId by rememberSaveable { mutableStateOf<String?>(null) }
     val reselect = remember { MutableSharedFlow<String>(extraBufferCapacity = 1) }
     // Lo del editor del «+» se escucha siempre, para que se abra ya con todo
     val month by vm.month.collectAsStateWithLifecycle()
@@ -299,10 +301,14 @@ private fun MiDineroRoot(openRequest: String?, onOpenHandled: () -> Unit) {
 
     LaunchedEffect(openRequest) {
         if (openRequest == null) return@LaunchedEffect
+        // Lo que se abre va delante de una hoja que ya estuviera abierta
+        bizumId = null
         if (openRequest.startsWith("expenses?")) {
             // Un aviso de un gasto nuevo: se muestra el mes actual.
             vm.goToCurrentMonth()
-            go.open(openRequest)
+            go.open("$openRequest&n=${System.currentTimeMillis()}")
+        } else if (openRequest.startsWith(AppNotifications.OPEN_BIZUM)) {
+            bizumId = openRequest.removePrefix(AppNotifications.OPEN_BIZUM)
         } else go.go(openRequest)
         onOpenHandled()
     }
@@ -343,7 +349,7 @@ private fun MiDineroRoot(openRequest: String?, onOpenHandled: () -> Unit) {
                     ) {
                         // El contenido no se estira más de 840 dp para que se lea bien en pantallas grandes.
                         val max = if (twoPane && currentRoute == Tab.HOME.route) 1500.dp else 840.dp
-                        AppNavHost(nav, go, vm, twoPane, onAdd = { adding = true }, Modifier.widthIn(max = max).fillMaxSize())
+                        AppNavHost(nav, go, vm, twoPane, onAdd = { adding = true }, onOpenBizum = { bizumId = it }, Modifier.widthIn(max = max).fillMaxSize())
                     }
                     // La lista se funde con la barra de estado en lugar de cortarse en seco
                     Box(
@@ -372,6 +378,11 @@ private fun MiDineroRoot(openRequest: String?, onOpenHandled: () -> Unit) {
                 }
             }
         }
+    }
+    // Un Bizum recibido, desde su aviso o desde Inicio; si ya se resolvió (con un botón del aviso), no hay nada que abrir
+    bizumId?.let { id ->
+        val bizum = remember(id) { vm.prefs.pendingBizums.firstOrNull { it.id == id } }
+        if (bizum == null) LaunchedEffect(id) { bizumId = null } else BizumSheet(bizum, snackbar, onDismiss = { bizumId = null })
     }
     if (adding) {
         ExpenseEditorDialog(

@@ -16,6 +16,7 @@ import com.midinero.control.ui.theme.NoCategory
 import com.midinero.control.ui.theme.parseHexColor
 import com.midinero.control.domain.currentPeriod
 import android.app.Application
+import androidx.compose.material3.SnackbarHostState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.midinero.control.MiDineroApp
@@ -483,17 +484,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun deleteExpense(expense: Expense) {
-        viewModelScope.launch { repo.deleteExpense(expense) }
-    }
-
     /** Pasa el movimiento a otro perfil; [onDone] recibe el perfil, o null si falló. */
     fun moveToProfile(expense: Expense, target: com.midinero.control.data.Profile, onDone: (Boolean) -> Unit) {
         viewModelScope.launch { onDone(runCatching { repo.moveToProfile(expense, target) }.isSuccess) }
-    }
-
-    fun restoreExpense(expense: Expense) {
-        viewModelScope.launch { repo.restoreExpense(expense) }
     }
 
     /** Datos para la imagen del resumen del mes visto. */
@@ -538,13 +531,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Selección múltiple: borra varios movimientos de una vez. */
-    fun deleteExpenses(list: List<Expense>) {
-        viewModelScope.launch { list.forEach { repo.deleteExpense(it) } }
-    }
+    fun deleteExpense(expense: Expense) = deleteExpenses(listOf(expense))
 
-    fun restoreExpenses(list: List<Expense>) {
-        viewModelScope.launch { list.forEach { repo.restoreExpense(it) } }
+    /**
+     * Borra movimientos y, con cada gasto, lo que te devolvieron de él. Con [snackbar] lo dice ([message]) y deja deshacerlo:
+     * vuelve todo lo que se borró.
+     */
+    fun deleteExpenses(list: List<Expense>, message: String = "", snackbar: SnackbarHostState? = null) {
+        viewModelScope.launch {
+            val deleted = list.flatMap { repo.deleteExpense(it) }.distinctBy { it.id }
+            snackbar?.showUndo(message) { viewModelScope.launch { deleted.forEach { repo.restoreExpense(it) } } }
+        }
     }
 
     /** Selección múltiple: pone la misma categoría a varios movimientos. */
@@ -558,14 +555,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Copia un gasto con fecha de ahora (útil para gastos que se repiten a mano). */
-    fun addRefund(original: Expense, cents: Long) {
-        viewModelScope.launch { repo.addRefund(original, cents) }
-    }
-
     fun duplicateExpense(expense: Expense) {
         viewModelScope.launch {
             repo.addExpense(
-                expense.copy(id = 0, timestamp = System.currentTimeMillis(), source = ExpenseSource.MANUAL, rawText = "", receipt = null)
+                expense.copy(id = 0, timestamp = System.currentTimeMillis(), source = ExpenseSource.MANUAL, rawText = "", receipt = null, refundOf = null, paidBackAt = null)
             )
         }
     }
@@ -585,7 +578,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Borra [category]; con [moveTo], lo que la usaba pasa a esa otra categoría. */
-    fun deleteCategory(category: Category, moveTo: Long? = null, snackbar: androidx.compose.material3.SnackbarHostState? = null) {
+    fun deleteCategory(category: Category, moveTo: Long? = null, snackbar: SnackbarHostState? = null) {
         // En el ámbito del ViewModel: el aviso con «Deshacer» sigue aunque se cierre la pantalla de la categoría
         viewModelScope.launch {
             val deleted = repo.deleteCategory(category, moveTo)
