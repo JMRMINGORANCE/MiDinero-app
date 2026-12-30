@@ -102,8 +102,17 @@ object PaymentParser {
         RegexOption.IGNORE_CASE,
     )
 
-    /** Mensajes con un código para autorizar algo: ni se apuntan ni se guardan. */
-    private val withCode = Regex("""\b(?:c[oó]digo|clave|otp|code)\b[^\n]{0,25}\b\d{4,8}\b|\b\d{4,8}\b[^\n]{0,15}\b(?:es\s+tu\s+(?:c[oó]digo|clave)|is\s+your\s+code)\b""", RegexOption.IGNORE_CASE)
+    /**
+     * Mensajes con un código para autorizar algo: ni se apuntan ni se guardan. No lo es el «código de autorización 123456» (o de
+     * operación) que algunos bancos ponen en las compras ya hechas.
+     */
+    private val withCode = run {
+        val code = """(?:c[oó]digo|clave|code|otp|pin)\b(?!\s+(?:de\s+)?(?:autorizaci|operaci|referencia|comercio|postal|authori[sz]ation))"""
+        Regex(
+            """\b(?:tu|your)\s+$code[^\n.]{0,30}\b\d{4,8}\b|\b$code[^\n.]{0,15}\b\d{4,8}\b\s+(?:para|to|for)\b|\b\d{4,8}\b\s+(?:es\s+tu|is\s+your)\s+$code""",
+            RegexOption.IGNORE_CASE,
+        )
+    }
 
     /** Mover dinero tuyo, intereses e inversiones: no son un gasto salvo que el aviso hable también de un pago. */
     private val ownMoney = Regex(
@@ -114,9 +123,13 @@ object PaymentParser {
 
     /** Publicidad del banco, con la misma salvedad. */
     private val ads = Regex(
-        """\b(?:preconcedid|pre-?aprobad|pre-?approved|sorteo|cup[oó]n)|\bde\s+descuento\b|\bhasta\s+(?:$NUM)\s?(?:€|EUR)|\bup\s+to\s+[€$£]\s?\d""",
+        """\b(?:preconcedid|pre-?aprobad|pre-?approved|sorteo)|\b(?:tienes|disfruta|aprovecha|ll[eé]vate|te\s+regalamos)\b[^.\n]{0,40}\bde\s+(?:descuento|regalo)\b|""" +
+            """\bhasta\s+(?:$NUM)\s?(?:€|EUR)|\bup\s+to\s+[€$£]\s?\d""",
         RegexOption.IGNORE_CASE,
     )
+
+    /** De [ownMoney] y [ads] se mira solo el texto: el título de Google Wallet es el comercio, y puede llamarse «La Hucha». */
+    private fun hasWords(words: Regex, title: String, body: String): Boolean = words.containsMatchIn(body.ifBlank { title })
 
     /** Lo que solo se dice de un pago hecho: «Has pagado…», «Compra de…». */
     private val paidWords = Regex(
@@ -144,7 +157,7 @@ object PaymentParser {
      */
     fun worthReviewing(title: String?, text: String?): Boolean {
         val all = "${title.orEmpty()}\n${text.orEmpty()}"
-        return PaymentApps.looksLikeMoney(all) && !withCode.containsMatchIn(all) && !(ads.containsMatchIn(all) && !paidWords.containsMatchIn(all))
+        return PaymentApps.looksLikeMoney(all) && !withCode.containsMatchIn(all) && !(hasWords(ads, title.orEmpty(), text.orEmpty()) && !paidWords.containsMatchIn(all))
     }
 
     /** ¿El texto (de un aviso o de una fila del banco) es una devolución que sí se ha hecho? */
@@ -169,9 +182,15 @@ object PaymentParser {
     /** Palabras de banco: si un texto solo tiene de estas («Cargo en cuenta», «Compra con tarjeta 1234»), no es un comercio. */
     private val bankWords = Regex(
         """(?i)(?:nuev[oa]|pago|pagado|compra|cargo|cargado|recibo|adeudo|movimientos?|operaci[oó]n|transacci[oó]n|aviso|alerta|notificaci[oó]n|domiciliaci[oó]n|transferencia|bizum|""" +
-            """tarjeta|cuenta|saldo|importe|total|fecha|hora|ref|comercio|establecimiento|internet|cr[eé]dito|d[eé]bito|visa|mastercard|contactless|m[oó]vil|online|banco|has|he|se|ha|hemos|""" +
+            """tarjeta|cuenta|saldo|disponible|importe|total|fecha|hora|ref|plazos|comercio|establecimiento|internet|cr[eé]dito|d[eé]bito|visa|mastercard|contactless|m[oó]vil|online|banco|has|he|se|ha|hemos|""" +
             """realizad[oa]|efectuad[oa]|aceptad[oa]|aprobad[oa]|autorizad[oa]|confirmad[oa]|enviad[oa]|hecho|listo|en|con|de|del|a|al|por|tu|su|la|el|un|una|card|payment|purchase|account|new|with|your|[\W\d]+)""",
     )
+
+    /** ¿Parece el nombre de un comercio («BURGER KING», «El Corte Inglés») y no una frase («Consulta tu app»)? */
+    private fun looksLikeName(text: String): Boolean =
+        ':' !in text && text.split(Regex("""\s+""")).all { w -> w.lowercase(SPANISH) in nameParticles || w.firstOrNull { it.isLetterOrDigit() }?.isLowerCase() != true }
+
+    private val nameParticles = setOf("de", "del", "la", "las", "el", "los", "y", "e", "a", "en", "of", "the", "and", "&")
 
     private fun onlyBankWords(text: String): Boolean = text.split(Regex("""\s+""")).filter { it.isNotEmpty() }.all { bankWords.matches(it.trim('.', ',', ':', ';', '!', '¡')) }
 
@@ -211,7 +230,7 @@ object PaymentParser {
         if (refund) {
             if (refundIgnoreWords.containsMatchIn(all)) return null
         } else if (ignoreWords.containsMatchIn(all) || notYet.containsMatchIn(all) || withCode.containsMatchIn(all)) return null
-        else if ((ownMoney.containsMatchIn(all) || ads.containsMatchIn(all)) && !paidWords.containsMatchIn(all)) return null
+        else if ((hasWords(ownMoney, t, body) || hasWords(ads, t, body)) && !paidWords.containsMatchIn(all)) return null
 
         val amountMatch = amountAfter.find(body) ?: amountBefore.find(body)
             ?: amountAfter.find(t) ?: amountBefore.find(t) ?: return parseForeign(t, body)
@@ -266,7 +285,7 @@ object PaymentParser {
                 beforeAmount(body)?.let { labelBeforeAmount.find(it) },
                 (amountAfter.find(body) ?: amountBefore.find(body))?.let { merchantRightAfter.find(body.substring(it.range.last + 1)) },
             )
-            around.firstNotNullOfOrNull { m -> clean(m.groupValues[1])?.takeUnless { onlyBankWords(it) || paidWords.containsMatchIn(it) } }?.let { return it }
+            around.firstNotNullOfOrNull { m -> clean(m.groupValues[1])?.takeIf { looksLikeName(it) && !onlyBankWords(it) && !paidWords.containsMatchIn(it) } }?.let { return it }
         }
         // 5) Primera línea del texto que no sea el importe ni la tarjeta
         body.lines().map { it.trim() }.firstOrNull { line ->
