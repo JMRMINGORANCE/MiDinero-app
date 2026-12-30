@@ -120,6 +120,7 @@ abstract class SheetTour(private val theme: String) : Screenshots() {
             listOf("102_repostaje", "panel/FUEL", "Repsol", ""),
             listOf("103_nomina", "expenses", "Nómina", ""),
             listOf("104_inicio_a_tu_gusto", "settings", "Inicio a tu gusto", ""),
+            listOf("105_ensenar", "settings", "Enseñar", ""),
         ),
     )
 

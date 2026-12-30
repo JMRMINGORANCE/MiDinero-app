@@ -1,7 +1,7 @@
 MiDinero logs your spending with almost no effort and helps you stay within budget every month. Your data stays on your phone: no account and no ads.
 
 <b>Log without effort</b>
-• Detects the payments you make with your phone (Google Wallet / Google Pay and, if you like, Samsung Wallet, PayPal and over 40 banks and neobanks in Spain).
+• Detects the payments you make with your phone (Google Wallet / Google Pay and, if you like, Samsung Wallet, PayPal and over 40 banks and neobanks in Spain). Can't find yours? Add it and teach MiDinero to read its notifications.
 • Sorts them by merchant and learns when you correct it.
 • Assign the category right from the payment notification, without opening the app.
 • Add expenses and income by hand with autocomplete, or type “12.50 coffee yesterday” and you're done.
@@ -20,19 +20,19 @@ MiDinero logs your spending with almost no effort and helps you stay within budg
 • Your month can start on payday.
 
 <b>See where it goes</b>
-• Comparison with last month, month-end forecast and 6-month trend.
+• What you spend above or below your usual, month-end forecast and 6-month trend.
 • Breakdown by category, day of the week and top merchants.
-• Income, savings and a weekly summary.
+• Income, savings, a weekly summary and a month closing with what you have left.
 
 <b>As a couple</b>
 • Share a profile: what one of you logs shows up for the other, with their name.
 • Join by scanning a QR code, with no accounts or passwords.
-• See how much each of you has spent this month. Your other profiles stay yours alone.
+• See how much each of you has spent and, if you want, who owes whom. Your other profiles stay yours alone.
 
 <b>Trips, friends and goals</b>
 • Trips and events with their own budget: what you pay on those days is logged there automatically.
 • Expenses in dollars, pounds and other currencies converted to euros.
-• Share an expense with friends and keep track of who owes you.
+• Split an expense with friends, keep track of who owes you and ask for it with a ready-made message.
 • Got paid back by Bizum? It comes off the expense you paid, so only your part counts.
 • Savings goals with how much to put aside each month.
 

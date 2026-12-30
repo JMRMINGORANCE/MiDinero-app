@@ -135,4 +135,11 @@ class BankNoticesTest {
         assertEquals("Ingenio Bar", PaymentParser.parse("Ingenio Bar", "12,50 € con Visa ••1234")?.merchant)
         assertEquals("si no dice nada más, al menos el banco", "Bankinter", PaymentParser.parse("Bankinter", "Cargo de 12,50 € en tu cuenta")?.merchant)
     }
+
+    @Test
+    fun aFavorDeNoEsParteDelNombre() {
+        val p = PaymentParser.parse("ABANCA", "Pago de 45,20 € a favor de IBERDROLA CLIENTES")!!
+        assertEquals("IBERDROLA CLIENTES" to 4_520L, p.merchant to p.amountCents)
+        assertEquals("LA FAVORITA", PaymentParser.parse("ABANCA", "Pago de 3,00 € en LA FAVORITA")!!.merchant)
+    }
 }

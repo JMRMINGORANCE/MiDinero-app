@@ -26,6 +26,7 @@ import com.midinero.control.domain.monthName
 import com.midinero.control.domain.parseUserAmount
 import com.midinero.control.domain.rangeLabel
 import com.midinero.control.domain.roundMoney
+import com.midinero.control.domain.shortMoney
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.ClosingViewModel
 import com.midinero.control.ui.GoalWithProgress
@@ -143,7 +144,8 @@ private fun Leftover(
         goals.forEach { g ->
             ListTile(
                 title = g.goal.name,
-                detail = tr("${formatCents(g.progress.savedCents)} de ${formatCents(g.progress.targetCents)}", "${formatCents(g.progress.savedCents)} of ${formatCents(g.progress.targetCents)}"),
+                detail = tr("${shortMoney(g.progress.savedCents)} de ${shortMoney(g.progress.targetCents)}", "${shortMoney(g.progress.savedCents)} of ${shortMoney(g.progress.targetCents)}"),
+                detailLines = 2,
                 trailing = {
                     TonalButton(onClick = { cents?.let { onSave(g, it) } }, enabled = cents != null) {
                         Text(if (cents != null) tr("Apartar ${roundMoney(cents)}", "Put ${roundMoney(cents)} in") else tr("Apartar", "Put in"))

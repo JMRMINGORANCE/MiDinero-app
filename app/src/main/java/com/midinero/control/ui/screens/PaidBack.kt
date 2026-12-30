@@ -86,6 +86,7 @@ internal fun BizumSheet(bizum: PendingBizum, snackbar: SnackbarHostState, onDism
                         title = if (rest == 0L) tr("Saldar lo que te debía ${d.person}", "Settle what ${d.person} owed you")
                         else tr("Restarlo de lo que te debe ${d.person}", "Take it off what ${d.person} owes you"),
                         detail = when {
+                            rest == 0L && d.sharedId != null -> tr("Te debía ${formatCents(d.balanceCents)} en las cuentas de este perfil", "Owed you ${formatCents(d.balanceCents)} in this profile's accounts")
                             rest == 0L -> tr("Te debía ${formatCents(d.balanceCents)} en Cuentas con amigos", "Owed you ${formatCents(d.balanceCents)} in Split with friends")
                             rest > 0 -> tr("Te debe ${formatCents(d.balanceCents)}: le quedarán ${formatCents(rest)}", "Owes you ${formatCents(d.balanceCents)}: ${formatCents(rest)} will be left")
                             else -> tr("Te debía ${formatCents(d.balanceCents)}: ahora le deberás ${formatCents(-rest)}", "Owed you ${formatCents(d.balanceCents)}: now you'll owe ${formatCents(-rest)}")

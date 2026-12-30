@@ -1,5 +1,18 @@
 # Cambios
 
+## 5.3
+
+- **Enséñale los avisos de tu banco**: si MiDinero no entiende un aviso, en Ajustes pulsas «Enseñar», tocas el importe y el comercio, y los siguientes se apuntan solos. También se puede añadir cualquier app que no esté en la lista de apps de pago, y corregir desde un gasto el comercio que se haya leído mal.
+- **Quién debe a quién en un perfil compartido**: si queréis, se activa en el propio perfil. A medias o por porcentajes, con quién ha pagado cada gasto y para quién es, lo que se debe en Inicio y «Saldar» cuando os ponéis en paz. Apagado hasta que alguien lo enciende.
+- **La ficha de cada movimiento**: al tocar un gasto se ve de un vistazo, su categoría se cambia ahí mismo y lo demás está en «Editar» o en los botones de abajo.
+- **Cierre de mes**: los primeros días, cómo acabó el mes anterior y lo que te ha sobrado, para pasarlo a una meta con un toque.
+- **Inicio a tu gusto**: elige qué se ve y en qué orden.
+- **Una sola media, y en euros**: Análisis, las categorías, los consejos y los límites sugeridos dicen lo mismo («170 € más de lo normal»), y la previsión del mes ya no se dispara por una compra grande de los primeros días.
+- **Te avisa si la detección se para**: si pierde el permiso, si Android deja de pasarle avisos o si llevas más tiempo de lo normal en ti sin un pago detectado.
+- **Pedir lo que te deben**: en Cuentas con amigos, un mensaje ya escrito para mandarlo por WhatsApp o por donde quieras.
+- **«Más», más corto**: Casa y coche enseña solo lo que usas, y el ranking de comercios se llama ahora «Dónde gastas más».
+- **Arreglado**: dos categorías con el mismo nombre creadas a la vez en dos móviles podían quedar distintas en cada uno; y tocar un aviso no siempre abría su pantalla.
+
 ## 5.2
 
 - **Compartir un perfil con tu pareja**: lo que apunta uno, a mano o al pagar con el móvil, le aparece al otro en su MiDinero y con su nombre. En Más → «Compartir en pareja» eliges un perfil, nuevo o de los que ya tienes, y la otra persona entra escaneando un código QR. Sin cuentas ni contraseñas, y hasta 6 móviles.

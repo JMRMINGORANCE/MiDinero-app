@@ -18,11 +18,13 @@ import com.midinero.control.data.Account
 import com.midinero.control.data.CustomRule
 import com.midinero.control.data.Debt
 import com.midinero.control.data.DefaultCategories
+import com.midinero.control.data.Detection
 import com.midinero.control.data.Expense
 import com.midinero.control.data.Features
 import com.midinero.control.data.Policy
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.RecurringExpense
+import com.midinero.control.data.UnrecognizedNotification
 import com.midinero.control.data.Vehicle
 import com.midinero.control.domain.Challenge
 import com.midinero.control.domain.ChallengeType
@@ -206,5 +208,11 @@ abstract class Screenshots {
         val shoes = Expense(amountCents = 8_990, merchant = "Zalando", categoryId = repo.categoryIdByName(DefaultCategories.COMPRAS), timestamp = millis(today.minusDays(3)), note = "Zapatillas #ropa")
         repo.addRefund(shoes.copy(id = repo.addExpense(shoes)), 3_000)
         repo.addExpense(Expense(amountCents = 1_850, merchant = "SumUp *Kiosko 24", timestamp = millis(today.minusDays(1), 18)))
+        // Un banco que no está en la lista y un aviso suyo por enseñar
+        Detection.addApp(app, "com.banco.pueblo", "Banco del Pueblo")
+        app.prefs.setPaymentAppEnabled("com.banco.pueblo", true)
+        app.prefs.addUnrecognized(
+            UnrecognizedNotification("Banco del Pueblo", "Movimiento en tu tarjeta", "Tarjeta *1234: anotados 12,50 EUR a favor de CAFÉ DEL MAR con fecha 12/05. Disponible 1.234,56 EUR", System.currentTimeMillis() - 3_600_000, "com.banco.pueblo"),
+        )
     }
 }

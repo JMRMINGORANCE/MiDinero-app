@@ -373,7 +373,7 @@ internal fun PrivacySection() {
         listOf(
             tr("MiDinero no pide cuenta y tus datos están en este móvil (y un resumen en tu reloj, si usas su app).", "MiDinero needs no account and your data is on this phone (and a summary on your watch, if you use its app)."),
             tr("Solo usa Internet si compartes un perfil, y entonces va cifrado: solo se puede leer en los móviles que lo comparten.", "It only uses the Internet if you share a profile, and then it's encrypted: only the phones sharing it can read it."),
-            tr("Solo lee notificaciones de las apps de pago que marques, y de ellas solo guarda importe, comercio y hora.", "It only reads notifications from the payment apps you tick, and only saves the amount, merchant and time."),
+            tr("Solo lee notificaciones de las apps de pago que marques, y de cada pago guarda el importe, el comercio, la hora y el texto del aviso.", "It only reads notifications from the payment apps you tick, and for each payment it saves the amount, merchant, time and the notification's text."),
             tr("Sin anuncios ni analítica. Las copias de seguridad las guardas tú donde quieras.", "No ads or analytics. You keep backups wherever you like."),
         ).forEach { PlainTile { Text(it, style = MaterialTheme.typography.bodySmall) } }
         ActionRow(tr("Política de privacidad completa", "Full privacy policy"), icon = AppIcons.ArrowUpRight) {

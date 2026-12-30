@@ -21,13 +21,16 @@ private val topicsEs = listOf(
         "No se detectan mis pagos con el móvil" to
             "1) En Ajustes, comprueba que la detección está «Activada». 2) En «Apps de pago», toca Pago móvil, Neobancos o Bancos y activa la app con la que pagas " +
                 "(Google Wallet ya viene activada; las demás, no). 3) Mira «Avisos no reconocidos»: si tu " +
-                "banco usa otro formato, aparecerá ahí y puedes apuntarlo a mano. 4) Algunos móviles (Xiaomi, Huawei, Oppo...) " +
+                "banco usa otro formato, aparecerá ahí y puedes enseñarle a leerlo. 4) Algunos móviles (Xiaomi, Huawei, Oppo...) " +
                 "cierran las apps en segundo plano: quita a MiDinero de la optimización de batería y, si existe, activa el «Inicio automático».",
+        "Mi banco no está en la lista, o no entiende sus avisos" to
+            "En Ajustes → Apps de pago, toca «¿No está la tuya? Añádela» y elígela. Cuando pagues, si MiDinero no sabe leer el aviso saldrá en «Avisos no reconocidos»: pulsa «Enseñar», " +
+                "toca el importe y el nombre del comercio, y los siguientes se apuntarán solos. Si alguno se apuntó con el comercio equivocado, abre ese gasto y pulsa «¿Ha leído mal el comercio? Enséñale».",
         "Se ha apuntado un pago dos veces" to
             "MiDinero descarta los avisos repetidos de un mismo pago, pero si pasa, desliza el movimiento a la izquierda para borrarlo. " +
                 "Si te ocurre a menudo con una app, desactívala en «Apps de pago» y deja solo Google Wallet.",
         "La categoría no es la correcta" to
-            "Cámbiala al editar el gasto y deja marcado «Usar siempre esta categoría»: MiDinero lo recordará. Para casos más " +
+            "Toca el gasto, pulsa «Cambiar» junto a la categoría y deja marcado «Usar siempre esta categoría»: MiDinero lo recordará. Para casos más " +
                 "complejos crea una regla en Más → Tus reglas (por ejemplo, «contiene amzn → Compras»).",
     ),
     Topic(
@@ -48,8 +51,8 @@ private val topicsEs = listOf(
         "Una tienda me devuelve el dinero" to
             "Si el aviso del pago se detecta, la devolución se apunta sola. Si no, abre la compra, pulsa «Me han devuelto» y elige «La tienda»: resta de lo gastado, no cuenta como ingreso.",
         "¿Cómo apunto un gasto compartido?" to
-            "Abre el gasto y pulsa «Compartir»: indica con quién (por ejemplo «Ana y Luis»). En tus gastos quedará solo tu parte " +
-                "y en Cuentas con amigos verás lo que te debe cada uno hasta que lo saldes. Si te lo paga por Bizum, MiDinero te ofrece saldarlo.",
+            "Abre el gasto y pulsa «Dividir»: indica con quién (por ejemplo «Ana y Luis»). En tus gastos quedará solo tu parte " +
+                "y en Cuentas con amigos verás lo que te debe cada uno. «Pedir» le manda un mensaje ya escrito, por WhatsApp o por donde quieras, y si te lo paga por Bizum, MiDinero te ofrece saldarlo.",
     ),
     Topic(
         "Organizar tu dinero",
@@ -61,6 +64,14 @@ private val topicsEs = listOf(
                 "otro o los dos; te avisamos al acercarte y al pasarte.",
         "Cobro a final de mes, ¿cómo cuadro los meses?" to
             "En Ajustes → Privacidad y aspecto → «Mi mes empieza el día», elige el día que cobras. Los meses irán de nómina a nómina.",
+        "¿Qué es «lo normal»?" to
+            "Lo que sueles gastar: la media de los meses anteriores en los que has usado la app, hasta seis. Es la misma en Análisis, en cada categoría, en los consejos y en los límites que se proponen. " +
+                "Solo se marca lo que se aparta de verdad: 20 € y un 30 % o más.",
+        "¿Qué hago con lo que me sobra a fin de mes?" to
+            "Los primeros días del mes, MiDinero te enseña cómo acabó el anterior y lo que te ha sobrado, y con un toque lo pasas a una de tus metas de ahorro. " +
+                "Lo tienes también en Análisis, en cualquier mes ya cerrado. Para que lo sepa, apunta lo que ingresas o pon un presupuesto.",
+        "¿Puedo cambiar lo que se ve en Inicio?" to
+            "Sí. Al final de Inicio, o en Ajustes → Privacidad y aspecto → Inicio a tu gusto, marca lo que quieres ver y ordénalo con las flechas.",
         "¿Para qué sirven los viajes y eventos?" to
             "Para saber cuánto te cuesta algo que no encaja en un mes: unas vacaciones, una boda, la reforma de casa. " +
                 "Crea uno en Más → Viajes y eventos con sus fechas y, si quieres, un presupuesto. Lo que apuntes esos días " +
@@ -72,8 +83,11 @@ private val topicsEs = listOf(
         "¿Cómo llevo las cuentas con mi pareja?" to
             "Cada uno con MiDinero en su móvil. En uno, abre Más → Compartir en pareja → Compartir un perfil: lo normal es crear uno nuevo para los dos, por ejemplo «Casa». " +
                 "En el otro, Más → Compartir en pareja → Unirme al de otra persona, y escanea el código. Desde entonces lo que apunta uno le aparece al otro, con su nombre.",
+        "¿Podemos saber quién debe a quién?" to
+            "Sí, si queréis. En Más → Compartir en pareja, activad «Llevar las cuentas» y elegid si va a medias o por porcentajes. Verás en Inicio quién debe a quién, y en cada gasto puedes cambiar quién lo ha pagado " +
+                "y para quién es. Cuando os paséis el dinero, pulsad «Saldar»: no cuenta como gasto. Lo que se active aquí vale para todos los que comparten el perfil, y se puede quitar cuando queráis.",
         "¿Y si nos hacemos un Bizum entre nosotros?" to
-            "En un perfil compartido, MiDinero no pregunta por los Bizums de quien está en él: el dinero cambia de cuenta, pero lo que habéis gastado entre los dos es lo mismo. Los de los demás sí te los pregunta.",
+            "En un perfil compartido, el dinero cambia de cuenta, pero lo que habéis gastado entre los dos es lo mismo: MiDinero no lo apunta. Si lleváis las cuentas y esa persona te debía algo, te ofrece saldarlo. Por los Bizums de los demás sí te pregunta.",
         "¿Mi pareja verá también mis gastos personales?" to
             "No. Solo se comparte el perfil que elijas; los demás siguen siendo solo tuyos. Tampoco se comparten las fotos de los tickets, los métodos de pago ni el texto de los avisos del banco.",
         "He pagado algo de casa y se ha apuntado en mi perfil personal" to
@@ -108,13 +122,16 @@ private val topicsEn = listOf(
         "My phone payments aren't being detected" to
             "1) In Settings, check that detection is “On”. 2) In “Payment apps”, tap Wallets, Neobanks or Banks and turn on the app you pay with " +
                 "(Google Wallet is already on; the rest aren't). 3) Look at “Unrecognised notifications”: if your " +
-                "bank uses a different format, it will show up there and you can log it by hand. 4) Some phones (Xiaomi, Huawei, Oppo...) " +
+                "bank uses a different format, it will show up there and you can teach MiDinero to read it. 4) Some phones (Xiaomi, Huawei, Oppo...) " +
                 "close apps in the background: remove MiDinero from battery optimisation and, if available, turn on “Autostart”.",
+        "My bank isn't on the list, or its notifications aren't understood" to
+            "In Settings → Payment apps, tap “Can't find yours? Add it” and pick it. When you pay, if MiDinero can't read the notification it will show up in “Unrecognised notifications”: tap “Teach”, " +
+                "tap the amount and the merchant's name, and the next ones will be logged automatically. If one was logged with the wrong merchant, open that expense and tap “Wrong merchant? Teach it”.",
         "A payment was logged twice" to
             "MiDinero ignores repeated notifications for the same payment, but if it happens, swipe the transaction left to delete it. " +
                 "If it happens often with one app, turn it off in “Payment apps” and keep only Google Wallet.",
         "The category is wrong" to
-            "Change it when editing the expense and leave “Always use this category” ticked: MiDinero will remember it. For more " +
+            "Tap the expense, tap “Change” next to the category and leave “Always use this category” ticked: MiDinero will remember it. For more " +
                 "complex cases, create a rule in More → Your rules (for example, “contains amzn → Shopping”).",
     ),
     Topic(
@@ -135,8 +152,8 @@ private val topicsEn = listOf(
         "A shop gives me my money back" to
             "If its notification is detected, the refund is logged by itself. If not, open the purchase, tap “I was paid back” and pick “The shop”: it's subtracted from your spending, it doesn't count as income.",
         "How do I log a shared expense?" to
-            "Open the expense and tap “Share”: say who with (for example “Ana and Luis”). Only your part stays in your expenses " +
-                "and Split with friends shows what each person owes you until you settle up. If they pay you by Bizum, MiDinero offers to settle it.",
+            "Open the expense and tap “Split”: say who with (for example “Ana and Luis”). Only your part stays in your expenses " +
+                "and Split with friends shows what each person owes you. “Ask for it” sends them a ready-made message, by WhatsApp or however you like, and if they pay you by Bizum, MiDinero offers to settle it.",
     ),
     Topic(
         "Organising your money",
@@ -149,6 +166,14 @@ private val topicsEn = listOf(
                 "the other or both; we warn you when you get close and when you go over.",
         "I'm paid at the end of the month. How do I line up my months?" to
             "In Settings → Privacy and appearance → “My month starts on day”, choose the day you're paid. Your months will run from payday to payday.",
+        "What does “usual” mean?" to
+            "What you normally spend: the average of the previous months you've used the app, up to six. It's the same in Insights, in each category, in the tips and in the suggested limits. " +
+                "Only what really stands out is highlighted: €20 and 30% or more.",
+        "What do I do with what's left at the end of the month?" to
+            "In the first days of the month, MiDinero shows how the previous one ended and what you have left, and one tap puts it towards one of your savings goals. " +
+                "You'll also find it in Insights, in any past month. For it to know, log your income or set a budget.",
+        "Can I change what Home shows?" to
+            "Yes. At the end of Home, or in Settings → Privacy and appearance → Home, your way, tick what you want to see and order it with the arrows.",
         "What are trips and events for?" to
             "To know how much something that doesn't fit in a month costs you: a holiday, a wedding, a home renovation. " +
                 "Create one in More → Trips and events with its dates and, if you like, a budget. What you log on those days " +
@@ -160,8 +185,11 @@ private val topicsEn = listOf(
         "How do I keep accounts with my partner?" to
             "Each of you with MiDinero on your own phone. On one, open More → Share with your partner → Share a profile: usually you'll create a new one for both of you, such as “Home”. " +
                 "On the other, More → Share with your partner → Join someone else's, and scan the code. From then on, what one of you logs shows up for the other, with their name.",
+        "Can we see who owes whom?" to
+            "Yes, if you want. In More → Share with your partner, turn on “Keep track of who owes what” and choose half each or percentages. Home will show who owes whom, and in each expense you can change who paid " +
+                "and who it's for. When you pay each other back, tap “Settle up”: it doesn't count as an expense. Turning this on applies to everyone sharing the profile, and you can turn it off whenever you like.",
         "What if we send each other a Bizum?" to
-            "In a shared profile, MiDinero doesn't ask about Bizums from the people in it: the money changes accounts, but what you've spent between you is the same. It does ask about everyone else's.",
+            "In a shared profile the money changes accounts, but what you've spent between you is the same, so MiDinero doesn't log it. If you keep track of who owes what and they owed you something, it offers to settle it. It does ask about everyone else's Bizums.",
         "Will my partner see my personal expenses too?" to
             "No. Only the profile you choose is shared; the others stay yours alone. Receipt photos, payment methods and the text of your bank's notifications aren't shared either.",
         "I paid for something for the house and it was logged in my personal profile" to

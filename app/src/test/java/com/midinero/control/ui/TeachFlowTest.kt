@@ -69,7 +69,7 @@ class TeachFlowTest : FlowTest() {
         see("Se apuntará así: ${formatCents(1_250)} en CAFÉ DEL MAR. Y los siguientes, solos.")
         tap("Enseñar y apuntar")
         waitFor("apuntados los dos") { repo.exportBackup().expenses.map { it.amountCents }.toSet() == setOf(1_250L, 104_500L) }
-        assertEquals(emptyList<UnrecognizedNotification>(), app.prefs.unrecognized)
+        waitFor("ninguno por leer") { app.prefs.unrecognized.isEmpty() }
         see("Lo que le has enseñado")
         tap("Lo que le has enseñado")
         see("Tarjeta *1234: anotados ___ EUR a favor de ___ con fecha 12/05", part = true)

@@ -160,8 +160,8 @@ internal fun DataSection(vm: MainViewModel, dataVm: DataViewModel, actions: Back
         PlainTile {
             Text(
                 tr(
-                    "Tus datos solo están en este móvil. Guarda una copia de vez en cuando (por ejemplo en Google Drive) para no perderlos si cambias de móvil.",
-                    "Your data is only on this phone. Save a backup now and then (for example to Google Drive) so you don't lose it if you change phones.",
+                    "Tus datos están en este móvil. Guarda una copia de vez en cuando (por ejemplo en Google Drive) para no perderlos si cambias de móvil.",
+                    "Your data is on this phone. Save a backup now and then (for example to Google Drive) so you don't lose it if you change phones.",
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )

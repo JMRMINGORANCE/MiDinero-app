@@ -14,8 +14,12 @@ persona, que viaja cifrado.
   Google Wallet / Google Pay). De cada pago guarda el importe, el nombre del comercio, la hora y el texto
   de la notificación (para que puedas revisarlo). Si es un Bizum que te hacen, guarda también quién lo envía
   y el concepto. Los avisos con un código para autorizar una compra no se guardan. Las notificaciones de
-  cualquier otra app se ignoran sin leerse. Para enseñarte primero las tuyas, mira cuáles de esas apps de
-  pago están instaladas en tu móvil; esa lista no se guarda ni sale de él.
+  cualquier otra app se ignoran sin leerse: solo se anota a qué hora llegó el último aviso, sin mirar de qué
+  app es ni qué dice, para poder avisarte si la detección se para. Para enseñarte primero las tuyas, mira
+  cuáles de esas apps de pago están instaladas en tu móvil, y si quieres añadir otra te enseña las que tienes
+  para que la elijas; de esas listas solo se guarda la app que añadas, y ninguna sale del móvil.
+- **Avisos que le enseñas a leer** (opcional): el aviso que uses de ejemplo, con lo que marques en él, para
+  reconocer los siguientes.
 - **Fotos de tickets** (opcional): si adjuntas una foto a un gasto, se guarda una copia reducida en la
   carpeta privada de la app. MiDinero solo ve la foto que eliges o la que haces en ese momento; no tiene
   acceso al resto de tu galería ni permiso de cámara (la foto la hace la app de cámara del móvil).
@@ -42,7 +46,8 @@ ajustes de Android.
 Puedes compartir un perfil, por ejemplo con tu pareja, para que lo que apunta cada uno aparezca en el móvil del otro.
 
 - **Qué se envía**: lo que hay en ese perfil (movimientos, categorías, límites, presupuesto y cargos fijos) y el nombre y
-  el emoji que elijas para que los demás sepan quién apunta cada cosa. No se envían tus otros perfiles, las fotos de los
+  el emoji que elijas para que los demás sepan quién apunta cada cosa. Si lleváis las cuentas entre vosotros, también quién
+  ha pagado cada gasto y para quién es, cómo lo repartís y los pagos con los que os ponéis en paz. No se envían tus otros perfiles, las fotos de los
   tickets, los métodos de pago, los viajes ni el texto de las notificaciones.
 - **Quién puede leerlo**: solo los móviles que comparten el perfil. Los datos se cifran en tu móvil (AES-256) con una clave
   que va en el código QR con el que se entra en el perfil y que no se envía al servidor, así que nadie más puede leerlos,
@@ -88,7 +93,7 @@ en tu móvil; si la olvidas, nadie puede recuperar esas copias. La exportación 
 | Permiso | Para qué |
 |---|---|
 | Acceso a notificaciones (opcional) | Detectar automáticamente los pagos de las apps que elijas |
-| Mostrar notificaciones | Avisarte de gastos detectados, cargos fijos, límites y el resumen semanal |
+| Mostrar notificaciones | Avisarte de gastos detectados, cargos fijos, límites, los resúmenes de la semana y del mes, y si la detección se para |
 | Biometría (opcional) | Bloquear la app con tu huella, tu cara o el PIN del móvil |
 | Internet | Solo para los perfiles que compartas |
 

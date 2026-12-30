@@ -1,7 +1,7 @@
 MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. Tus datos se quedan en tu móvil: sin cuentas y sin anuncios.
 
 <b>Apunta sin esfuerzo</b>
-• Detecta los pagos que haces con el móvil (Google Wallet / Google Pay y, si quieres, Samsung Wallet, PayPal y más de 40 bancos y neobancos de España).
+• Detecta los pagos que haces con el móvil (Google Wallet / Google Pay y, si quieres, Samsung Wallet, PayPal y más de 40 bancos y neobancos de España). ¿No está el tuyo? Lo añades y le enseñas a leer sus avisos.
 • Los clasifica solo por el comercio y aprende cuando lo corriges.
 • Asigna la categoría desde el propio aviso del pago, sin abrir la app.
 • Gastos e ingresos manuales con autocompletado, o escribe «12,50 café ayer» y listo.
@@ -20,19 +20,19 @@ MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. T
 • Tu mes puede empezar el día que cobras.
 
 <b>Entiende en qué se va</b>
-• Comparación con el mes anterior, previsión a fin de mes y evolución de 6 meses.
+• Lo que gastas de más o de menos frente a lo normal en ti, previsión a fin de mes y evolución de 6 meses.
 • Reparto por categoría, días de la semana y comercios donde más gastas.
-• Ingresos, ahorro y resumen semanal.
+• Ingresos, ahorro, resumen semanal y cierre de mes con lo que te ha sobrado.
 
 <b>En pareja</b>
 • Comparte un perfil: lo que apunta uno le aparece al otro, con su nombre.
 • Se entra escaneando un código QR, sin cuentas ni contraseñas.
-• Cuánto lleva gastado cada uno este mes. Tus otros perfiles siguen siendo solo tuyos.
+• Cuánto lleva gastado cada uno y, si queréis, quién debe a quién. Tus otros perfiles siguen siendo solo tuyos.
 
 <b>Viajes, amigos y metas</b>
 • Viajes y eventos con su propio presupuesto: lo que pagas esos días se apunta solo.
 • Gastos en dólares, libras y otras monedas convertidos a euros.
-• Comparte un gasto con amigos y lleva quién te debe.
+• Divide un gasto con amigos, lleva quién te debe y pídeselo con un mensaje ya escrito.
 • ¿Te hacen un Bizum? Se resta del gasto que pagaste tú, y cuenta solo tu parte.
 • Metas de ahorro con cuánto apartar cada mes.
 

@@ -212,6 +212,9 @@ object PaymentParser {
     /** «Devolución de AMAZON», «Reembolso en Zara», «Refund from Uber» → solo el comercio. */
     private val leadingRefund = Regex("""(?i)^\s*(devoluci[oó]n|reembolso|refund)\s+(de|en|from|at)\s+""")
 
+    /** «… a favor de IBERDROLA», «… a nombre de ANA». */
+    private val leadingFavor = Regex("""(?i)^\s*(?:favor|nombre)\s+de\s+""")
+
     private val notMerchant = Regex(
         """(?i)^(las?|el|hoy|ayer)\s+\d.*|^(tu|su)\s+(tarjeta|cuenta|card)\b.*""",
     )
@@ -324,6 +327,7 @@ object PaymentParser {
             // "Pagado en MERCADONA", "Compra en Zara", "Payment at Starbucks" -> solo el comercio
             .replace(leadingVerb, "")
             .replace(leadingRefund, "")
+            .replace(leadingFavor, "")
             .trim()
             .trim('.', ',', ':', ';', '-', '·', '•', '|', ' ')
         if (s.length < 2) return null
