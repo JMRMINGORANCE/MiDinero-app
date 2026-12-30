@@ -177,6 +177,27 @@ class MigrationTest {
         }
     }
 
+    /** v17: lo de los perfiles compartidos, vacío, y lo que había sigue igual. */
+    @Test
+    fun migrate16To17() = runBlocking {
+        val name = "migrate-16-17.db"
+        createDatabase(name, 16).apply {
+            execSQL("INSERT INTO categories (id, name, emoji, colorHex, monthlyLimitCents, isDefault, isIncome, hidden, sortOrder, kind) VALUES (1, 'Ocio', '🎉', '#7048E8', 10000, 1, 0, 0, 0, NULL)")
+            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome) VALUES (7, 1250, 'Cine', '', 1, 1700000000000, 'MANUAL', '', 0)")
+            close()
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*ALL_MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            db.openHelper.writableDatabase
+            assertEquals("Cine", db.expenseDao().getAll().single().merchant)
+            assertEquals(emptyList<SharedRow>(), db.sharedDao().pending())
+            db.expenseDao().deleteAll()
+            assertEquals(emptyList<SharedMark>(), db.sharedDao().marks())
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

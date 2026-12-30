@@ -36,6 +36,7 @@ class Converters {
         Category::class, Expense::class, MerchantRule::class, RecurringExpense::class,
         SavingsGoal::class, GoalContribution::class, CustomRule::class, Debt::class, Trip::class, IngestionReceipt::class,
         CustomMerchant::class, Account::class, Transfer::class, Vehicle::class, Policy::class, PolicyPrice::class,
+        SharedRow::class, SharedMark::class,
     ],
     version = AppDatabase.VERSION,
     exportSchema = true,
@@ -54,10 +55,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun customMerchantDao(): CustomMerchantDao
     abstract fun accountDao(): AccountDao
     abstract fun householdDao(): HouseholdDao
+    abstract fun sharedDao(): SharedDao
 
     companion object {
         /** Versión del esquema. Al subirla: añadir la migración en Migrations.kt y guardar el esquema en schemas/. */
-        const val VERSION = 16
+        const val VERSION = 17
 
         const val FILE_NAME = "midinero.db"
 

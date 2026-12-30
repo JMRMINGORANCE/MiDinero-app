@@ -184,6 +184,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE id = :id")
     suspend fun getById(id: Long): Expense?
 
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     /** Compras (gastos en positivo) entre dos instantes, de la más reciente a la más antigua. */
     @Query("SELECT * FROM expenses WHERE isIncome = 0 AND amountCents > 0 AND timestamp >= :from AND timestamp <= :to ORDER BY timestamp DESC")
     suspend fun purchasesBetween(from: Long, to: Long): List<Expense>
@@ -253,6 +256,9 @@ interface MerchantRuleDao {
 interface RecurringDao {
     @Query("SELECT * FROM recurring_expenses ORDER BY active DESC, name COLLATE NOCASE")
     fun observeAll(): Flow<List<RecurringExpense>>
+
+    @Query("SELECT * FROM recurring_expenses WHERE id = :id")
+    suspend fun getById(id: Long): RecurringExpense?
 
     @Query("SELECT * FROM recurring_expenses WHERE active = 1 AND nextDueEpochDay <= :today")
     suspend fun getDue(today: Long): List<RecurringExpense>
