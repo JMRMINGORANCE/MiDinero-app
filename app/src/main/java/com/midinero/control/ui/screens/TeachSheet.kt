@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -166,7 +167,8 @@ private fun Notice(words: List<com.midinero.control.domain.NoticeWord>, markOf: 
                     modifier = if (onTap == null) Modifier
                     else Modifier.selectable(selected = mark != null, role = Role.Button) { onTap(i) }.semantics { if (state != null) stateDescription = state },
                 ) {
-                    Box(Modifier.heightIn(min = if (onTap == null) 28.dp else 40.dp).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+                    // También las de una letra se tocan bien
+                    Box(Modifier.heightIn(min = if (onTap == null) 28.dp else 40.dp).widthIn(min = if (onTap == null) 0.dp else 40.dp).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
                         Text(words[i].text, style = MaterialTheme.typography.bodyLarge, fontWeight = if (line == 0) FontWeight.Bold else null)
                     }
                 }

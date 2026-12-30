@@ -174,7 +174,7 @@ private fun GoalTile(g: GoalWithProgress, onContribute: () -> Unit, onEdit: () -
     }
 }
 
-private val goalEmojis = listOf("🎯", "✈️", "🏖️", "🚗", "🏠", "💍", "🎓", "🛟", "💻", "📱", "🎁", "👶")
+private val goalEmojis = listOf("🎯", "✈️", "🏖️", "🚗", "🏠", "💍", "🎓", "☂️", "💻", "📱", "🎁", "👶")
 
 @Composable
 private fun GoalDialog(

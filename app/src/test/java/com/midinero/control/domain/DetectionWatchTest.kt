@@ -67,6 +67,6 @@ class DetectionWatchTest {
         val first = check(list)!!
         assertEquals(first.key, DetectionWatch.check(now + DAY, true, true, now + DAY, 500 * hour, list.map { now - (it * DAY).toLong() })!!.key)
         assertNotEquals(first.key, check(payments(every = 1.0, last = 6.0))!!.key)
-        assertTrue("5 días" in first.explanation(now) && "son 1 como mucho" in first.explanation(now))
+        assertTrue("5 días" in first.explanation(now) && "más de 1 sin pagar" in first.explanation(now))
     }
 }

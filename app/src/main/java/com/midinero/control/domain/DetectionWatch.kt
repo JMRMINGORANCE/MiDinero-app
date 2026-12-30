@@ -35,8 +35,8 @@ data class DetectionStop(val kind: DetectionTrouble, val since: Long, /** El may
             "MiDinero hasn't received any notification for ${days(now).coerceAtLeast(1)} days. It's usually battery saving: remove its restrictions in Settings.",
         )
         DetectionTrouble.NO_PAYMENTS -> tr(
-            "Hace ${days(now)} días que no se detecta ningún pago, y lo normal en ti son $usualDays como mucho. Mira que tu app de pago siga activada en Ajustes y que te mande sus avisos.",
-            "No payment has been detected for ${days(now)} days, and your usual maximum is $usualDays. Check that your payment app is still on in Settings and that it sends you notifications.",
+            "Hace ${days(now)} días que no se detecta ningún pago, y tú no sueles estar más de $usualDays sin pagar con el móvil. Mira que tu app de pago siga activada en Ajustes y que te mande sus avisos.",
+            "No payment has been detected for ${days(now)} days, and you don't usually go more than $usualDays without paying by phone. Check that your payment app is still on in Settings and that it sends you notifications.",
         )
     }
 

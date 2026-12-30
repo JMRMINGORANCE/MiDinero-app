@@ -59,7 +59,7 @@ fun DebtsScreen(onBack: () -> Unit, vm: DebtsViewModel = viewModel()) {
             fullLine("header") {
                 ScreenHeader(
                     tr("Cuentas con amigos", "Split with friends"),
-                    subtitle = tr("Al compartir un gasto solo cuenta tu parte; aquí ves lo que te deben y lo que debes.", "When you share an expense only your part counts; here you see what you're owed and what you owe."),
+                    subtitle = tr("Al dividir un gasto solo cuenta tu parte; aquí ves lo que te deben y lo que debes.", "When you split an expense only your part counts; here you see what you're owed and what you owe."),
                     onBack = onBack,
                 )
             }
@@ -67,7 +67,7 @@ fun DebtsScreen(onBack: () -> Unit, vm: DebtsViewModel = viewModel()) {
                 EmptyState(
                     emoji = "🤝",
                     title = tr("Todo en paz", "All square"),
-                    text = tr("Nadie te debe nada y no debes nada. Al compartir un gasto verás aquí quién te debe.", "Nobody owes you anything and you owe nothing. When you share an expense you'll see here who owes you."),
+                    text = tr("Nadie te debe nada y no debes nada. Al dividir un gasto verás aquí quién te debe.", "Nobody owes you anything and you owe nothing. When you split an expense you'll see here who owes you."),
                 )
             } else fullLine("figures") {
                 val owedToMe = balances.filter { it.balanceCents > 0 }.sumOf { it.balanceCents }

@@ -254,7 +254,7 @@ private fun SplitSheet(info: ShareSync.Info, onDismiss: () -> Unit, onSave: (Spl
     var equal by rememberSaveable { mutableStateOf(before?.equal ?: true) }
     var included by rememberSaveable { mutableStateOf(people.filter { before == null || (before.parts[it.id] ?: 0) > 0 }.map { it.id }.ifEmpty { people.map { it.id } }) }
     // Lo que pone cada uno, escrito; entre dos, el del otro sale solo
-    var shares by rememberSaveable { mutableStateOf(people.associate { p -> p.id to (if (before != null && !before.equal) before.percent(p.id) else 100 / people.size).toString() }) }
+    var shares by rememberSaveable { mutableStateOf(people.withIndex().associate { (i, p) -> p.id to (if (before != null && !before.equal) before.percent(p.id) else 100 / people.size + if (i < 100 % people.size) 1 else 0).toString() }) }
     val today = LocalDate.now()
     val monthStart = currentPeriod().startDate()
     val starts = listOf(monthStart.toEpochDay(), today.toEpochDay(), 0L).distinct()
