@@ -64,12 +64,13 @@ que la app abre desde *Ajustes → Privacidad*. Si cambias `PRIVACY.md`, copia e
 Desde la 5.2 la app usa Internet para los perfiles compartidos, así que este formulario **hay que cambiarlo a mano** en
 Play Console (*Contenido de la aplicación → Seguridad de los datos*) antes de publicarla:
 
-- ¿Recoge o comparte datos? **Sí**, uno: *Identificadores del dispositivo o de otro tipo* → **recogido**, no compartido,
-  **opcional** (solo si se comparte un perfil), para **funciones de la app**. Es el que da Firebase para recibir los avisos.
+- ¿Recoge o comparte datos? **Sí**, uno: *IDs de dispositivo o de otro tipo* → **recogido**, no compartido, no efímero,
+  **opcional** (solo si se comparte un perfil), para **Funcionalidades de la aplicación**. Es el que da Firebase para recibir los avisos.
 - Los movimientos de un perfil compartido van cifrados de extremo a extremo: el formulario dice expresamente que
   [no hay que declararlos](https://support.google.com/googleplay/android-developer/answer/10787469).
 - Cifrado en tránsito: **sí**. Cuentas de usuario: **no tiene**, así que no hace falta el enlace para borrar la cuenta.
-- Eliminación: «Dejar de compartir» borra el móvil del servidor; lo demás se borra desde la app o desinstalándola.
+- ¿Se puede pedir que se borren los datos? **Sí**: «Dejar de compartir» borra el móvil del servidor; lo demás se borra desde
+  la app o desinstalándola.
 - Los datos que solo se procesan en el móvil no cuentan como «recogidos», pero la app sí trata **información financiera**
   (compras, importes) y lee notificaciones: dilo así en la declaración de acceso a notificaciones y en la política.
 - La copia de seguridad de Android (Google) incluye la base de datos: está explicado en la política de privacidad.
