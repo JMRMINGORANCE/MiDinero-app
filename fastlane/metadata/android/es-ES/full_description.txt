@@ -1,7 +1,7 @@
 MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. Tus datos se quedan en tu móvil: sin cuentas y sin anuncios.
 
 <b>Apunta sin esfuerzo</b>
-• Detecta los pagos que haces con el móvil (Google Wallet / Google Pay y, si quieres, Samsung Wallet, Revolut, N26 y bancos españoles).
+• Detecta los pagos que haces con el móvil (Google Wallet / Google Pay y, si quieres, Samsung Wallet, PayPal y más de 40 bancos y neobancos de España).
 • Los clasifica solo por el comercio y aprende cuando lo corriges.
 • Asigna la categoría desde el propio aviso del pago, sin abrir la app.
 • Gastos e ingresos manuales con autocompletado, o escribe «12,50 café ayer» y listo.
@@ -33,6 +33,7 @@ MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. T
 • Viajes y eventos con su propio presupuesto: lo que pagas esos días se apunta solo.
 • Gastos en dólares, libras y otras monedas convertidos a euros.
 • Comparte un gasto con amigos y lleva quién te debe.
+• ¿Te hacen un Bizum? Se resta del gasto que pagaste tú, y cuenta solo tu parte.
 • Metas de ahorro con cuánto apartar cada mes.
 
 <b>En tu reloj Wear OS</b>

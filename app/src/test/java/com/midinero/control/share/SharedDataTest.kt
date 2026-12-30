@@ -14,6 +14,7 @@ import com.midinero.control.data.ExpenseSource
 import com.midinero.control.data.Profile
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.SharedRow
+import com.midinero.control.domain.PendingBizum
 import java.time.LocalDate
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
@@ -65,10 +66,11 @@ class SharedDataTest {
         suspend fun state(): List<String> {
             val names = categories().associate { it.id to it.name }
             val charges = charges().associateBy { it.id }
+            val purchases = expenses().associateBy { it.id }
             return (
                 categories().map { "C ${it.name} ${it.emoji} ${it.colorHex} ${it.monthlyLimitCents} ${it.isIncome} ${it.hidden} ${it.sortOrder} ${it.kind}" } +
                     charges.values.map { "R ${it.name} ${it.amountCents} ${names[it.categoryId]} ${it.nextDueEpochDay} ${it.remainingCharges} ${it.active} ${it.note}" } +
-                    expenses().map { "E ${it.merchant} ${it.amountCents} ${it.note} ${names[it.categoryId]} ${it.timestamp} ${it.source} ${it.isIncome} ${charges[it.recurringId]?.name}" } +
+                    expenses().map { "E ${it.merchant} ${it.amountCents} ${it.note} ${names[it.categoryId]} ${it.timestamp} ${it.source} ${it.isIncome} ${charges[it.recurringId]?.name} ${purchases[it.refundOf]?.merchant} ${it.paidBackAt}" } +
                     "S ${prefs.monthlyBudgetCents} ${prefs.periodStartDay} ${prefs.rolloverEnabled} ${prefs.fixedDailyBudget} ${prefs.mainCurrency}"
                 ).sorted()
         }
@@ -190,6 +192,60 @@ class SharedDataTest {
         // Recibir no es cambiar: no hay nada que devolver
         luis.shared.collect()
         assertEquals(0, luis.shared.outgoing().size)
+    }
+
+    @Test
+    fun loQueDevuelveUnAmigoLlegaConSuGasto() = runBlocking {
+        pair()
+        ana.add("Pizzería", 10_000, "Restaurantes")
+        ana.repo.payBack(ana.expense("Pizzería"), 2_500, "Eva")
+        sync()
+        suspend fun Phone.dinner() = expenses().single { it.merchant == "Pizzería" && !it.isRefund }
+        suspend fun Phone.back() = expenses().filter { it.isRefund }
+        assertEquals(mapOf(luis.dinner().id to 2_500L), luis.repo.refunded.first())
+        assertSame()
+        // Luis cambia el gasto y apunta la parte de otro amigo: lo devuelto lo sigue en los dos
+        luis.change(luis.dinner(), luis.dinner().copy(categoryId = luis.category("Ocio").id))
+        luis.repo.payBack(luis.dinner(), 1_000, "Marcos")
+        sync()
+        assertEquals(listOf(ana.category("Ocio").id), ana.back().map { it.categoryId }.distinct())
+        assertEquals(mapOf(ana.dinner().id to 3_500L), ana.repo.refunded.first())
+        assertSame()
+        // Y si se borra, se va con él
+        ana.repo.deleteExpense(ana.dinner()).let { deleted ->
+            sync()
+            assertTrue(luis.expenses().isEmpty())
+            deleted.forEach { ana.repo.restoreExpense(it) }
+        }
+        sync()
+        assertEquals(mapOf(luis.dinner().id to 3_500L), luis.repo.refunded.first())
+        assertSame()
+    }
+
+    @Test
+    fun loDevueltoPuedeLlegarAntesQueSuGasto() = runBlocking {
+        pair()
+        ana.add("Pizzería", 10_000)
+        ana.repo.payBack(ana.expense("Pizzería"), 2_500, "Eva")
+        ana.shared.collect()
+        val (refund, dinner) = ana.shared.outgoing().map { it.record }.partition { it.content!!.has("refund") }
+        luis.shared.receive(refund)
+        assertEquals("aún no se sabe de qué es", emptyMap<Long, Long>(), luis.repo.refunded.first())
+        luis.shared.receive(dinner)
+        assertEquals(listOf(2_500L), luis.repo.refunded.first().values.toList())
+        assertSame()
+    }
+
+    /** Lo que te pasa tu pareja no cambia lo que gastáis entre los dos. */
+    @Test
+    fun noPreguntaPorLosBizumsDeQuienEstaEnElPerfil() = runBlocking {
+        pair()
+        ana.prefs.shareDevice = "ana"
+        ana.shared.setMe(SharedPerson("ana", "Ana", "👩")); luis.shared.setMe(SharedPerson("luis", "Luis", "👨"))
+        sync()
+        assertFalse(ana.repo.addReceivedBizum(PendingBizum("1", 2_500, "Luis Perez", "", NOON)))
+        assertTrue(ana.repo.addReceivedBizum(PendingBizum("2", 2_500, "Eva", "", NOON)))
+        assertEquals(listOf("Eva"), ana.prefs.pendingBizums.map { it.from })
     }
 
     @Test
@@ -405,7 +461,7 @@ class SharedDataTest {
             val phones = listOf("ana", "luis", "eva").take(2 + seed % 2).map { Phone("$it$seed") }
             try {
                 val kept = fuzz(phones, Random(seed))
-                val lost = phones.flatMap { p -> p.expenses().groupingBy { it.merchant }.eachCount().let { n -> kept.filter { n[it] != 1 } } }
+                val lost = phones.flatMap { p -> p.expenses().filter { !it.isRefund }.groupingBy { it.merchant }.eachCount().let { n -> kept.filter { n[it] != 1 } } }
                 if (lost.isNotEmpty()) return@mapNotNull "semilla $seed: perdidos o repetidos $lost"
                 val states = phones.map { it.state() }
                 states.drop(1).firstOrNull { it != states[0] }?.let { "semilla $seed\n  solo en uno: ${states[0] - it.toSet()}\n  solo en otro: ${it - states[0].toSet()}" }
@@ -430,13 +486,19 @@ class SharedDataTest {
             val expense = p.expenses().randomOrNull(r)
             val category = p.categories().filter { !it.isIncome }.randomOrNull(r)
             val charge = p.charges().randomOrNull(r)
-            when (r.nextInt(14)) {
+            when (r.nextInt(16)) {
                 0, 1, 2 -> "M${added++}".let { kept += it; p.repo.addExpense(Expense(amountCents = r.nextLong(1, 9_999), merchant = it, categoryId = category?.id, timestamp = NOON + r.nextInt(100_000))) }
-                3, 4 -> expense?.let { p.change(it, it.copy(amountCents = r.nextLong(1, 9_999), categoryId = category?.id)) }
-                5 -> expense?.let {
-                    p.repo.deleteExpense(it)
-                    kept -= it.merchant
-                    undo += { if (p.db.expenseDao().getById(it.id) == null) { p.repo.restoreExpense(it.copy(categoryId = null)); if (it.merchant.startsWith("M")) kept += it.merchant } }
+                3, 4 -> expense?.takeIf { !it.isRefund }?.let { p.change(it, it.copy(amountCents = r.nextLong(1, 9_999), categoryId = category?.id)) }
+                5 -> expense?.let { chosen ->
+                    // Con el gasto se va lo que devolvieron de él, y al deshacer vuelve todo
+                    val deleted = p.repo.deleteExpense(chosen)
+                    if (!chosen.isRefund) kept -= chosen.merchant
+                    undo += {
+                        deleted.filter { p.db.expenseDao().getById(it.id) == null }.forEach {
+                            p.repo.restoreExpense(it.copy(categoryId = null))
+                            if (!it.isRefund && it.merchant.startsWith("M")) kept += it.merchant
+                        }
+                    }
                 }
                 6 -> undo.removeLastOrNull()?.invoke()
                 7 -> p.repo.saveCategory(Category(name = names.random(r), emoji = "🎲", colorHex = "#%06d".format(r.nextInt(999_999)), isIncome = r.nextInt(5) == 0))
@@ -450,6 +512,7 @@ class SharedDataTest {
                 11 -> charge?.let { p.repo.saveRecurring(it.copy(amountCents = r.nextLong(1, 9_999), categoryId = category?.id)) }
                 12 -> charge?.let { p.repo.deleteRecurring(it) }
                 13 -> p.prefs.monthlyBudgetCents = r.nextLong(0, 100_000)
+                14, 15 -> expense?.takeIf { it.amountCents > 1 }?.let { p.repo.payBack(it, r.nextLong(1, it.amountCents), "Eva", NOON) }
             }
         }
         repeat(200 * phones.size) {

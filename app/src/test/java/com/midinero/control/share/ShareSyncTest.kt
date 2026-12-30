@@ -311,7 +311,7 @@ class ShareSyncTest {
         ShareSync.sync(app, Profiles.current)
         ShareWorker.soon(app)
         ShareWorker.schedule(app)
-        assertTrue(server.requests.isEmpty())
+        assertEquals(emptyList<String>(), server.requests.toList())
         assertTrue(WorkManager.getInstance(app).getWorkInfosByTag(ShareWorker::class.java.name).get().none { !it.state.isFinished })
     }
 }

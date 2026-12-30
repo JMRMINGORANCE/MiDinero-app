@@ -97,7 +97,11 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
 
     private suspend fun look(mark: SharedMark) {
         val rows = dao.rowsOf(mark.kind, mark.localId)
-        if (mark.kind == EXPENSE && expenses.getById(mark.localId)?.rawText == DEMO_MARKER) return
+        if (mark.kind == EXPENSE) expenses.getById(mark.localId)?.let { e ->
+            if (e.rawText == DEMO_MARKER) return
+            // El gasto, antes que lo que devolvieron de él: así se puede decir cuál es
+            e.refundOf?.let { if (dao.rowsOf(EXPENSE, it).isEmpty() && expenses.getById(it) != null) look(SharedMark(EXPENSE, it, mark.at)) }
+        }
         val now = describe(mark.kind, mark.localId, rows.firstOrNull())
         if (now == null) {
             rows.filter { !it.deleted }.forEach { dao.put(it.changed(mark.at).copy(deleted = true)) }
@@ -119,9 +123,9 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
     }
 
     /** Lo que se comparte de una fila, con los identificadores comunes de lo que usa. */
-    private class Shared(val content: JSONObject, val known: String, val category: String? = null, val charge: String? = null)
+    private class Shared(val content: JSONObject, val known: String, val category: String? = null, val charge: String? = null, val refund: String? = null)
 
-    private fun SharedRow.with(s: Shared) = copy(known = s.known, category = s.category, charge = s.charge)
+    private fun SharedRow.with(s: Shared) = copy(known = s.known, category = s.category, charge = s.charge, refund = s.refund)
 
     /** Cómo está ahora una fila de este móvil, o null si ya no existe. */
     private suspend fun describe(kind: String, id: Long, row: SharedRow?): Shared? = when (kind) {
@@ -134,7 +138,8 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
         EXPENSE -> expenses.getById(id)?.let { e ->
             val category = categoryOf(e.categoryId, row?.category)
             val charge = chargeOf(e.recurringId, row?.charge)
-            e.content(category, charge).let { Shared(it, summary(it), category, charge) }
+            val refund = purchaseOf(e.refundOf, row?.refund)
+            e.content(category, charge, refund).let { Shared(it, summary(it), category, charge, refund) }
         }
         else -> row?.let { Shared(JSONObject(it.known), it.known) }
     }
@@ -150,6 +155,12 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
         if (before != null && chargeId(before) == id) before else id?.let { dao.rowsOf(RECURRING, it).firstOrNull()?.uid }
 
     private suspend fun chargeId(uid: String?): Long? = uid?.let { dao.row(it) }?.localId?.takeIf { it != 0L }
+
+    /** El identificador del gasto [id] del que es una devolución. */
+    private suspend fun purchaseOf(id: Long?, before: String?): String? =
+        if (before != null && purchaseId(before) == id) before else id?.let { dao.rowsOf(EXPENSE, it).firstOrNull()?.uid }
+
+    private suspend fun purchaseId(uid: String?): Long? = uid?.let { dao.row(it) }?.localId?.takeIf { it != 0L }
 
     private fun SharedRow.changed(at: Long) = copy(changedAt = maxOf(at, changedAt + 1), changedBy = me, pending = true)
 
@@ -200,7 +211,7 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
     /** Apunta que [r] es ahora la fila [id] de este móvil. */
     private suspend fun received(r: ShareRecord, id: Long, before: SharedRow?) {
         val c = r.content!!
-        val row = r.row(id, author = before?.author ?: r.author).copy(category = c.stringOrNull("category"), charge = c.stringOrNull("charge"))
+        val row = r.row(id, author = before?.author ?: r.author).copy(category = c.stringOrNull("category"), charge = c.stringOrNull("charge"), refund = c.stringOrNull("refund"))
         dao.put(row.with(describe(r.kind, id, row)!!))
     }
 
@@ -306,9 +317,10 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
             return null
         }
         val e = (local ?: Expense(id = revived(row) { expenses.getById(it) }, amountCents = 0, merchant = "", timestamp = 0))
-            .with(c, categoryId(c.stringOrNull("category")), chargeId(c.stringOrNull("charge")))
+            .with(c, categoryId(c.stringOrNull("category")), chargeId(c.stringOrNull("charge")), purchaseId(c.stringOrNull("refund")))
         val id = if (local == null) expenses.insert(e) else local.id.also { expenses.update(e) }
         received(r, id, row)
+        if (local == null) dao.linkRefunds(r.uid, id)
         return e.copy(id = id).takeIf { row == null }
     }
 
@@ -380,14 +392,15 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
         nextDueEpochDay = c.getLong("next"), remainingCharges = c.longOrNull("left")?.toInt(), active = c.getBoolean("active"),
     )
 
-    private fun Expense.content(category: String?, charge: String?) = JSONObject().put("amount", amountCents).put("merchant", merchant).put("note", note)
+    private fun Expense.content(category: String?, charge: String?, refund: String?) = JSONObject().put("amount", amountCents).put("merchant", merchant).put("note", note)
         .putOpt("category", category).put("at", timestamp).put("source", source.name).flag("income", isIncome)
-        .putOpt("charge", charge).putOpt("currency", originalCurrency).putOpt("original", originalAmountCents)
+        .putOpt("charge", charge).putOpt("currency", originalCurrency).putOpt("original", originalAmountCents).putOpt("refund", refund).putOpt("paidBack", paidBackAt)
 
-    private fun Expense.with(c: JSONObject, category: Long?, charge: Long?) = copy(
+    private fun Expense.with(c: JSONObject, category: Long?, charge: Long?, purchase: Long?) = copy(
         amountCents = c.getLong("amount"), merchant = c.getString("merchant"), note = c.getString("note"), categoryId = category,
         timestamp = c.getLong("at"), source = runCatching { ExpenseSource.valueOf(c.getString("source")) }.getOrDefault(ExpenseSource.MANUAL),
         isIncome = c.optBoolean("income"), recurringId = charge, originalCurrency = c.stringOrNull("currency"), originalAmountCents = c.longOrNull("original"),
+        refundOf = purchase, paidBackAt = c.longOrNull("paidBack"),
     )
 
     private fun JSONObject.flag(name: String, value: Boolean) = apply { if (value) put(name, true) }

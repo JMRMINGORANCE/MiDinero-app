@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.midinero.control.data.Category
 import com.midinero.control.data.Expense
 import com.midinero.control.data.ExpenseSource
+import com.midinero.control.domain.Bizum
 import com.midinero.control.domain.Currencies
 import com.midinero.control.domain.DateRange
 import com.midinero.control.domain.Recurrence
@@ -290,6 +291,8 @@ internal fun SwipeableExpenseRow(
     paymentsLeft: Int?,
     /** En un perfil compartido, quién lo apuntó si no eres tú. */
     author: SharedPerson?,
+    /** Lo que ya te han devuelto de este gasto. */
+    refundedCents: Long,
 ) {
     val top = if (index == 0) TileOuter else TileInner
     val bottom = if (index == count - 1) TileOuter else TileInner
@@ -326,7 +329,7 @@ internal fun SwipeableExpenseRow(
                 .background(if (selected) MaterialTheme.app.wash else MaterialTheme.colorScheme.surfaceContainerLowest)
                 // Quien usa TalkBack no puede deslizar: se le ofrece eliminar como acción
                 .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(); true }) },
-        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate, paymentsLeft, author) }
+        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate, paymentsLeft, author, refundedCents) }
     }
 }
 
@@ -342,6 +345,7 @@ private fun ExpenseRow(
     duplicate: Boolean,
     paymentsLeft: Int?,
     author: SharedPerson?,
+    refundedCents: Long,
 ) {
     Row(
         modifier = Modifier
@@ -359,9 +363,13 @@ private fun ExpenseRow(
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(expense.merchant, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val uncategorised = category == null && !expense.isIncome
+            val uncategorised = expense.isUncategorized
             Text(
-                (category?.name ?: if (expense.isIncome) tr("Ingreso", "Income") else tr("Sin categoría · toca para asignar", "Uncategorised · tap to assign")) +
+                (category?.name ?: when {
+                    expense.isIncome -> tr("Ingreso", "Income")
+                    uncategorised -> tr("Sin categoría · toca para asignar", "Uncategorised · tap to assign")
+                    else -> tr("Sin categoría", "Uncategorised")
+                }) +
                     " · " + if (showDate) dateOf(expense.timestamp).shortLabel() else timeLabel(expense.timestamp),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (uncategorised) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -377,14 +385,15 @@ private fun ExpenseRow(
                 ExpenseSource.IMPORTED -> tr("Banco", "Bank")
                 ExpenseSource.MANUAL -> null
             }
-            if (duplicate || expense.isRefund || source != null || expense.receipt != null || author != null) {
+            if (duplicate || expense.isRefund || source != null || expense.receipt != null || author != null || refundedCents > 0) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 5.dp)) {
                     if (author != null) Pill("${author.emoji} ${author.name}", author.color())
                     when {
                         duplicate -> Pill(tr("¿Repetido?", "Repeated?"), SectionColors.limits)
-                        expense.isRefund -> Pill(tr("Devolución", "Refund"), SectionColors.goals)
+                        expense.isRefund -> Pill(Bizum.label(expense.note), SectionColors.goals)
                         source != null -> Pill(source, if (expense.source == ExpenseSource.RECURRING) SectionColors.recurring else SectionColors.import)
                     }
+                    if (refundedCents > 0) (expense.amountCents - refundedCents).let { Pill(tr("Te ha costado ${formatCents(it)}", "It cost you ${formatCents(it)}"), SectionColors.goals) }
                     if (expense.receipt != null) Pill(tr("Ticket", "Receipt"), SectionColors.settings)
                 }
             }

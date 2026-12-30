@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 // Lo que necesita un perfil compartido para entenderse con los otros móviles. En los demás perfiles, estas tablas están vacías.
 
 /**
- * Algo del perfil compartido: su identificador común ([uid], el mismo en todos los móviles) y su último cambio. (v17)
+ * Algo del perfil compartido: su identificador común ([uid], el mismo en todos los móviles) y su último cambio. (v18)
  * Una categoría puede tener dos: si dos personas crean la misma a la vez, son una sola con los dos identificadores.
  */
 @Entity(tableName = "shared_rows", indices = [Index("kind", "localId")])
@@ -36,6 +36,8 @@ data class SharedRow(
      */
     val category: String? = null,
     val charge: String? = null,
+    /** En lo que te devuelven, el identificador del gasto del que es: se recuerda igual que los anteriores. */
+    val refund: String? = null,
 ) {
     companion object {
         const val CATEGORY = "category"
@@ -47,7 +49,7 @@ data class SharedRow(
     }
 }
 
-/** Una fila que ha cambiado en este móvil. Lo apuntan unos disparadores que solo tienen los perfiles compartidos. (v17) */
+/** Una fila que ha cambiado en este móvil. Lo apuntan unos disparadores que solo tienen los perfiles compartidos. (v18) */
 @Entity(tableName = "shared_marks", primaryKeys = ["kind", "localId"])
 data class SharedMark(val kind: String, val localId: Long, val at: Long)
 
@@ -81,6 +83,10 @@ interface SharedDao {
 
     @Query("UPDATE expenses SET recurringId = :id WHERE id IN (SELECT localId FROM shared_rows WHERE kind = '${SharedRow.EXPENSE}' AND deleted = 0 AND charge = :uid)")
     suspend fun linkPayments(uid: String, id: Long)
+
+    // Lo que devolvieron de un gasto que llega después
+    @Query("UPDATE expenses SET refundOf = :id WHERE id IN (SELECT localId FROM shared_rows WHERE kind = '${SharedRow.EXPENSE}' AND deleted = 0 AND refund = :uid)")
+    suspend fun linkRefunds(uid: String, id: Long)
 
     /** Si el pago del [day] del cargo fijo [chargeId] ya está apuntado (o alguien lo ha borrado), aquí o en otro móvil. */
     suspend fun alreadyLogged(chargeId: Long, day: LocalDate): Boolean = uidOf(SharedRow.RECURRING, chargeId)?.let { row(sharedPaymentUid(it, day)) } != null

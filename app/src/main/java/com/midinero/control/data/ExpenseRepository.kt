@@ -7,7 +7,10 @@ import com.midinero.control.domain.CategoryNames
 import com.midinero.control.domain.currentPeriod
 import android.content.Context
 import androidx.core.content.edit
+import com.midinero.control.domain.Bizum
 import com.midinero.control.domain.Categorizer
+import com.midinero.control.domain.PendingBizum
+import com.midinero.control.domain.PersonBalance
 import com.midinero.control.domain.MerchantCatalog
 import com.midinero.control.domain.ImportedRow
 import com.midinero.control.domain.Currencies
@@ -183,7 +186,14 @@ class ExpenseRepository(
      * la app recuerda la categoría para ese comercio y la aplica a sus gastos sin categorizar.
      */
     suspend fun updateExpense(old: Expense, new: Expense, learnMerchant: Boolean) {
-        expenseDao.update(new)
+        db.withTransaction {
+            // Si deja de ser un gasto, lo que te devolvieron ya no es de nada; si deja de ser una devolución, tampoco es de un gasto
+            val purchase = !new.isIncome && new.amountCents > 0
+            expenseDao.update(if (new.isRefund) new else new.copy(refundOf = null, paidBackAt = null))
+            for (r in expenseDao.refundsOf(old.id)) {
+                if (purchase) expenseDao.update(followed(r, old, new)) else expenseDao.update(r.copy(refundOf = null, paidBackAt = null))
+            }
+        }
         val catId = new.categoryId
         if (learnMerchant && catId != null && old.categoryId != catId) {
             learn(new.merchant, catId)
@@ -205,7 +215,17 @@ class ExpenseRepository(
         if (ids.isNotEmpty()) expenseDao.setCategory(ids, categoryId)
     }
 
-    suspend fun deleteExpense(expense: Expense) = expenseDao.delete(expense)
+    /** Lo que te devolvieron de un gasto lo sigue en todo: comercio, categoría, viaje y, si restaba en su misma fecha, también en ella. */
+    private fun followed(refund: Expense, old: Expense, new: Expense): Expense = refund.copy(
+        merchant = new.merchant, categoryId = new.categoryId, tripId = new.tripId,
+        timestamp = if (dateOf(refund.timestamp) == dateOf(old.timestamp)) refund.timestamp + (new.timestamp - old.timestamp) else refund.timestamp,
+    )
+
+    /** Borra un movimiento y, si es un gasto, también lo que te devolvieron de él. Devuelve todo lo borrado, para poder deshacerlo. */
+    suspend fun deleteExpense(expense: Expense): List<Expense> = db.withTransaction {
+        val refunds = expenseDao.refundsOf(expense.id)
+        (refunds + expense).onEach { expenseDao.delete(it) }
+    }
 
     suspend fun setCategory(ids: List<Long>, categoryId: Long) {
         if (ids.isNotEmpty()) expenseDao.setCategory(ids, categoryId)
@@ -230,10 +250,15 @@ class ExpenseRepository(
                 }
             }
             // El viaje y el cargo fijo son de este perfil: allí su número sería el de otro
-            val copy = expense.copy(id = 0, categoryId = categoryId, accountId = accountId, tripId = null, recurringId = null, receipt = receipt)
-            copy.copy(id = other.addExpense(copy))
+            val copy = expense.copy(id = 0, categoryId = categoryId, accountId = accountId, tripId = null, recurringId = null, receipt = receipt, refundOf = null)
+            val saved = copy.copy(id = other.addExpense(copy))
+            // Lo que te devolvieron de un gasto va con él
+            expenseDao.refundsOf(expense.id).forEach {
+                other.addExpense(it.copy(id = 0, categoryId = categoryId, accountId = null, tripId = null, refundOf = saved.id))
+            }
+            saved
         }
-        expenseDao.delete(expense)
+        deleteExpense(expense)
         return moved
     }
 
@@ -290,6 +315,7 @@ class ExpenseRepository(
                 timestamp = timestamp,
                 source = ExpenseSource.GOOGLE_PAY,
                 rawText = rawText.take(500),
+                refundOf = original?.id,
                 accountId = if (Profiles.features.value.paymentMethods) {
                     com.midinero.control.domain.PaymentMethods.forDetected(sourcePackage, prefs.paymentMethodApps, prefs.defaultPaymentMethod, accountDao.getAll())
                 } else null,
@@ -343,8 +369,115 @@ class ExpenseRepository(
             timestamp = timestamp,
             tripId = original.tripId,
             source = ExpenseSource.MANUAL,
+            refundOf = original.id,
         )
         return refund.copy(id = expenseDao.insert(refund))
+    }
+
+    // ---------- Lo que te devuelven los amigos ----------
+
+    /** Cuánto te han devuelto de cada gasto (por su id). */
+    val refunded: Flow<Map<Long, Long>> = expenseDao.observeRefunded().map { list -> list.associate { it.expenseId to it.cents } }
+
+    fun observeRefundsOf(expenseId: Long): Flow<List<Expense>> = expenseDao.observeRefundsOf(expenseId)
+
+    /** Gastos de los últimos meses de los que te pueden estar devolviendo algo, del más reciente al más antiguo. */
+    suspend fun recentPurchases(until: Long = System.currentTimeMillis()): List<Expense> =
+        expenseDao.purchasesBetween(until - Bizum.WINDOW_DAYS * 24 * 3600 * 1000, until + 24 * 3600 * 1000)
+
+    /**
+     * Resta de [purchase] lo que te ha devuelto alguien. Cuenta en la fecha del gasto, no en la que llega el dinero: así, el mes
+     * de la cena enseña lo que te costó a ti. Como mucho, lo que quede por devolver.
+     */
+    suspend fun payBack(purchase: Expense, cents: Long, from: String, receivedAt: Long = System.currentTimeMillis(), bizum: Boolean = true): Expense? = db.withTransaction {
+        require(cents > 0)
+        // Como está ahora: puede haber cambiado (o haberse borrado) desde que se eligió
+        val now = expenseDao.getById(purchase.id)?.takeIf { !it.isIncome && it.amountCents > 0 } ?: return@withTransaction null
+        val left = now.amountCents + expenseDao.refundsOf(now.id).sumOf { it.amountCents }
+        if (left <= 0) return@withTransaction null
+        val refund = Expense(
+            amountCents = -cents.coerceAtMost(left), merchant = now.merchant, note = Bizum.note(from, dateOf(receivedAt), bizum),
+            categoryId = now.categoryId, timestamp = now.timestamp, tripId = now.tripId, source = ExpenseSource.MANUAL, refundOf = now.id, paidBackAt = receivedAt,
+        )
+        refund.copy(id = expenseDao.insert(refund))
+    }
+
+    /** Un ingreso que en realidad era alguien pagándote su parte: deja de ser un ingreso y se resta del gasto. */
+    suspend fun payBackWithIncome(income: Expense, purchase: Expense): Expense? = db.withTransaction {
+        val refund = payBack(purchase, income.amountCents, Bizum.personIn(income.merchant), income.timestamp, Bizum.isBizum("${income.merchant} ${income.note} ${income.rawText}"))
+            ?: return@withTransaction null
+        expenseDao.delete(income)
+        refund.copy(rawText = income.rawText, source = income.source).also { expenseDao.update(it) }
+    }
+
+    /** Deshace [payBackWithIncome]: vuelve a ser un ingreso. */
+    suspend fun undoPayBack(refund: Expense, income: Expense) = db.withTransaction {
+        expenseDao.delete(refund)
+        expenseDao.insert(income)
+    }
+
+    /**
+     * Guarda un Bizum recibido a la espera de que digas de qué gasto es, y te lo pregunta en un aviso. El mismo Bizum puede llegar
+     * por dos apps (la del banco y la de Bizum) o repetirse: solo cuenta una vez.
+     */
+    suspend fun addReceivedBizum(bizum: PendingBizum): Boolean = detectionLock.withLock {
+        val eventId = "bizum:${bizum.id}"
+        val list = prefs.pendingBizums
+        if (db.ingestionDao().contains(eventId)) return@withLock false
+        db.ingestionDao().insert(IngestionReceipt(eventId))
+        if (list.any { it.amountCents == bizum.amountCents && kotlin.math.abs(it.time - bizum.time) < 3 * 60_000 }) return@withLock false
+        // De alguien del perfil compartido: el dinero pasa de un bolsillo a otro, pero lo gastado entre los dos es lo mismo
+        if (people.first().any { it.id != prefs.shareDevice && !it.left && Bizum.sameName(it.name, bizum.from) }) return@withLock false
+        prefs.pendingBizums = list + bizum
+        val debtor = Bizum.debtor(bizum, debtDao.getAll())
+        AppNotifications.bizumReceived(context, bizum, debtor, if (debtor != null) emptyList() else bizumCandidates(bizum).take(2))
+        true
+    }
+
+    suspend fun expenseById(id: Long): Expense? = expenseDao.getById(id)
+
+    /**
+     * Los gastos de los que puede ser un Bizum, el más probable primero. Con [all], al final van también los que ya casi están
+     * devueltos o costaron menos que el Bizum, por si es uno de ellos.
+     */
+    suspend fun bizumCandidates(bizum: PendingBizum, all: Boolean = false): List<Expense> {
+        val purchases = recentPurchases(bizum.time)
+        val back = refunded.first()
+        val best = Bizum.candidates(bizum, purchases, back, categoryDao.getAll().associateBy { it.id })
+        if (!all) return best
+        val known = best.map { it.id }.toSet()
+        return best + purchases.filter { it.id !in known && it.amountCents > (back[it.id] ?: 0) }
+    }
+
+    fun removePendingBizum(id: String) { prefs.pendingBizums = prefs.pendingBizums.filterNot { it.id == id } }
+
+    /** Resta un Bizum pendiente de [purchase]. Devuelve lo apuntado, o null si de ese gasto ya no queda nada por devolver. */
+    suspend fun assignBizum(bizum: PendingBizum, purchase: Expense): Expense? =
+        payBack(purchase, bizum.amountCents, bizum.from, bizum.time, bizum.bizum)?.also { removePendingBizum(bizum.id) }
+
+    /** El Bizum es de alguien que te debía dinero: salda lo suyo o, si no llega (o se pasa), lo que cubra. Devuelve cómo deshacerlo. */
+    suspend fun settleWithBizum(bizum: PendingBizum, debtor: PersonBalance): suspend () -> Unit {
+        removePendingBizum(bizum.id)
+        if (bizum.amountCents == debtor.balanceCents) {
+            val pending = debtDao.getAll().filter { it.settledAt == null && it.person.trim().equals(debtor.person.trim(), ignoreCase = true) }
+            settlePerson(debtor.person)
+            return { pending.forEach { debtDao.update(it) }; keepPendingBizum(bizum) }
+        }
+        val part = Debt(person = debtor.person, amountCents = -bizum.amountCents, note = bizum.title())
+        val id = debtDao.insert(part)
+        return { debtDao.delete(part.copy(id = id)); keepPendingBizum(bizum) }
+    }
+
+    /** Vuelve a dejar un Bizum a la espera (deshacer). */
+    fun keepPendingBizum(bizum: PendingBizum) { prefs.pendingBizums = prefs.pendingBizums.filterNot { it.id == bizum.id } + bizum }
+
+    /** Un Bizum que no es de ningún gasto: se apunta como ingreso. */
+    suspend fun logBizumAsIncome(bizum: PendingBizum): Expense {
+        val income = Expense(
+            amountCents = bizum.amountCents, merchant = bizum.title(), note = bizum.concept, timestamp = bizum.time, source = ExpenseSource.GOOGLE_PAY, isIncome = true,
+            categoryId = categoryDao.getAll().firstOrNull { it.isIncome && CategoryNames.matches(it.name, DefaultCategories.OTROS_INGRESOS) }?.id,
+        )
+        return income.copy(id = expenseDao.insert(income)).also { removePendingBizum(bizum.id) }
     }
 
     /**
@@ -562,11 +695,14 @@ class ExpenseRepository(
      */
     suspend fun shareExpense(expense: Expense, people: List<String>) {
         if (people.isEmpty() || expense.isIncome) return
-        val (mine, others) = Split.equal(expense.amountCents, people)
         db.withTransaction {
+            // Si ya te han devuelto algo, se reparte lo que queda
+            val back = expenseDao.refundsOf(expense.id).sumOf { it.amountCents }
+            if (expense.amountCents + back <= 0) return@withTransaction
+            val (mine, others) = Split.equal(expense.amountCents + back, people)
             val names = people.joinToString(", ")
             val note = listOf(expense.note, tr("Compartido con $names (total ${formatCents(expense.amountCents)})", "Shared with $names (total ${formatCents(expense.amountCents)})")).filter { it.isNotBlank() }.joinToString(" · ")
-            expenseDao.update(expense.copy(amountCents = mine, note = note.take(300)))
+            expenseDao.update(expense.copy(amountCents = mine - back, note = note.take(300)))
             others.forEach { (person, cents) ->
                 debtDao.insert(Debt(person = person, amountCents = cents, note = expense.merchant, expenseId = expense.id))
             }
@@ -655,6 +791,8 @@ class ExpenseRepository(
     suspend fun clearDemo() {
         db.withTransaction {
             expenseDao.deleteByRawText(DEMO_MARKER)
+            // Y lo que se restó de ellos probando la app
+            expenseDao.deleteRefundsOfNothing()
             val ids = prefs.demoIds
             recurringDao.getAll().filter { "r${it.id}" in ids }.forEach { recurringDao.delete(it) }
             goalDao.getGoals().filter { "g${it.id}" in ids }.forEach { goalDao.delete(it) }
@@ -696,6 +834,23 @@ class ExpenseRepository(
             if (i < 0) return false
             pool.removeAt(i)
             return true
+        }
+        // Lo que ya se restó de un gasto (o espera a que digas de cuál es) sale en el fichero como un ingreso del día en que
+        // llegó: no se vuelve a apuntar
+        class Back(val date: java.time.LocalDate, val cents: Long, val raw: String)
+        val back = if (dates.isEmpty()) mutableListOf() else (
+            expenseDao.paidBackBetween(
+                dates.min().minusDays(2).atStartOfDay(zone).toInstant().toEpochMilli(),
+                dates.max().plusDays(3).atStartOfDay(zone).toInstant().toEpochMilli(),
+            ).map { Back(dateOf(it.paidBackAt!!), -it.amountCents, it.rawText) } +
+                prefs.pendingBizums.map { Back(dateOf(it.time), it.amountCents, "") }
+            ).toMutableList()
+        fun takePaidBack(row: ImportedRow): Boolean {
+            fun same(b: Back) = b.cents == row.amountCents && kotlin.math.abs(java.time.temporal.ChronoUnit.DAYS.between(b.date, row.date)) <= 1
+            // El mismo texto del banco o, si es un Bizum, otro del que no se sabe el texto (llegó por un aviso o se apuntó a mano)
+            val i = back.indexOfFirst { same(it) && it.raw == row.description }.takeIf { it >= 0 }
+                ?: if (Bizum.isBizum(row.description)) back.indexOfFirst { same(it) && it.raw.isEmpty() } else -1
+            return i >= 0 && back.removeAt(i).let { true }
         }
         val rules = customRuleDao.getAll()
         val otherIncome = defaultCategory(DefaultCategories.OTROS_INGRESOS)?.id
@@ -743,6 +898,7 @@ class ExpenseRepository(
             val refund = row.refund || row.amountCents > 0 && PaymentParser.isRefundText(row.description)
             val income = row.amountCents > 0 && !refund
             if (income && !includeIncome) { skipped++; continue }
+            if (income && takePaidBack(row)) { dupes++; continue }
             val abs = kotlin.math.abs(row.amountCents)
             val cents = if (refund) -abs else abs
             val name = RuleMatcher.displayName(rules, row.description)

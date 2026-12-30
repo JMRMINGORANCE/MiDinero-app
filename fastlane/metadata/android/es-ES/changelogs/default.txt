@@ -1,6 +1,6 @@
 • Comparte un perfil con tu pareja: lo que apunta uno le aparece al otro, con su nombre. Se entra escaneando un código, sin cuentas, y va cifrado: solo se lee en vuestros móviles.
 • Mira cuánto lleva cada uno este mes y quién apuntó cada gasto.
-• Los cargos fijos con fin dicen cuántos pagos quedan.
-• Con varios perfiles, cada movimiento y cada aviso dicen en cuál está.
+• Bizums recibidos: di de qué gasto son y se restan de él.
+• 53 apps de pago, bancos y neobancos, con su logo.
 
 Más → Compartir en pareja. Si no compartes ningún perfil, la app no usa Internet.

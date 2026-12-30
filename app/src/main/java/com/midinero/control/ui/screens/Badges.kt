@@ -34,10 +34,12 @@ import com.midinero.control.data.CustomMerchantsState
 import com.midinero.control.domain.CustomMerchants
 import com.midinero.control.domain.KnownMerchant
 import com.midinero.control.domain.MerchantCatalog
+import com.midinero.control.domain.PaymentApp
+import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Gabarito
 import com.midinero.control.ui.theme.LocalDarkTheme
-import com.midinero.control.ui.theme.parseHexColor
 import com.midinero.control.ui.theme.Tone
+import com.midinero.control.ui.theme.parseHexColor
 import com.midinero.control.ui.theme.toneOf
 
 // Distintivos: lo que acompaña a cada movimiento en las listas (la categoría, el comercio, un emoji).
@@ -124,30 +126,44 @@ private fun InitialsBadge(mark: String, tone: Tone, size: Int) {
 fun PersonBadge(name: String, size: Int = 44) =
     InitialsBadge(CustomMerchants.initials(name), toneOf(itemColor(name.trim().lowercase().hashCode().toLong())), size)
 
+/** Un logo sobre blanco, con las esquinas de los demás distintivos y un borde fino. */
+@Composable
+private fun LogoImage(logo: MerchantLogoImage, size: Int) {
+    val shape = badgeShape(size)
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            bitmap = logo.image,
+            contentDescription = null,
+            modifier = if (logo.fullBleed) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding((size * 0.14).dp),
+            contentScale = ContentScale.Fit,
+            filterQuality = FilterQuality.High,
+        )
+    }
+}
+
+/** El icono de una app de pago; si no lo tiene (los servicios de Google), el del pago sin contacto. */
+@Composable
+fun PaymentAppLogo(app: PaymentApp, size: Int = 44) {
+    val context = LocalContext.current
+    val logo = remember(app.packageName) { MerchantLogos.app(context, app.packageName) }
+    if (logo != null) LogoImage(logo, size) else IconBadge(AppIcons.Contactless, SectionColors.rules, size.dp)
+}
+
 /** Logo de una marca conocida o, si no lo hay, sus siglas en sus colores. */
 @Composable
 fun MerchantLogo(known: KnownMerchant, size: Int = 44) {
     val context = LocalContext.current
     val logo = remember(known.name) { MerchantLogos.get(context, known.name) }
     if (logo != null) {
-        val shape = badgeShape(size)
-        Box(
-            modifier = Modifier
-                .size(size.dp)
-                .clip(shape)
-                .background(Color.White)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
-                .clearAndSetSemantics { },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                bitmap = logo.image,
-                contentDescription = null,
-                modifier = if (logo.fullBleed) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding((size * 0.14).dp),
-                contentScale = ContentScale.Fit,
-                filterQuality = FilterQuality.High,
-            )
-        }
+        LogoImage(logo, size)
         return
     }
     val background = parseHexColor(known.color)

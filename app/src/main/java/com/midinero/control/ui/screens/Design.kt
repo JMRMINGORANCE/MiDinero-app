@@ -500,7 +500,7 @@ fun EditorSheet(
                     if (closeOnPrimary) scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
                 },
                 enabled = primaryEnabled,
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp).height(58.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp).heightIn(min = 58.dp),
             ) { Text(primaryText, style = MaterialTheme.typography.titleLarge) }
         }
     }
@@ -819,7 +819,8 @@ private fun ChoiceTile(text: String, selected: Boolean, modifier: Modifier, icon
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
+        // Con la letra muy grande, el sitio es para el texto: la hora no cabía entera
+        if (icon != null && !largeText()) {
             Icon(icon, contentDescription = null, Modifier.size(18.dp), tint = ink)
             Spacer(Modifier.width(5.dp))
         }

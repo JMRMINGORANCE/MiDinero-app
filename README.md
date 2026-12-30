@@ -5,7 +5,8 @@ App Android para controlar tus gastos casi sin esfuerzo, en español e inglés. 
 ## Qué hace
 
 **Apuntar sin esfuerzo**
-- Detecta los pagos con el móvil leyendo la notificación de **Google Wallet / Google Pay** (y, si quieres, de Samsung Wallet, Revolut, N26, BBVA, CaixaBank, Santander, ING u Openbank).
+- Detecta los pagos con el móvil leyendo la notificación de **Google Wallet / Google Pay** y, si quieres, de otras 50 apps españolas repartidas en Pago móvil, Neobancos y Bancos (Samsung Wallet, Revolut, imagin, N26, CaixaBank, Santander, BBVA, Sabadell, ING…).
+- **Bizums recibidos**: di de qué gasto son y se restan de él. Si pagas la cena de todos, cuenta solo lo que te ha costado a ti.
 - Clasifica cada gasto por el comercio (Mercadona → Supermercado, Glovo → Comida a domicilio…) y **aprende** cuando lo corriges.
 - **Categorías personalizadas** con tu nombre, icono y color, creadas desde el propio editor del gasto.
 - Desde el aviso del pago puedes asignar la categoría con un toque, sin abrir la app.

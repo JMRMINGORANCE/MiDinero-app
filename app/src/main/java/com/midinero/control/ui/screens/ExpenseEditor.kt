@@ -57,6 +57,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.MiDineroApp
 import com.midinero.control.data.Category
 import com.midinero.control.data.CustomMerchantsState
@@ -94,6 +96,8 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.domain.zone
 import com.midinero.control.share.SharedPerson
+import com.midinero.control.ui.LocalSnackbarHostState
+import com.midinero.control.ui.PaidBackViewModel
 import com.midinero.control.ui.theme.AppIcons
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -162,8 +166,6 @@ fun ExpenseEditorDialog(
     trips: List<Trip> = emptyList(),
     /** Si se pasa, el selector de categorías ofrece crear una nueva (ver [CategoryPicker]). */
     onCreateCategory: ((Category, (Long?) -> Unit) -> Unit)? = null,
-    /** Apunta la devolución de este gasto por el importe (en positivo) que recibe. */
-    onRefund: ((Long) -> Unit)? = null,
     /** Para un gasto nuevo: datos extra con que empieza (el coche ya elegido, por ejemplo). */
     initialDetails: String? = null,
 ) {
@@ -184,7 +186,13 @@ fun ExpenseEditorDialog(
         )
     }
     var moveMenu by remember { mutableStateOf(false) }
+    // Lo que te han devuelto de un gasto ya apuntado, y restar de un gasto un ingreso que era la parte de un amigo
     var askingRefund by rememberSaveable { mutableStateOf(false) }
+    var choosingPurchase by rememberSaveable { mutableStateOf(false) }
+    val paidBackVm: PaidBackViewModel? = if (expense != null) viewModel() else null
+    val refunded = paidBackVm?.refunded?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val leftToRefund = if (expense == null || expense.isIncome) 0L else expense.amountCents - (refunded[expense.id] ?: 0L)
+    val refundedPurchase = if (expense?.refundOf != null) rememberRefundedPurchase(expense) else null
     val context = LocalContext.current
     val receiptStore = remember { ReceiptStore(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -365,7 +373,10 @@ fun ExpenseEditorDialog(
             )
         }
         if (refundMode) {
-            SheetNote(tr("No es un ingreso: resta de lo gastado en su categoría y su mes.", "It isn't income: it's subtracted from its category's and month's spending."))
+            SheetNote(
+                refundedPurchase?.let { p -> tr("Resta de ${p.merchant} (${formatCents(p.amountCents)}, ${dateOf(p.timestamp).shortLabel()}).", "Taken off ${p.merchant} (${formatCents(p.amountCents)}, ${dateOf(p.timestamp).shortLabel()}).") }
+                    ?: tr("No es un ingreso: resta de lo gastado en su categoría y su mes.", "It isn't income: it's subtracted from its category's and month's spending."),
+            )
         } else if (expense != null && (expense.source != ExpenseSource.MANUAL || author != null)) {
             SheetNote(listOfNotNull(
                 author?.let { tr("Lo apuntó ${it.emoji} ${it.name}", "Logged by ${it.emoji} ${it.name}") },
@@ -480,6 +491,8 @@ fun ExpenseEditorDialog(
                 onDelete = customMerchant?.let { c -> { scope.launch { repo.deleteCustomMerchant(c) } } },
             )
         }
+
+        if (expense != null && leftToRefund < expense.amountCents) PaidBackSection(expense)
 
         FieldLabel(tr("Categoría", "Category"))
         CategoryPicker(shownCategories, categoryId, onCreate = onCreateCategory, isIncome = isIncome) { categoryId = it }
@@ -606,7 +619,8 @@ fun ExpenseEditorDialog(
             if (onOpenHistory != null && !isIncome) add(SheetAction(AppIcons.Clock, tr("Historial", "History"), onClick = onOpenHistory))
             if (onShare != null && !isIncome) add(SheetAction(AppIcons.Share, tr("Compartir", "Share"), onClick = onShare))
             if (onDuplicate != null) add(SheetAction(AppIcons.Copy, tr("Duplicar", "Duplicate"), onClick = onDuplicate))
-            if (onRefund != null && expense != null && !expense.isIncome && expense.amountCents > 0) add(SheetAction(AppIcons.Undo, tr("Devolución", "Refund")) { askingRefund = true })
+            if (leftToRefund > 0) add(SheetAction(AppIcons.Undo, tr("Me han devuelto", "I was paid back")) { askingRefund = true })
+            if (expense != null && expense.isIncome && expense.source != ExpenseSource.RECURRING) add(SheetAction(AppIcons.Undo, tr("Restar de un gasto", "Take off an expense")) { choosingPurchase = true })
             if (onMoveToProfile != null && moveProfiles.isNotEmpty()) add(SheetAction(AppIcons.Swap, tr("Mover a otro perfil", "Move to another profile")) { moveMenu = true })
             if (onDelete != null) add(SheetAction(AppIcons.Delete, tr("Eliminar", "Delete"), danger = true, onClick = onDelete))
         }
@@ -616,12 +630,14 @@ fun ExpenseEditorDialog(
         }
     }
 
-    if (askingRefund && onRefund != null && expense != null) {
-        RefundDialog(
-            maxCents = expense.amountCents,
-            onDismiss = { askingRefund = false },
-            onConfirm = { askingRefund = false; onRefund(it) },
-        )
+    if (askingRefund && expense != null) PaidBackEditor(expense, leftToRefund, onDismiss = { askingRefund = false })
+    if (choosingPurchase && expense != null) {
+        val snackbar = LocalSnackbarHostState.current
+        IncomeToExpenseSheet(expense, onDismiss = { choosingPurchase = false }, onPick = { purchase ->
+            choosingPurchase = false
+            paidBackVm?.subtractIncome(expense, purchase, snackbar)
+            onDismiss()
+        })
     }
 
     if (viewingReceipt) {
@@ -686,34 +702,6 @@ private fun MoveMenu(expanded: Boolean, profiles: List<Profile>, onDismiss: () -
             )
         }
     }
-}
-
-/** Cuánto te devuelven de una compra: por defecto todo, como mucho [maxCents]. */
-@Composable
-private fun RefundDialog(maxCents: Long, onDismiss: () -> Unit, onConfirm: (Long) -> Unit) {
-    var text by rememberSaveable { mutableStateOf(centsToInput(maxCents)) }
-    val cents = parseUserAmount(text)
-    val valid = cents != null && cents in 1..maxCents
-    AppDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr("Apuntar una devolución", "Log a refund")) },
-        text = {
-            Column {
-                Text(
-                    tr("Se apunta hoy, en la misma categoría, y resta de lo gastado. Si te devuelven solo una parte, cambia el importe.", "It's logged today, in the same category, and subtracted from your spending. If only part is refunded, change the amount."),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Spacer(Modifier.height(12.dp))
-                MoneyField(
-                    text, { text = it }, tr("Importe devuelto", "Amount refunded"),
-                    isError = text.isNotBlank() && !valid,
-                    supportingText = if (cents != null && cents > maxCents) tr("Como mucho ${formatCents(maxCents)}", "At most ${formatCents(maxCents)}") else null,
-                )
-            }
-        },
-        confirmButton = { QuietButton(onClick = { onConfirm(cents!!) }, enabled = valid) { Text(tr("Apuntar", "Log")) } },
-        dismissButton = { QuietButton(onClick = onDismiss) { Text(tr("Cancelar", "Cancel")) } },
-    )
 }
 
 /** Importe máximo razonable para un gasto (1 millón de euros). */

@@ -33,13 +33,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.midinero.control.data.AppPrefs
-import com.midinero.control.domain.PaymentApps
+import com.midinero.control.domain.PaymentAppGroup
 import com.midinero.control.domain.Period
 import com.midinero.control.domain.centsToInput
 import com.midinero.control.domain.formatCents
@@ -154,7 +153,6 @@ private fun Bullet(text: String) {
 }
 
 /** Paso 2: de qué apps se leen los pagos. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppsStep(prefs: AppPrefs) {
     var enabledApps by remember { mutableStateOf(prefs.enabledPaymentApps) }
@@ -162,22 +160,14 @@ internal fun AppsStep(prefs: AppPrefs) {
         AppIcons.Cards, SectionColors.debts, Motif.DIAMOND,
         tr("¿Con qué pagas?", "What do you pay with?"),
         tr(
-            "Marca las apps cuyos avisos de pago quieres que lea MiDinero. Google Wallet viene marcada.",
-            "Tick the apps whose payment notifications MiDinero should read. Google Wallet is ticked already.",
+            "Activa las apps cuyos avisos de pago quieres que lea MiDinero. Google Wallet ya viene activada; con la de tu banco se detectan también los Bizums.",
+            "Turn on the apps whose payment notifications MiDinero should read. Google Wallet is already on; with your bank's app, Bizums are detected too.",
         ),
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        PaymentApps.all.forEach { app ->
-            val on = app.packageName in enabledApps
-            AppChip(
-                selected = on,
-                onClick = {
-                    prefs.setPaymentAppEnabled(app.packageName, !on)
-                    enabledApps = prefs.enabledPaymentApps
-                },
-                label = { Text(app.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = if (on) { { Icon(AppIcons.Check, contentDescription = null) } } else null,
-            )
+    TileGroup {
+        PaymentAppsPicker(enabledApps, initial = PaymentAppGroup.WALLETS) { packageName, on ->
+            prefs.setPaymentAppEnabled(packageName, on)
+            enabledApps = prefs.enabledPaymentApps
         }
     }
     FieldHint(tr(

@@ -1,7 +1,7 @@
 MiDinero logs your spending with almost no effort and helps you stay within budget every month. Your data stays on your phone: no account and no ads.
 
 <b>Log without effort</b>
-• Detects the payments you make with your phone (Google Wallet / Google Pay and, if you like, Samsung Wallet, Revolut, N26 and Spanish banks).
+• Detects the payments you make with your phone (Google Wallet / Google Pay and, if you like, Samsung Wallet, PayPal and over 40 banks and neobanks in Spain).
 • Sorts them by merchant and learns when you correct it.
 • Assign the category right from the payment notification, without opening the app.
 • Add expenses and income by hand with autocomplete, or type “12.50 coffee yesterday” and you're done.
@@ -33,6 +33,7 @@ MiDinero logs your spending with almost no effort and helps you stay within budg
 • Trips and events with their own budget: what you pay on those days is logged there automatically.
 • Expenses in dollars, pounds and other currencies converted to euros.
 • Share an expense with friends and keep track of who owes you.
+• Got paid back by Bizum? It comes off the expense you paid, so only your part counts.
 • Savings goals with how much to put aside each month.
 
 <b>On your Wear OS watch</b>

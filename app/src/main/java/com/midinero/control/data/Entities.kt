@@ -40,7 +40,7 @@ enum class ExpenseSource { MANUAL, GOOGLE_PAY, RECURRING, IMPORTED }
         )
     ],
     // merchant y recurringId: sugerencias, duplicados e historial de cargos fijos (v5)
-    indices = [Index("categoryId"), Index("timestamp"), Index("merchant"), Index("recurringId"), Index("tripId"), Index("accountId")],
+    indices = [Index("categoryId"), Index("timestamp"), Index("merchant"), Index("recurringId"), Index("tripId"), Index("accountId"), Index("refundOf")],
 )
 data class Expense(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -68,9 +68,16 @@ data class Expense(
     val accountId: Long? = null,
     /** Datos extra según el panel de su categoría: litros, km, kWh, m³… (ver ExpenseDetails). (v14) */
     val details: String? = null,
+    /** En lo que te devuelven (en negativo): el gasto del que es, si se sabe. (v17) */
+    val refundOf: Long? = null,
+    /** En lo que te devuelve un amigo: cuándo llegó el dinero ([timestamp] es la fecha del gasto, para que reste en su mes). (v17) */
+    val paidBackAt: Long? = null,
 ) {
     /** Devolución de una compra: se guarda en negativo para que reste del gasto de su categoría y su mes. */
     val isRefund: Boolean get() = !isIncome && amountCents < 0
+
+    /** Le falta la categoría. Lo que te devuelven de un gasto lleva la suya: no hay que ponérsela aparte. */
+    val isUncategorized: Boolean get() = categoryId == null && !isIncome && refundOf == null
 }
 
 /** Regla aprendida: cuando aparezca este comercio, asignar esta categoría. */
@@ -105,6 +112,9 @@ data class TripTotal(
 
 /** Cuántas veces se ha apuntado un recurrente y cuánto suma. */
 data class RecurringHistory(val count: Int, val totalCents: Long)
+
+/** Lo que te han devuelto de un gasto (en positivo). */
+data class Refunded(val expenseId: Long, val cents: Long)
 
 /** Un pago de un cargo fijo con fin y cuántos quedaban después de él. */
 data class PaymentsLeft(val expenseId: Long, val remaining: Int)

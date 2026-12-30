@@ -59,7 +59,7 @@ fun RowScope.RowBody(
     extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.titleSmall, color = titleColor, maxLines = if (largeText()) 2 else 1, overflow = TextOverflow.Ellipsis)
         if (!detail.isNullOrBlank()) {
             Text(
                 detail,

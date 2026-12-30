@@ -188,13 +188,22 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     }
 }
 
-/** v16 -> v17: perfiles compartidos (el identificador común de cada cosa y lo que falta por enviar). */
+/** v16 -> v17: de qué gasto es lo que te devuelven (un Bizum de la cena que pagaste tú, por ejemplo). */
 val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `expenses` ADD COLUMN `refundOf` INTEGER")
+        db.execSQL("ALTER TABLE `expenses` ADD COLUMN `paidBackAt` INTEGER")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_expenses_refundOf` ON `expenses` (`refundOf`)")
+    }
+}
+
+/** v17 -> v18: perfiles compartidos (el identificador común de cada cosa y lo que falta por enviar). */
+val MIGRATION_17_18 = object : Migration(17, 18) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS `shared_rows` (`uid` TEXT NOT NULL, `kind` TEXT NOT NULL, `localId` INTEGER NOT NULL, " +
                 "`changedAt` INTEGER NOT NULL, `changedBy` TEXT NOT NULL, `author` TEXT NOT NULL, `deleted` INTEGER NOT NULL, " +
-                "`pending` INTEGER NOT NULL, `known` TEXT NOT NULL, `category` TEXT, `charge` TEXT, PRIMARY KEY(`uid`))"
+                "`pending` INTEGER NOT NULL, `known` TEXT NOT NULL, `category` TEXT, `charge` TEXT, `refund` TEXT, PRIMARY KEY(`uid`))"
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_shared_rows_kind_localId` ON `shared_rows` (`kind`, `localId`)")
         db.execSQL("CREATE TABLE IF NOT EXISTS `shared_marks` (`kind` TEXT NOT NULL, `localId` INTEGER NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`kind`, `localId`))")
@@ -203,6 +212,6 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
 
 val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
-    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
+    MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18,
 )
 

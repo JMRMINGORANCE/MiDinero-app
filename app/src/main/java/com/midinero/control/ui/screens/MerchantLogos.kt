@@ -28,12 +28,16 @@ object MerchantLogos {
 
     fun get(context: Context, name: String): MerchantLogoImage? {
         val k = key(name)
-        val cached = cache.getOrPut(k) { load(context, k) ?: missing }
+        val cached = cache.getOrPut(k) { load(context, "logos/$k.webp") ?: missing }
         return cached as? MerchantLogoImage
     }
 
-    private fun load(context: Context, key: String): MerchantLogoImage? = runCatching {
-        context.assets.open("logos/$key.webp").use { BitmapFactory.decodeStream(it) }
+    /** El icono de una app de pago (assets/apps, los baja tools/logos/fetch_app_icons.py). */
+    fun app(context: Context, packageName: String): MerchantLogoImage? =
+        cache.getOrPut("app:$packageName") { load(context, "apps/$packageName.webp") ?: missing } as? MerchantLogoImage
+
+    private fun load(context: Context, path: String): MerchantLogoImage? = runCatching {
+        context.assets.open(path).use { BitmapFactory.decodeStream(it) }
     }.getOrNull()?.let { MerchantLogoImage(it.asImageBitmap(), isFullBleed(it)) }
 
     /** Si las cuatro esquinas son opacas, el logo trae su propio fondo y se dibuja a sangre. */

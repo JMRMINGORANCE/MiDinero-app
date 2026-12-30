@@ -201,8 +201,28 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE categoryId IS NULL")
     suspend fun getUncategorized(): List<Expense>
 
-    @Query("UPDATE expenses SET categoryId = :categoryId WHERE id IN (:ids)")
+    /** También a lo que te devolvieron de esos gastos, que resta en la misma categoría. */
+    @Query("UPDATE expenses SET categoryId = :categoryId WHERE id IN (:ids) OR refundOf IN (:ids)")
     suspend fun setCategory(ids: List<Long>, categoryId: Long)
+
+    /** Lo que te han devuelto de un gasto. */
+    @Query("SELECT * FROM expenses WHERE refundOf = :id ORDER BY timestamp, id")
+    suspend fun refundsOf(id: Long): List<Expense>
+
+    @Query("SELECT * FROM expenses WHERE refundOf = :id ORDER BY timestamp, id")
+    fun observeRefundsOf(id: Long): Flow<List<Expense>>
+
+    /** Borra lo devuelto de gastos que ya no existen. */
+    @Query("DELETE FROM expenses WHERE refundOf IS NOT NULL AND refundOf NOT IN (SELECT id FROM expenses)")
+    suspend fun deleteRefundsOfNothing()
+
+    /** Lo que te devolvieron los amigos en esas fechas, sea del gasto que sea. */
+    @Query("SELECT * FROM expenses WHERE paidBackAt >= :from AND paidBackAt < :to")
+    suspend fun paidBackBetween(from: Long, to: Long): List<Expense>
+
+    /** Cuánto te han devuelto de cada gasto. */
+    @Query("SELECT refundOf AS expenseId, -SUM(amountCents) AS cents FROM expenses WHERE refundOf IS NOT NULL GROUP BY refundOf")
+    fun observeRefunded(): Flow<List<Refunded>>
 
     @Query("SELECT * FROM expenses WHERE tripId = :tripId ORDER BY timestamp DESC")
     fun observeByTrip(tripId: Long): Flow<List<Expense>>

@@ -177,19 +177,40 @@ class MigrationTest {
         }
     }
 
-    /** v17: lo de los perfiles compartidos, vacío, y lo que había sigue igual. */
+    /** v17: lo que ya había no es la devolución de ningún gasto concreto. */
     @Test
     fun migrate16To17() = runBlocking {
         val name = "migrate-16-17.db"
         createDatabase(name, 16).apply {
-            execSQL("INSERT INTO categories (id, name, emoji, colorHex, monthlyLimitCents, isDefault, isIncome, hidden, sortOrder, kind) VALUES (1, 'Ocio', '🎉', '#7048E8', 10000, 1, 0, 0, 0, NULL)")
-            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome) VALUES (7, 1250, 'Cine', '', 1, 1700000000000, 'MANUAL', '', 0)")
+            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome) VALUES (1, 10000, 'Zara', '', NULL, 1000, 'MANUAL', '', 0)")
+            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome) VALUES (2, -3000, 'Zara', 'Devolución', NULL, 2000, 'MANUAL', '', 0)")
             close()
         }
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*ALL_MIGRATIONS).allowMainThreadQueries().build()
         try {
             db.openHelper.writableDatabase
-            assertEquals("Cine", db.expenseDao().getAll().single().merchant)
+            val all = db.expenseDao().getAll()
+            assertEquals(listOf(10_000L, -3_000L), all.map { it.amountCents })
+            assertEquals(listOf(null, null), all.map { it.refundOf })
+        } finally {
+            db.close()
+        }
+    }
+
+    /** v18: lo de los perfiles compartidos, vacío, y lo que había sigue igual. */
+    @Test
+    fun migrate17To18() = runBlocking {
+        val name = "migrate-17-18.db"
+        createDatabase(name, 17).apply {
+            execSQL("INSERT INTO categories (id, name, emoji, colorHex, monthlyLimitCents, isDefault, isIncome, hidden, sortOrder, kind) VALUES (1, 'Ocio', '🎉', '#7048E8', 10000, 1, 0, 0, 0, NULL)")
+            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome) VALUES (7, 1250, 'Cine', '', 1, 1700000000000, 'MANUAL', '', 0)")
+            execSQL("INSERT INTO expenses (id, amountCents, merchant, note, categoryId, timestamp, source, rawText, isIncome, refundOf, paidBackAt) VALUES (8, -600, 'Cine', 'Bizum de Ana', 1, 1700000000000, 'MANUAL', '', 0, 7, 1700000500000)")
+            close()
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*ALL_MIGRATIONS).allowMainThreadQueries().build()
+        try {
+            db.openHelper.writableDatabase
+            assertEquals(listOf(null, 7L), db.expenseDao().getAll().map { it.refundOf })
             assertEquals(emptyList<SharedRow>(), db.sharedDao().pending())
             db.expenseDao().deleteAll()
             assertEquals(emptyList<SharedMark>(), db.sharedDao().marks())

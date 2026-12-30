@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.midinero.control.share.SharePush
+import kotlinx.coroutines.cancel
 
 /** Aplicación para los tests de interfaz: igual que la real, pero con WorkManager de pruebas. */
 class TestApp : MiDineroApp() {
@@ -26,5 +27,11 @@ class TestApp : MiDineroApp() {
         // Los tests no le piden nada a Firebase: el que lo necesita pone aquí su respuesta
         SharePush.source = { null }
         super.onCreate()
+    }
+
+    /** Al acabar cada test se para lo que siga en segundo plano: si no, se cuela en el siguiente (y en su servidor de mentira). */
+    override fun onTerminate() {
+        appScope.cancel()
+        super.onTerminate()
     }
 }
