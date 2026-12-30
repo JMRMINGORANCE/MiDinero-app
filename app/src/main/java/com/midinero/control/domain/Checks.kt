@@ -83,42 +83,6 @@ object PriceChanges {
             .sortedByDescending { it.date }
 }
 
-/** Cómo va una categoría este mes frente a su media de los meses anteriores. */
-data class CategoryComparison(
-    val categoryId: Long?,
-    val currentCents: Long,
-    /** Lo que se gastará a fin de mes a este ritmo (igual que [currentCents] en un mes ya cerrado). */
-    val projectedCents: Long,
-    val averageCents: Long,
-) {
-    /** Diferencia de lo previsto frente a la media, en %. */
-    val deltaPercent: Int get() = if (averageCents <= 0) 0 else ((projectedCents - averageCents) * 100 / averageCents).toInt()
-}
-
-object CategoryAverages {
-    /**
-     * Compara cada categoría del [month] con su media de los [months] meses anteriores que tienen algún gasto.
-     * En el mes en curso se compara lo previsto a fin de mes (al ritmo actual). Ordenado por la desviación en euros.
-     */
-    fun compare(month: YearMonth, expenses: List<Expense>, today: LocalDate = LocalDate.now(), months: Int = 6): List<CategoryComparison> {
-        val spending = expenses.filter { !it.isIncome }
-        val byMonth = spending.groupBy { monthOf(it.timestamp) }
-        val previous = (1..months).map { month.minusMonths(it.toLong()) }.filter { !byMonth[it].isNullOrEmpty() }
-        if (previous.isEmpty()) return emptyList()
-        val isCurrent = month == periodOf(today)
-        val scale = if (isCurrent) month.lengthInDays().toDouble() / month.dayIndex(today).coerceAtLeast(1) else 1.0
-        val current = byMonth[month].orEmpty().groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amountCents } }
-        val averages = previous.flatMap { byMonth[it].orEmpty() }.groupBy { it.categoryId }
-            .mapValues { (_, l) -> l.sumOf { it.amountCents } / previous.size }
-        return (current.keys + averages.keys).distinct().map { cat ->
-            val now = current[cat] ?: 0L
-            CategoryComparison(cat, now, (now * scale).toLong(), averages[cat] ?: 0L)
-        }
-            .filter { it.averageCents >= 1000 || it.projectedCents >= 1000 }
-            .sortedByDescending { abs(it.projectedCents - it.averageCents) }
-    }
-}
-
 /** Presupuesto que se arrastra: lo que sobró el mes anterior se suma al límite de este. */
 object Rollover {
     /**

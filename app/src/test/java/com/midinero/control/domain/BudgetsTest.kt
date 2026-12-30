@@ -38,27 +38,6 @@ class BudgetsTest {
     }
 
     @Test
-    fun `media de tres meses por categoria`() {
-        val list = listOf(
-            exp(LocalDate.of(2025, 6, 5), 9000),
-            exp(LocalDate.of(2025, 7, 5), 3000),
-            exp(LocalDate.of(2025, 8, 5), 3000, cat = 2),
-            exp(LocalDate.of(2025, 9, 5), 99999), // mes actual: no cuenta
-            exp(LocalDate.of(2025, 5, 5), 99999), // demasiado antiguo
-            exp(LocalDate.of(2025, 7, 5), 50000, cat = 1, income = true),
-        )
-        val avg = Budgets.monthlyAverageByCategory(list, YearMonth.of(2025, 9))
-        assertEquals(4000L, avg[1])
-        assertEquals(1000L, avg[2])
-    }
-
-    @Test
-    fun `media con un solo mes de datos`() {
-        val list = listOf(exp(LocalDate.of(2025, 8, 5), 30000))
-        assertEquals(30000L, Budgets.monthlyAverageByCategory(list, YearMonth.of(2025, 9))[1])
-    }
-
-    @Test
     fun `meses cumplidos`() {
         val list = listOf(
             exp(LocalDate.of(2025, 7, 5), 9000),

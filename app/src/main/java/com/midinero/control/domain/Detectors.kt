@@ -70,7 +70,7 @@ object SubscriptionDetector {
 object Tips {
 
     /**
-     * Consejos a partir del mes visto y los 3 anteriores. Solo se muestran los que tienen algo que decir.
+     * Consejos a partir del mes visto y los [Usual.MONTHS] anteriores. Solo se muestran los que tienen algo que decir.
      */
     fun generate(
         month: YearMonth,
@@ -82,33 +82,17 @@ object Tips {
         val tips = mutableListOf<Tip>()
         val spending = expenses.filter { !it.isIncome }
         val current = spending.filter { monthOf(it.timestamp) == month }
-        val previous = (1..3).map { month.minusMonths(it.toLong()) }
         val isCurrent = month == periodOf(today)
-        // Para comparar un mes a medias, se escala al ritmo del mes
-        val scale = if (isCurrent) month.lengthInDays().toDouble() / month.dayIndex(today).coerceAtLeast(1) else 1.0
-
-        val byCatNow = current.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amountCents } }
-        val byCatBefore = previous.map { m ->
-            spending.filter { monthOf(it.timestamp) == m }.groupBy { it.categoryId }.mapValues { (_, l) -> l.sumOf { it.amountCents } }
-        }
-        val monthsWithData = byCatBefore.count { it.isNotEmpty() }
-        if (monthsWithData >= 2) {
-            byCatNow.forEach { (catId, cents) ->
-                val cat = catId?.let { categories[it] } ?: return@forEach
-                val avg = byCatBefore.sumOf { it[catId] ?: 0L } / monthsWithData
-                if (avg < 2000) return@forEach // menos de 20 €: no merece la pena
-                val projected = (cents * scale).toLong()
-                val pct = ((projected - avg) * 100 / avg).toInt()
-                if (pct >= 30) {
-                    tips += Tip(
-                        "📈",
-                        (if (isCurrent) tr("A este ritmo gastarás", "At this pace you'll spend") else tr("Gastaste", "You spent")) + tr(" un $pct % más de lo habitual en ${cat.name}", " $pct% more than usual on ${cat.name}"),
-                        catId, important = pct >= 60,
-                    )
-                } else if (pct <= -30 && !isCurrent) {
-                    tips += Tip("👏", tr("Gastaste un ${-pct} % menos de lo habitual en ${cat.name}", "You spent ${-pct}% less than usual on ${cat.name}"), catId)
-                }
-            }
+        val usual = Usual.before(month, expenses)
+        // Con un solo mes anterior aún no se sabe qué es lo normal; y en lo que apenas se gasta, no merece la pena
+        if (usual.months.size >= 2) usual.compare(month, current, recurring, today).filter { it.notable && it.usualCents >= 2_000 }.forEach { c ->
+            val cat = c.categoryId?.let { categories[it] } ?: return@forEach
+            val much = tr("${c.label()} en ${cat.name}", "${c.label()} on ${cat.name}")
+            if (c.deltaCents > 0) tips += Tip(
+                "📈", (if (isCurrent) tr("A este ritmo gastarás", "At this pace you'll spend") else tr("Gastaste", "You spent")) + " $much",
+                cat.id, important = c.deltaCents * 100 >= c.usualCents * 60,
+            )
+            else if (!isCurrent) tips += Tip("👏", tr("Gastaste", "You spent") + " $much", cat.id)
         }
 
         PriceChanges.detect(expenses, today).take(2).forEach { c ->

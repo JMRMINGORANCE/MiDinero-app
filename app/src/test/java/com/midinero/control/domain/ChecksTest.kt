@@ -50,20 +50,6 @@ class ChecksTest {
     }
 
     @Test
-    fun `comparacion con la media`() {
-        val sept = YearMonth.of(2025, 9)
-        val list = listOf(
-            exp(LocalDate.of(2025, 7, 5), 10000, cat = 1),
-            exp(LocalDate.of(2025, 8, 5), 20000, cat = 1),
-            exp(LocalDate.of(2025, 9, 5), 30000, cat = 1),
-        )
-        val c = CategoryAverages.compare(sept, list, today = LocalDate.of(2025, 10, 2)).first()
-        assertEquals(15000L, c.averageCents)
-        assertEquals(30000L, c.projectedCents)
-        assertEquals(100, c.deltaPercent)
-    }
-
-    @Test
     fun arrastre() {
         assertEquals(3000L, Rollover.bonus(10000, 7000, true))
         assertEquals(0L, Rollover.bonus(10000, 12000, true))

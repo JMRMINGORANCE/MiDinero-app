@@ -29,8 +29,9 @@ data class MonthStats(
     val incomeTrend: List<Pair<YearMonth, Long>> = emptyList(),
     /** Cargos fijos que aún se cobrarán antes de que acabe el mes (solo en el mes actual). */
     val pendingRecurringCents: Long = 0,
-    /** Cada categoría frente a su media de los 6 meses anteriores. */
-    val vsAverage: List<CategoryComparison> = emptyList(),
+    /** Lo que sueles gastar, y cada categoría frente a ello. */
+    val usual: Usual,
+    val vsUsual: List<CategoryComparison> = emptyList(),
 ) {
     /** Ingresos menos gastos. */
     val balanceCents: Long get() = incomeCents - totalCents
@@ -48,8 +49,7 @@ data class MonthStats(
 object Stats {
 
     /**
-     * Calcula las estadísticas de [month]. [expenses] debe incluir al menos los [trendMonths]
-     * meses que terminan en [month]; lo demás se ignora.
+     * Calcula las estadísticas de [month]. [expenses] debe incluir los [Usual.MONTHS] meses anteriores; lo demás se ignora.
      */
     fun compute(
         month: YearMonth,
@@ -80,14 +80,10 @@ object Stats {
             else -> 0
         }
         val dailyAverage = if (daysElapsed > 0) total / daysElapsed else 0L
-        // Previsión: lo fijo ya apuntado cuenta una vez, se suman los cargos fijos que faltan por llegar
-        // y lo variable se extrapola al ritmo actual.
+        val usual = Usual.before(month, expenses)
         val recurring = current.filter { it.source == ExpenseSource.RECURRING }.sumOf { it.amountCents }
         val pending = if (month == thisMonth) pendingCharges(recurringCharges, today, month.endDateExclusive()) else 0L
-        val projection = if (month == thisMonth && daysElapsed > 0) {
-            val variable = total - recurring
-            recurring + variable * month.lengthInDays() / daysElapsed + pending
-        } else null
+        val projection = if (month == thisMonth && daysElapsed > 0) usual.projection(month, current, recurringCharges, today) else null
 
         val topMerchants = current
             .groupBy { Categorizer.merchantKey(it.merchant).ifBlank { it.merchant.lowercase() } }
@@ -117,7 +113,8 @@ object Stats {
             incomeCents = incomesByMonth[month].orEmpty().sumOf { it.amountCents },
             incomeTrend = trend.map { (ym, _) -> ym to incomesByMonth[ym].orEmpty().sumOf { it.amountCents } },
             pendingRecurringCents = pending,
-            vsAverage = CategoryAverages.compare(month, expenses, today),
+            usual = usual,
+            vsUsual = usual.compare(month, current, recurringCharges, today),
         )
     }
 

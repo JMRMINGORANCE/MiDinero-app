@@ -56,7 +56,7 @@ class DetectorsTest {
             exp(LocalDate.of(2025, 8, 10), 10000, "A"), exp(LocalDate.of(2025, 9, 10), 20000, "A"),
         )
         val tips = Tips.generate(YearMonth.of(2025, 9), list, cats, emptyList(), today = LocalDate.of(2025, 9, 30))
-        assertTrue(tips.any { it.text.contains("100 % más") && it.categoryId == 1L })
+        assertTrue(tips.any { it.text == "A este ritmo gastarás ${roundMoney(10_000)} más de lo normal en Restaurantes" && it.categoryId == 1L && it.important })
         assertTrue(tips.any { it.text.contains("días seguidos sin gastar") })
     }
 }

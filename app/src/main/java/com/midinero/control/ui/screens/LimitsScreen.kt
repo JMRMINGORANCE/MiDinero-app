@@ -59,7 +59,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     val categories by vm.expenseCategories.collectAsStateWithLifecycle()
     val totals by vm.totals.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
-    val suggestions by vm.limitSuggestions.collectAsStateWithLifecycle()
+    val usual by vm.usual.collectAsStateWithLifecycle()
     val compliance by vm.compliance.collectAsStateWithLifecycle()
     val prefsVersion by vm.prefs.changes.collectAsStateWithLifecycle()
     val monthlyBudget = remember(prefsVersion) { vm.prefs.monthlyBudgetCents }
@@ -120,7 +120,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
             if (withoutLimit.isNotEmpty()) item(key = "free") {
                 Section(tr("Sin límite", "No limit"), hint = tr("Toca una categoría para ponérselo", "Tap a category to set one")) {
                     TileGroup {
-                        withoutLimit.forEach { cat -> FreeRow(cat, spent[cat.id] ?: 0L, suggestions[cat.id]) { editingId = cat.id } }
+                        withoutLimit.forEach { cat -> FreeRow(cat, spent[cat.id] ?: 0L, usual[cat.id]) { editingId = cat.id } }
                     }
                 }
             }
@@ -138,7 +138,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
             onDismiss = { editingId = null },
             onSave = { vm.saveCategory(it) { ok -> if (ok) editingId = null else duplicateName(context) } },
             onDelete = { to -> vm.deleteCategory(cat, to, snackbar); editingId = null },
-            suggestionCents = suggestions[cat.id],
+            usualCents = usual[cat.id],
             moveTargets = categories,
         )
     }
@@ -153,7 +153,7 @@ fun LimitsScreen(vm: MainViewModel, onBack: (() -> Unit)? = null) {
     if (editingBudget) {
         BudgetDialog(
             current = monthlyBudget,
-            suggestion = suggestions.values.sum().takeIf { it > 0 }?.let { Budgets.roundSuggestion(it) },
+            suggestion = usual.values.sum().takeIf { it > 0 }?.let { Budgets.roundSuggestion(it) },
             onDismiss = { editingBudget = false },
             onSave = { vm.prefs.monthlyBudgetCents = it; editingBudget = false },
         )
@@ -278,13 +278,13 @@ private fun LimitRow(category: Category, spentCents: Long, compliance: Pair<Int,
 
 /** Una categoría sin límite: lo gastado y, si se sabe, lo que se suele gastar. */
 @Composable
-private fun FreeRow(category: Category, spentCents: Long, suggestion: Long?, onClick: () -> Unit) {
+private fun FreeRow(category: Category, spentCents: Long, usualCents: Long?, onClick: () -> Unit) {
     RankRow(0f, categoryColor(category), onClick = onClick) {
         RowEmoji(category)
         Column(Modifier.weight(1f)) {
             Text(category.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (suggestion != null) {
-                Text(tr("Sueles gastar ${formatCents(suggestion)}", "You usually spend ${formatCents(suggestion)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (usualCents != null) {
+                Text(tr("Sueles gastar ${formatCents(usualCents)}", "You usually spend ${formatCents(usualCents)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text(

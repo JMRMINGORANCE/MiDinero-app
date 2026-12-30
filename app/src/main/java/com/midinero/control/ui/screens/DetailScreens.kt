@@ -22,8 +22,10 @@ import com.midinero.control.domain.Categorizer
 import com.midinero.control.domain.CategoryInsight
 import com.midinero.control.domain.CustomMerchants
 import com.midinero.control.domain.MerchantInsight
+import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
+import com.midinero.control.domain.roundMoney
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.LocalSnackbarHostState
@@ -31,7 +33,6 @@ import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.motifFor
 import java.time.YearMonth
-import kotlin.math.abs
 
 /** Detalle de una categoría: lo que lleva en el mes, su evolución, los comercios y los gastos. */
 @Composable
@@ -44,7 +45,7 @@ fun CategoryDetailScreen(
 ) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
-    val suggestions by vm.limitSuggestions.collectAsStateWithLifecycle()
+    val usual by vm.usual.collectAsStateWithLifecycle()
     val flow = remember(categoryId) { vm.categoryInsight(categoryId) }
     val insight by flow.collectAsState(initial = null)
     val category = categories.firstOrNull { it.id == categoryId }
@@ -63,7 +64,7 @@ fun CategoryDetailScreen(
         item(key = "figures") { CategoryFigures(c, category) }
         item(key = "trend") {
             Section(tr("Evolución", "Trend")) {
-                TrendChart(c.trend, c.trend.indexOfFirst { it.first == month }, category, average = c.averageCents) { vm.setMonth(c.trend[it].first) }
+                TrendChart(c.trend, c.trend.indexOfFirst { it.first == month }, category, average = c.usualCents) { vm.setMonth(c.trend[it].first) }
             }
         }
         if (c.topMerchants.isNotEmpty()) item(key = "merchants") {
@@ -84,13 +85,13 @@ fun CategoryDetailScreen(
             onDismiss = { editing = false },
             onSave = { vm.saveCategory(it) { ok -> if (ok) editing = false else duplicateName(context) } },
             onDelete = { to -> vm.deleteCategory(category, to, snackbar); editing = false; onBack() },
-            suggestionCents = suggestions[category.id],
+            usualCents = usual[category.id],
             moveTargets = categories,
         )
     }
 }
 
-/** Lo gastado este mes (llena la tesela si hay límite), frente al mes anterior y a lo habitual. */
+/** Lo gastado este mes (llena la tesela si hay límite), frente a lo que sueles gastar y al mes anterior. */
 @Composable
 private fun CategoryFigures(c: CategoryInsight, category: Category?) {
     val limit = category?.monthlyLimitCents?.takeIf { it > 0 }
@@ -107,20 +108,16 @@ private fun CategoryFigures(c: CategoryInsight, category: Category?) {
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
-            if (c.previousCents > 0) {
-                val change = ((c.totalCents - c.previousCents) * 100 / c.previousCents).toInt()
+            c.vsUsual?.let { u ->
                 Text(
-                    when {
-                        change > 0 -> tr("$change % más que el mes anterior", "$change% more than the previous month")
-                        change < 0 -> tr("${abs(change)} % menos que el mes anterior", "${abs(change)}% less than the previous month")
-                        else -> tr("Igual que el mes anterior", "Same as the previous month")
-                    },
+                    if (c.month == currentPeriod()) tr("A fin de mes serán unos ${roundMoney(u.projectedCents)}: ${u.label()}", "About ${roundMoney(u.projectedCents)} by month-end: ${u.label()}")
+                    else u.label().replaceFirstChar { it.uppercase() },
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
         TileRows(2, columns = 2) { i, tile ->
-            if (i == 0) StatTile(tr("Sueles gastar", "You usually spend"), formatCents(c.averageCents), tr("al mes", "a month"), tile)
+            if (i == 0) StatTile(tr("Sueles gastar", "You usually spend"), formatCents(c.usualCents), tr("al mes", "a month"), tile)
             else StatTile(tr("Mes anterior", "Previous month"), formatCents(c.previousCents), null, tile)
         }
     }

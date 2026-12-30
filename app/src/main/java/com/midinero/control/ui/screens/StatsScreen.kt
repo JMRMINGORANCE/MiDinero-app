@@ -46,6 +46,7 @@ import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.dateOf
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.percentLabel
+import com.midinero.control.domain.roundMoney
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.MainViewModel
@@ -161,7 +162,7 @@ private fun LazyStaggeredGridScope.monthBlocks(
             onOpenCategory = onOpenCategory,
         )
     }
-    if (s.vsAverage.isNotEmpty()) item(key = "average") { VersusAverage(s, categoryById, onOpenCategory) }
+    if (s.vsUsual.isNotEmpty()) item(key = "usual") { VersusUsual(s, categoryById, onOpenCategory) }
     if (tips.isNotEmpty()) item(key = "tips") {
         Section(tr("Ideas para ti", "Ideas for you")) {
             TileGroup {
@@ -180,7 +181,6 @@ private fun LazyStaggeredGridScope.monthBlocks(
     }
     if (s.trend.any { it.second > 0 }) item(key = "trend") {
         Section(tr("Evolución", "Trend"), hint = tr("Últimos 6 meses · toca un mes para verlo", "Last 6 months · tap a month to see it")) {
-            val withData = s.trend.filter { it.second > 0 }
             ChartCard {
                 BarChart(
                     values = s.trend.map { it.second },
@@ -189,7 +189,7 @@ private fun LazyStaggeredGridScope.monthBlocks(
                     selected = s.trend.indexOfFirst { it.first == s.month },
                     valueLabel = ::formatCents,
                     onSelect = { onMonth(s.trend[it].first) },
-                    average = if (withData.size > 1) withData.sumOf { it.second } / withData.size else null,
+                    average = s.usual.totalCents,
                 )
             }
         }
@@ -278,7 +278,7 @@ private fun MonthFigures(s: MonthStats) {
                 side,
             )
         }
-        if (s.projectionCents != null) FigureTile(tr("Previsión a fin de mes", "Month-end forecast"), tr("Al ritmo actual", "At the current pace"), formatCents(s.projectionCents))
+        if (s.projectionCents != null) FigureTile(tr("Previsión a fin de mes", "Month-end forecast"), tr("Según tu ritmo y lo que sueles gastar", "From your pace and what you usually spend"), formatCents(s.projectionCents))
         else FigureTile(tr("Mes anterior", "Previous month"), s.month.minusMonths(1).longName().replaceFirstChar { it.uppercase() }, formatCents(s.previousTotalCents))
     }
 }
@@ -374,21 +374,21 @@ internal fun MerchantRanking(merchants: List<Pair<String, Long>>, color: Color =
     }
 }
 
-/** Cada categoría frente a su media de los 6 meses anteriores (en el mes en curso, lo previsto a fin de mes). */
+/** Cada categoría frente a lo que sueles gastar en ella (en el mes en curso, lo previsto a fin de mes). */
 @Composable
-private fun VersusAverage(s: MonthStats, categoryById: Map<Long, Category>, onOpenCategory: (Long) -> Unit) {
+private fun VersusUsual(s: MonthStats, categoryById: Map<Long, Category>, onOpenCategory: (Long) -> Unit) {
     val isCurrent = s.month == currentPeriod()
-    val rows = s.vsAverage.take(6)
-    val max = rows.maxOf { maxOf(it.projectedCents, it.averageCents) }.coerceAtLeast(1)
+    val rows = s.vsUsual.take(6)
+    val max = rows.maxOf { maxOf(it.projectedCents, it.usualCents) }.coerceAtLeast(1)
+    val before = s.usual.months.size.let { if (it == 1) tr("lo del mes anterior", "last month's") else tr("tu media de $it meses", "your $it-month average") }
     Section(
-        tr("Frente a tu media", "Versus your average"),
-        hint = if (isCurrent) tr("La barra es lo que llevarás a fin de mes a este ritmo; la muesca, tu media de los 6 meses anteriores.", "The bar is what you'll reach by month-end at this pace; the notch, your average of the previous 6 months.")
-        else tr("La barra es lo que gastaste; la muesca, tu media de los 6 meses anteriores.", "The bar is what you spent; the notch, your average of the previous 6 months."),
+        tr("Frente a lo normal", "Versus your usual"),
+        hint = if (isCurrent) tr("La barra es lo que llevarás a fin de mes; la muesca, lo que sueles gastar ($before).", "The bar is what you'll reach by month-end; the notch, what you usually spend ($before).")
+        else tr("La barra es lo que gastaste; la muesca, lo que sueles gastar ($before).", "The bar is what you spent; the notch, what you usually spend ($before)."),
     ) {
         TileGroup {
             rows.forEach { c ->
                 val category = c.categoryId?.let { categoryById[it] }
-                val delta = c.deltaPercent
                 Tile(Modifier.fillMaxWidth(), onClick = category?.let { { onOpenCategory(it.id) } }) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         CategoryBadge(category)
@@ -396,17 +396,18 @@ private fun VersusAverage(s: MonthStats, categoryById: Map<Long, Category>, onOp
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(categoryName(category), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Pill(
-                                    if (c.averageCents <= 0) tr("nueva", "new") else (if (delta > 0) "+" else if (delta < 0) "−" else "") + percentLabel(abs(delta)),
+                                    if (c.usualCents <= 0) tr("nueva", "new") else (if (c.deltaCents >= 50) "+" else if (c.deltaCents <= -50) "−" else "") + roundMoney(abs(c.deltaCents)),
                                     when {
-                                        c.averageCents <= 0 || abs(delta) < 10 -> NoCategory
-                                        delta > 0 -> BudgetColors.over
+                                        c.usualCents <= 0 || !c.notable -> NoCategory
+                                        c.deltaCents > 0 -> BudgetColors.over
                                         else -> BudgetColors.ok
                                     },
                                 )
                             }
-                            NotchBar(c.projectedCents.toFloat() / max, if (c.averageCents > 0) c.averageCents.toFloat() / max else null, categoryColor(category), Modifier.padding(top = 5.dp, bottom = 3.dp))
+                            NotchBar(c.projectedCents.toFloat() / max, if (c.usualCents > 0) c.usualCents.toFloat() / max else null, categoryColor(category), Modifier.padding(top = 5.dp, bottom = 3.dp))
                             Text(
-                                (if (isCurrent) tr("Previsto ", "Expected ") else "") + formatCents(c.projectedCents) + tr(" · media ", " · average ") + formatCents(c.averageCents),
+                                (if (isCurrent) tr("Previsto ", "Expected ") else "") + formatCents(c.projectedCents) +
+                                    if (c.usualCents > 0) tr(" · sueles gastar ", " · usually ") + formatCents(c.usualCents) else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

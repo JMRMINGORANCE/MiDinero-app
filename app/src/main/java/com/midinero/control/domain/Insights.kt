@@ -1,15 +1,18 @@
 package com.midinero.control.domain
 
 import com.midinero.control.data.Expense
+import com.midinero.control.data.RecurringExpense
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Resumen de una categoría: evolución, media y comercios principales. */
+/** Resumen de una categoría: evolución, lo habitual y comercios principales. */
 data class CategoryInsight(
     val month: YearMonth,
     val totalCents: Long,
     val previousCents: Long,
-    val averageCents: Long,
+    /** Lo que sueles gastar en ella al mes, y este mes frente a ello (null si aún no se sabe). */
+    val usualCents: Long,
+    val vsUsual: CategoryComparison?,
     val trend: List<Pair<YearMonth, Long>>,
     val topMerchants: List<Pair<String, Long>>,
     val monthExpenses: List<Expense>,
@@ -39,17 +42,20 @@ object Insights {
         }
     }
 
-    fun category(categoryId: Long, month: YearMonth, expenses: List<Expense>, months: Int = 6): CategoryInsight {
+    /** [expenses]: todos los del [month] y los [Usual.MONTHS] anteriores; [charges]: tus cargos fijos. */
+    fun category(
+        categoryId: Long, month: YearMonth, expenses: List<Expense>, charges: List<RecurringExpense> = emptyList(), today: LocalDate = LocalDate.now(), months: Int = 6,
+    ): CategoryInsight {
         val mine = expenses.filter { it.categoryId == categoryId && !it.isIncome }
         val trend = trendOf(mine, month, months)
         val current = mine.filter { monthOf(it.timestamp) == month }
-        // Media de los meses anteriores con gasto (el mes en curso está incompleto).
-        val previousMonths = trend.dropLast(1).map { it.second }.filter { it > 0 }
+        val usual = Usual.before(month, expenses)
         return CategoryInsight(
             month = month,
             totalCents = trend.last().second,
             previousCents = trend.getOrNull(trend.size - 2)?.second ?: 0L,
-            averageCents = if (previousMonths.isEmpty()) 0L else previousMonths.sum() / previousMonths.size,
+            usualCents = usual[categoryId],
+            vsUsual = usual.compare(month, current, charges.filter { it.categoryId == categoryId }, today).firstOrNull { it.categoryId == categoryId && it.usualCents > 0 },
             trend = trend,
             topMerchants = current
                 .groupBy { Categorizer.merchantKey(it.merchant).ifBlank { it.merchant.lowercase() } }

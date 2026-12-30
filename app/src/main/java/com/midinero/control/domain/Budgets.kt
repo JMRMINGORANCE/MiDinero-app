@@ -79,21 +79,6 @@ object Budgets {
     }
 
     /**
-     * Gasto medio mensual por categoría en los [months] meses anteriores a [before]
-     * (solo gastos, sin ingresos). Sirve para sugerir límites.
-     */
-    fun monthlyAverageByCategory(expenses: List<Expense>, before: YearMonth, months: Int = 3): Map<Long, Long> {
-        val from = before.minusMonths(months.toLong())
-        val inWindow = expenses.filter { !it.isIncome }.filter { val m = monthOf(it.timestamp); !m.isBefore(from) && m.isBefore(before) }
-        // Solo cuentan los meses con algún gasto: quien empieza con un mes de datos no recibe un límite a un tercio
-        val activeMonths = inWindow.map { monthOf(it.timestamp) }.distinct().size.coerceIn(1, months)
-        return inWindow
-            .filter { it.categoryId != null }
-            .groupBy { it.categoryId!! }
-            .mapValues { (_, list) -> list.sumOf { it.amountCents } / activeMonths }
-    }
-
-    /**
      * Cuántos de los [months] meses anteriores a [before] se quedó cada categoría dentro de [limits].
      * Solo cuenta meses con algún movimiento en la app (para no premiar meses sin datos).
      */

@@ -28,7 +28,7 @@ class InsightsTest {
         val c = Insights.category(1, sept, list)
         assertEquals(4500L, c.totalCents)
         assertEquals(6000L, c.previousCents)
-        assertEquals(4000L, c.averageCents) // (6000 + 2000) / 2 meses con gasto
+        assertEquals(4000L, c.usualCents) // (6000 + 2000) / 2 meses con gasto
         assertEquals("Glovo" to 4000L, c.topMerchants.first())
         assertEquals(3, c.monthExpenses.size)
         assertEquals(6, c.trend.size)

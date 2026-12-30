@@ -41,6 +41,7 @@ import com.midinero.control.domain.SubscriptionCandidate
 import com.midinero.control.domain.SubscriptionDetector
 import com.midinero.control.domain.Tip
 import com.midinero.control.domain.Tips
+import com.midinero.control.domain.Usual
 import com.midinero.control.domain.SpendingCalendar
 import com.midinero.control.domain.YearSummary
 import com.midinero.control.domain.QuickEntry
@@ -149,7 +150,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Estadísticas del mes visto, con los 6 meses anteriores para la tendencia. */
     val stats: StateFlow<MonthStats?> = _month
         .flatMapLatest { m ->
-            combine(repo.expensesBetween(m.minusMonths(6), m), repo.recurring) { list, charges ->
+            combine(repo.expensesBetween(m.minusMonths(Usual.MONTHS.toLong()), m), repo.recurring) { list, charges ->
                 Stats.compute(m, list, recurringCharges = charges)
             }
         }
@@ -180,10 +181,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.filterValues { it > 0 }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** Límite sugerido por categoría (media de 3 meses, redondeada). */
-    val limitSuggestions: StateFlow<Map<Long, Long>> = combine(_month, history) { m, list ->
-        Budgets.monthlyAverageByCategory(list, m).filterValues { it > 0 }.mapValues { Budgets.roundSuggestion(it.value) }
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    /** Lo que sueles gastar al mes en cada categoría. */
+    val usual: StateFlow<Map<Long?, Long>> = combine(_month, history) { m, list -> Usual.before(m, list).byCategory.filterValues { it > 0 } }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Meses cumplidos / meses con datos, por categoría con límite. */
     val compliance: StateFlow<Map<Long, Pair<Int, Int>>> = combine(_month, history, repo.categories) { m, list, cats ->
@@ -231,7 +231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Consejos del mes visto. */
     val tips: StateFlow<List<Tip>> = _month
         .flatMapLatest { m ->
-            combine(repo.expensesBetween(m.minusMonths(3), m), repo.categories, repo.recurring) { list, cats, rec ->
+            combine(repo.expensesBetween(m.minusMonths(Usual.MONTHS.toLong()), m), repo.categories, repo.recurring) { list, cats, rec ->
                 Tips.generate(m, list, cats.associateBy { it.id }, rec)
             }
         }
@@ -327,7 +327,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { repo.deleteCustomMerchant(merchant) }
 
     fun categoryInsight(categoryId: Long): Flow<CategoryInsight> = _month
-        .flatMapLatest { m -> repo.expensesBetween(m.minusMonths(5), m).map { Insights.category(categoryId, m, it) } }
+        .flatMapLatest { m -> combine(repo.expensesBetween(m.minusMonths(Usual.MONTHS.toLong()), m), repo.recurring) { list, charges -> Insights.category(categoryId, m, list, charges) } }
         .flowOn(Dispatchers.Default)
 
     /** Ranking de comercios de los últimos [days] días (0 = todo el historial). */

@@ -35,9 +35,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midinero.control.data.Category
+import com.midinero.control.domain.Budgets
 import com.midinero.control.domain.centsToInput
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.parseUserAmount
+import com.midinero.control.domain.shortMoney
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
@@ -68,7 +70,8 @@ fun CategoryDialog(
     onSave: (Category) -> Unit,
     /** Recibe la categoría a la que pasan sus movimientos, o null para dejarlos sin categoría. */
     onDelete: ((Long?) -> Unit)?,
-    suggestionCents: Long? = null,
+    /** Lo que sueles gastar en ella al mes, para proponer un límite. */
+    usualCents: Long? = null,
     /** Categoría de ingresos: sin límite mensual. */
     isIncome: Boolean = category?.isIncome ?: false,
     /** Categorías a las que se pueden pasar los movimientos al borrarla. */
@@ -163,10 +166,11 @@ fun CategoryDialog(
                 isError = !limitValid,
                 supportingText = tr("Déjalo vacío si no quieres límite", "Leave empty for no limit"),
             )
-            if (suggestionCents != null) {
+            if (usualCents != null) {
+                val suggestion = Budgets.roundSuggestion(usualCents)
                 HintChip(
-                    onClick = { limitText = centsToInput(suggestionCents) },
-                    label = { Text(tr("Sugerido: ${formatCents(suggestionCents)} (lo que sueles gastar)", "Suggested: ${formatCents(suggestionCents)} (what you usually spend)")) },
+                    onClick = { limitText = centsToInput(suggestion) },
+                    label = { Text(tr("Poner ${shortMoney(suggestion)} (sueles gastar ${formatCents(usualCents)})", "Set ${shortMoney(suggestion)} (you usually spend ${formatCents(usualCents)})")) },
                 )
             }
         }
