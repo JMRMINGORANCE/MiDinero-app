@@ -47,7 +47,7 @@ class BizumRepositoryTest {
     private fun at(daysAgo: Long, hour: Int = 14) = LocalDate.now().minusDays(daysAgo).atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
     private suspend fun dinner(cents: Long = 10_000, daysAgo: Long = 40, merchant: String = "Pizzería Roma"): Expense =
         Expense(amountCents = cents, merchant = merchant, categoryId = food, timestamp = at(daysAgo)).let { it.copy(id = repo.addExpense(it)) }
-    private fun bizum(cents: Long = 2_500, from: String = "Ana", id: String = "b-$from", time: Long = at(0, 10)) = PendingBizum(id, cents, from, "", time)
+    private fun bizum(cents: Long = 2_500, from: String = "Ana", id: String = "b-$from", time: Long = at(0, 10), app: String = "banco") = PendingBizum(id, cents, from, "", time, apps = setOf(app))
     private suspend fun all() = repo.exportBackup().expenses
     private suspend fun spentIn(e: Expense) = repo.monthTotals(monthOf(e.timestamp)).first
 
@@ -56,7 +56,7 @@ class BizumRepositoryTest {
         val dinner = dinner()
         assertEquals(10_000L, spentIn(dinner))
         for (friend in listOf("Ana", "Luis", "Marta")) {
-            assertTrue(repo.addReceivedBizum(bizum(from = friend, time = at(0, 10) + friend.length * 3_600_000L)))
+            assertTrue(repo.addReceivedBizum(bizum(from = friend)))
             assertNotNull(repo.assignBizum(app.prefs.pendingBizums.single(), dinner))
             assertEquals(emptyList<PendingBizum>(), app.prefs.pendingBizums)
         }
@@ -157,7 +157,7 @@ class BizumRepositoryTest {
     fun elMismoBizumSoloCuentaUnaVez() = runBlocking {
         assertTrue(repo.addReceivedBizum(bizum()))
         assertFalse("el mismo aviso", repo.addReceivedBizum(bizum()))
-        assertFalse("por la app de Bizum", repo.addReceivedBizum(bizum(id = "otro", from = "", time = at(0, 10) + 20_000)))
+        assertFalse("por la app de Bizum", repo.addReceivedBizum(bizum(id = "otro", from = "", time = at(0, 10) + 20_000, app = "bizum")))
         repo.logBizumAsIncome(app.prefs.pendingBizums.single())
         assertFalse("ya resuelto", repo.addReceivedBizum(bizum()))
         val income = all().single()
@@ -201,6 +201,39 @@ class BizumRepositoryTest {
         assertEquals(shoes.id to 6_000L, stats.biggest!!.id to stats.biggest!!.amountCents)
         assertEquals("lo devuelto no es otro gasto", 2, stats.count)
         assertEquals(8_500L, stats.totalCents)
+    }
+
+    /** Tras una cena, todos mandan lo mismo casi a la vez: cada uno es uno, aunque la app de Bizum también los cuente. */
+    @Test
+    fun variosAmigosQueMandanLoMismoALaVezSonVarios() = runBlocking {
+        fun names() = app.prefs.pendingBizums.map { it.from }.sorted()
+        val minute = at(0, 10)
+        listOf("Ana", "Luis", "Marta").forEachIndexed { i, n -> assertTrue(n, repo.addReceivedBizum(bizum(from = n, time = minute + i * 5_000))) }
+        assertEquals(listOf("Ana", "Luis", "Marta"), names())
+        // Otras dos apps los cuentan después: una con el nombre como lo escribe el banco y otra sin decir quién es
+        for ((other, senders) in listOf("bizum" to listOf("Ana Garcia", "Luis", "MARTA"), "reloj" to listOf("", "", "")))
+            senders.forEachIndexed { i, n -> assertFalse("$other $n", repo.addReceivedBizum(bizum(from = n, id = "$other$i", time = minute + 20_000 + i, app = other))) }
+        assertEquals(listOf("Ana", "Luis", "Marta"), names())
+
+        // Al revés: primero la que no dice quién es, y luego el banco le pone nombre a cada uno
+        app.prefs.pendingBizums = emptyList()
+        repeat(2) { repo.addReceivedBizum(bizum(from = "", id = "x$it", time = minute + 60_000 * 60 + it, app = "bizum")) }
+        for (n in listOf("Eva", "Juan")) assertFalse(n, repo.addReceivedBizum(bizum(from = n, time = minute + 60_000 * 60 + 9_000)))
+        assertEquals(listOf("Eva", "Juan"), names())
+        assertEquals("cada uno, su aviso con su nombre", 2, notices.allNotifications.count { it.extras.getCharSequence("android.title").toString().let { t -> "Eva" in t || "Juan" in t } })
+        // Un banco que nunca dice el nombre: también son dos
+        app.prefs.pendingBizums = emptyList()
+        repeat(2) { assertTrue(repo.addReceivedBizum(bizum(from = "", id = "y$it", time = minute + 60_000 * 180 + it * 1_000))) }
+        assertEquals(2, app.prefs.pendingBizums.size)
+    }
+
+    @Test
+    fun siYaSeDijoDeQueEraNoSeVuelveAPreguntar() = runBlocking {
+        val dinner = dinner(daysAgo = 1)
+        repo.addReceivedBizum(bizum())
+        repo.assignBizum(app.prefs.pendingBizums.single(), dinner)
+        assertFalse("lo cuenta la app de Bizum un momento después", repo.addReceivedBizum(bizum(id = "app", from = "Ana Garcia", time = at(0, 10) + 30_000, app = "bizum")))
+        assertTrue("pero el de Luis es otro", repo.addReceivedBizum(bizum(from = "Luis", time = at(0, 10) + 30_000)))
     }
 
     @Test

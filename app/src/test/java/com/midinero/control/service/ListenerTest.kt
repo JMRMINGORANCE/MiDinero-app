@@ -57,9 +57,11 @@ class ListenerTest {
         // La app de Bizum avisa de lo mismo sin repetir su nombre
         app.prefs.setPaymentAppEnabled(PaymentApps.BIZUM, true)
         notice("Bizum Pay", "Has recibido 25 € de Ana", from = PaymentApps.BIZUM)
+        notice("BBVA", "Has recibido un Bizum de 25,00 € de LUIS PEREZ RUIZ")
+        until("el de Luis, a la vez y por lo mismo") { app.prefs.pendingBizums.size == 2 }
         notice("BBVA", "Compra de 12,50 € en MERCADONA")
         until("la compra") { expenses().size == 1 }
-        assertEquals("el Bizum no se apunta solo ni se repite", 1 to 0, app.prefs.pendingBizums.size to runBlocking { expenses() }.count { it.isIncome || it.isRefund })
+        assertEquals("los Bizums no se apuntan solos ni se repiten", 2 to 0, app.prefs.pendingBizums.size to runBlocking { expenses() }.count { it.isIncome || it.isRefund })
         assertEquals(emptyList<Any>(), app.prefs.unrecognized)
     }
 

@@ -49,7 +49,7 @@ class PaymentNotificationListener : NotificationListenerService() {
 
         // Te han hecho un Bizum: no es un gasto ni, casi nunca, un ingreso. Se pregunta de qué gasto es
         Bizum.received(title, body, fromBizumApp = sbn.packageName == PaymentApps.BIZUM)?.let { b ->
-            val pending = PendingBizum(notificationId(sbn, title.orEmpty(), body), b.amountCents, b.from, b.concept, postedAt, b.bizum)
+            val pending = PendingBizum(notificationId(sbn, title.orEmpty(), body), b.amountCents, b.from, b.concept, postedAt, b.bizum, setOf(sbn.packageName))
             app.appScope.launch { if (app.repository.addReceivedBizum(pending)) app.prefs.lastDetectionAt = System.currentTimeMillis() }
             return
         }

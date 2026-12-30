@@ -10,8 +10,16 @@ import kotlin.math.abs
 /** Lo que dice el aviso de un Bizum recibido. [from] y [concept] pueden ir vacíos. Sin [bizum], es otro envío entre personas. */
 data class ReceivedBizum(val amountCents: Long, val from: String, val concept: String, val bizum: Boolean = true)
 
-/** Un Bizum recibido del que aún no has dicho de qué es. [id] es el de su aviso. */
-data class PendingBizum(val id: String, val amountCents: Long, val from: String, val concept: String, val time: Long, val bizum: Boolean = true) {
+/** Un Bizum recibido del que aún no has dicho de qué es. [id] es el de su aviso y [apps], las que lo han contado (la del banco, la de Bizum). */
+data class PendingBizum(
+    val id: String,
+    val amountCents: Long,
+    val from: String,
+    val concept: String,
+    val time: Long,
+    val bizum: Boolean = true,
+    val apps: Set<String> = emptySet(),
+) {
     fun title(): String = when {
         !bizum -> tr("Dinero de $from", "Money from $from")
         from.isBlank() -> tr("Bizum recibido", "Bizum received")
@@ -150,9 +158,24 @@ object Bizum {
 
     private val mealWords = setOf("cena", "comida", "almuerzo", "desayuno", "cenita", "copas", "copa", "canas", "cerveza", "cervezas", "pizza", "tapas", "dinner", "lunch", "drinks", "meal", "entradas", "cine")
 
-    /** Si quien envía el Bizum te debía dinero (en Cuentas con amigos), su saldo: es más probable que te lo esté pagando. */
-    fun debtor(bizum: PendingBizum, debts: List<Debt>): PersonBalance? {
-        val name = Categorizer.normalize(bizum.from).split(' ').firstOrNull()?.takeIf { it.length >= 2 } ?: return null
-        return Split.balances(debts).firstOrNull { it.balanceCents > 0 && Categorizer.normalize(it.person).split(' ').firstOrNull() == name }
+    /** Lo que pueden tardar dos apps en avisar del mismo Bizum. */
+    const val SAME_MILLIS = 3 * 60_000L
+
+    /**
+     * ¿[new] es el mismo Bizum que [known], contado por otra app? Si lo cuenta la misma son dos: tras una cena, varios amigos
+     * mandan lo mismo casi a la vez.
+     */
+    fun isSame(known: PendingBizum, new: PendingBizum): Boolean =
+        known.amountCents == new.amountCents && abs(known.time - new.time) < SAME_MILLIS && (new.apps - known.apps).isNotEmpty() &&
+            (known.from.isBlank() || new.from.isBlank() || sameName(known.from, new.from))
+
+    /** «ANA GARCIA» (como lo pone el banco) y «Ana» son la misma persona. */
+    fun sameName(a: String, b: String): Boolean {
+        fun first(name: String) = Categorizer.normalize(name).substringBefore(' ')
+        return first(a).length >= 2 && first(a) == first(b)
     }
+
+    /** Si quien envía el Bizum te debía dinero (en Cuentas con amigos), su saldo: es más probable que te lo esté pagando. */
+    fun debtor(bizum: PendingBizum, debts: List<Debt>): PersonBalance? =
+        Split.balances(debts).firstOrNull { it.balanceCents > 0 && sameName(it.person, bizum.from) }
 }
