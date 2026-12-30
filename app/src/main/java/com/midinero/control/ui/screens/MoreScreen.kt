@@ -57,6 +57,7 @@ import com.midinero.control.domain.tr
 import com.midinero.control.ui.DebtsViewModel
 import com.midinero.control.ui.GoalsViewModel
 import com.midinero.control.ui.HouseholdViewModel
+import com.midinero.control.share.ShareApi
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
@@ -85,6 +86,7 @@ fun MoreScreen(
     onOpenCompare: () -> Unit = {},
     onOpenPaymentMethods: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
+    onOpenShare: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenHelp: () -> Unit,
     goalsVm: GoalsViewModel = viewModel(),
@@ -98,6 +100,7 @@ fun MoreScreen(
     val debts by debtsVm.debts.collectAsStateWithLifecycle()
     val rules by vm.customRules.collectAsStateWithLifecycle()
     val prefsVersion by vm.prefs.changes.collectAsStateWithLifecycle()
+    val split by vm.split.collectAsStateWithLifecycle()
     val features by Profiles.features.collectAsStateWithLifecycle()
     val budget = remember(prefsVersion) { vm.prefs.monthlyBudgetCents }
     var showMerchants by rememberSaveable { mutableStateOf(false) }
@@ -196,6 +199,18 @@ fun MoreScreen(
                             },
                             onClick = onOpenDebts,
                         )
+                        if (ShareApi.available) {
+                            val others = split.map { it.first }.filter { it.id != vm.prefs.shareDevice && !it.left }
+                            MenuRow(
+                                AppIcons.Heart, SectionColors.merchants, tr("Compartir en pareja", "Share with your partner"),
+                                when {
+                                    others.isNotEmpty() -> tr("Con ", "With ") + others.joinToString(", ") { it.name }
+                                    split.isNotEmpty() -> tr("Falta que entre la otra persona", "Waiting for the other person to join")
+                                    else -> tr("Las mismas cuentas, cada uno en su móvil", "The same accounts, each on your own phone")
+                                },
+                                onClick = onOpenShare,
+                            )
+                        }
                     }
                 }
             }

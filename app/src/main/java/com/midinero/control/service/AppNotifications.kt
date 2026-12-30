@@ -92,7 +92,7 @@ object AppNotifications {
             title = "${person.emoji} ${person.name} · ${profile.emoji} ${profile.name}",
             text = if (list.size == 1) line(list[0])
             else tr("${list.size} movimientos · ${formatCents(spent)} en gastos", "${list.size} transactions · ${formatCents(spent)} in expenses"),
-            open = when { profile.id != Profiles.current -> "profiles"; list.size == 1 -> "expenses?edit=${list[0].id}"; else -> "expenses" },
+            open = when { profile.id != Profiles.current -> "share/${profile.id}"; list.size == 1 -> "expenses?edit=${list[0].id}"; else -> "expenses" },
         )
     }
 

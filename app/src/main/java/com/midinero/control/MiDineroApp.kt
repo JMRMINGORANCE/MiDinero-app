@@ -99,7 +99,6 @@ open class MiDineroApp : Application() {
         }
         // Perfiles compartidos: al abrir y cada vez que cambia algo. Sin ninguno, no se usa Internet
         ShareWorker.schedule(this)
-        ShareWorker.soon(this)
         appScope.launch {
             repository.unsent.collectLatest { n ->
                 delay(1_500)

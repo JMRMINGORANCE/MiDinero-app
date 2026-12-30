@@ -27,8 +27,8 @@ import java.time.Instant
 import java.util.Base64
 import org.json.JSONObject
 
-/** Una persona del perfil compartido: su móvil, cómo se llama y su emoji. [left] = ya no está. */
-data class SharedPerson(val id: String, val name: String, val emoji: String, val left: Boolean = false)
+/** Una persona del perfil compartido: su móvil, cómo se llama y su emoji. [left] = ya no está. [order] decide su color. */
+data class SharedPerson(val id: String, val name: String, val emoji: String, val left: Boolean = false, val order: Int = 0)
 
 /**
  * Junta los datos de un perfil compartido con los de los demás móviles, sin duplicar ni perder nada.
@@ -331,7 +331,7 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
 
     // ---------- Personas y ajustes ----------
 
-    suspend fun people(): List<SharedPerson> = dao.people().map(::personOf)
+    suspend fun people(): List<SharedPerson> = peopleOf(dao.people())
 
     /** Quién ha apuntado cada movimiento (por su id), de los que no son míos. */
     suspend fun authorsOf(list: List<Expense>): Map<Long, SharedPerson> {
@@ -402,7 +402,17 @@ class SharedData(private val db: AppDatabase, private val prefs: AppPrefs, priva
         fun profileIn(records: List<ShareRecord>): Pair<String, String>? =
             records.lastOrNull { it.kind == PROFILE }?.content?.let { it.getString("name") to it.getString("emoji") }
 
-        fun personOf(row: SharedRow): SharedPerson = JSONObject(row.known).let { SharedPerson(row.uid, it.getString("name"), it.getString("emoji"), it.optBoolean("left")) }
+        /** Cómo se llama quien compartió el perfil. */
+        fun ownerIn(records: List<ShareRecord>): String? {
+            val owner = records.lastOrNull { it.kind == PROFILE }?.author
+            return records.lastOrNull { it.kind == PERSON && it.uid == owner }?.content?.getString("name")
+        }
+
+        /** Las personas, en el mismo orden en todos los móviles. */
+        fun peopleOf(rows: List<SharedRow>): List<SharedPerson> = rows.sortedBy { it.uid }.mapIndexed { i, row ->
+            val c = JSONObject(row.known)
+            SharedPerson(row.uid, c.getString("name"), c.getString("emoji"), c.optBoolean("left"), i)
+        }
 
         private fun contentOf(p: SharedPerson) = JSONObject().put("name", p.name).put("emoji", p.emoji).apply { if (p.left) put("left", true) }
 

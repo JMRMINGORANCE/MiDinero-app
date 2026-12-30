@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -48,6 +49,8 @@ import com.midinero.control.domain.Categorizer
 import com.midinero.control.domain.currentPeriod
 import com.midinero.control.domain.formatCents
 import com.midinero.control.domain.tr
+import com.midinero.control.share.ShareApi
+import com.midinero.control.share.ShareSync
 import com.midinero.control.ui.ExtrasViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
@@ -60,13 +63,19 @@ internal fun Profile.color() = itemColor(id.toLong())
 
 /** Perfiles: cada uno con sus datos aparte. Cambiar de perfil reinicia la app. */
 @Composable
-fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
+fun ProfilesScreen(onBack: () -> Unit, onOpenShare: (Int) -> Unit = {}, vm: ExtrasViewModel = viewModel()) {
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Int?>(null) }
     var switchingId by rememberSaveable { mutableStateOf<Int?>(null) }
     val routes by vm.routes.collectAsStateWithLifecycle()
     var addingRoute by rememberSaveable { mutableStateOf(false) }
+    // Compartir: elegir cuál, crear uno para los dos o unirse al de otra persona
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var creatingShared by rememberSaveable { mutableStateOf(false) }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val sharedIds = remember(profiles) { ShareSync.sharedProfiles(context).map { it.id }.toSet() }
     Box(Modifier.fillMaxSize()) {
         ScreenGrid(bottom = 96.dp) {
             fullLine("header") {
@@ -79,7 +88,27 @@ fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
             item(key = "profiles") {
                 TileGrid(profiles.size, columns = 2) { i, tile ->
                     val p = profiles[i]
-                    ProfileTile(p, open = p.id == vm.currentProfile, tile, onEdit = { editingId = p.id }) { switchingId = p.id }
+                    ProfileTile(p, open = p.id == vm.currentProfile, shared = p.id in sharedIds, tile, onEdit = { editingId = p.id }) { switchingId = p.id }
+                }
+            }
+            if (ShareApi.available) item(key = "share") {
+                MenuGroup(tr("En pareja o en familia", "With your partner or family")) {
+                    profiles.filter { it.id in sharedIds }.forEach { p ->
+                        ListTile(
+                            title = p.name, detail = tr("Quién está, invitar o dejar de compartir", "Who's in, invite or stop sharing"), detailLines = 2,
+                            onClick = { onOpenShare(p.id) }, chevron = true,
+                        ) { EmojiBadge(p.emoji, color = p.color()) }
+                    }
+                    MenuRow(
+                        AppIcons.Heart, SectionColors.merchants, tr("Compartir un perfil", "Share a profile"),
+                        tr("Lo que apunta uno le aparece al otro, cada uno en su móvil", "What one logs shows up for the other, each on your own phone"),
+                        onClick = { choosing = true },
+                    )
+                    MenuRow(
+                        AppIcons.QrCode, SectionColors.trips, tr("Unirme al de otra persona", "Join someone else's"),
+                        tr("Con el código que te enseñe en su móvil", "With the code shown on their phone"),
+                        onClick = { joining = true },
+                    )
                 }
             }
             if (profiles.size > 1) {
@@ -106,6 +135,21 @@ fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
         val frequent by vm.frequentMerchants.collectAsStateWithLifecycle()
         MerchantRouteEditor(profiles, frequent, onDismiss = { addingRoute = false }, onSave = { merchant, id -> vm.addRoute(merchant, id) })
     }
+    if (choosing) ChooseSharedSheet(
+        profiles.filter { it.id !in sharedIds },
+        onNew = { choosing = false; creatingShared = true },
+        onPick = { choosing = false; onOpenShare(it.id) },
+        onDismiss = { choosing = false },
+    )
+    if (creatingShared) ProfileEditor(
+        null, onDismiss = { creatingShared = false },
+        onSave = { name, emoji ->
+            vm.setFeatures(vm.features.value.copy(profiles = true))
+            onOpenShare(vm.createProfile(name, emoji).id)
+        },
+        onDelete = null, startEmoji = "👫", startName = tr("Casa", "Home"),
+    )
+    if (joining) JoinSheet(onDismiss = { joining = false }, onJoined = { joining = false; vm.reloadProfiles(); switchingId = it.id })
     if (creating) ProfileEditor(null, onDismiss = { creating = false }, onSave = { name, emoji -> switchingId = vm.createProfile(name, emoji).id }, onDelete = null)
     profiles.firstOrNull { it.id == editingId }?.let { p ->
         ProfileEditor(
@@ -127,7 +171,7 @@ fun ProfilesScreen(onBack: () -> Unit, vm: ExtrasViewModel = viewModel()) {
 
 /** Un perfil: su emoji y su nombre en grande. Tocarlo lo abre; el lápiz lo cambia. */
 @Composable
-private fun ProfileTile(p: Profile, open: Boolean, modifier: Modifier, onEdit: () -> Unit, onOpen: () -> Unit) {
+private fun ProfileTile(p: Profile, open: Boolean, shared: Boolean, modifier: Modifier, onEdit: () -> Unit, onOpen: () -> Unit) {
     FillTile(p.color(), motifFor(p.emoji), fraction = null, modifier.semantics { selected = open }, onClick = if (open) null else onOpen, onClickLabel = tr("Abrir este perfil", "Open this profile"), shape = RoundedCornerShape(TileInner)) { tone ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(p.emoji, fontSize = 34.sp)
@@ -141,7 +185,8 @@ private fun ProfileTile(p: Profile, open: Boolean, modifier: Modifier, onEdit: (
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (open) Icon(AppIcons.CheckCircle, contentDescription = null, modifier = Modifier.padding(end = 5.dp).size(16.dp))
             Text(
-                when { open -> tr("Abierto", "Open now"); p.id == Profiles.MAIN -> tr("Principal", "Main"); else -> tr("Toca para abrirlo", "Tap to open") },
+                when { open -> tr("Abierto", "Open now"); p.id == Profiles.MAIN -> tr("Principal", "Main"); else -> tr("Toca para abrirlo", "Tap to open") } +
+                    if (shared) tr(" · compartido", " · shared") else "",
                 style = MaterialTheme.typography.labelMedium,
             )
         }
@@ -152,9 +197,11 @@ private fun ProfileTile(p: Profile, open: Boolean, modifier: Modifier, onEdit: (
 private val profileEmojis = listOf("👤", "🙋", "👩", "👨", "👵", "👶", "👫", "👨‍👩‍👧", "🐶", "💼", "🏪", "🏠", "🏖️", "🚗", "🎓", "💰", "✈️", "⭐")
 
 @Composable
-private fun ProfileEditor(profile: Profile?, onDismiss: () -> Unit, onSave: (String, String) -> Unit, onDelete: (() -> Unit)?) {
-    var name by rememberSaveable { mutableStateOf(profile?.name ?: "") }
-    var emoji by rememberSaveable { mutableStateOf(profile?.emoji ?: "💼") }
+private fun ProfileEditor(
+    profile: Profile?, onDismiss: () -> Unit, onSave: (String, String) -> Unit, onDelete: (() -> Unit)?, startEmoji: String = "💼", startName: String = "",
+) {
+    var name by rememberSaveable { mutableStateOf(profile?.name ?: startName) }
+    var emoji by rememberSaveable { mutableStateOf(profile?.emoji ?: startEmoji) }
     var pickingEmoji by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     EditorSheet(

@@ -3,17 +3,12 @@ package com.midinero.control.share
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
-import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkManager
 import com.midinero.control.MiDineroApp
 import com.midinero.control.TestApp
 import com.midinero.control.data.AllProfilesBackup
-import com.midinero.control.data.AppDatabase
-import com.midinero.control.data.AppPrefs
 import com.midinero.control.data.Expense
-import com.midinero.control.data.ExpenseRepository
-import com.midinero.control.data.Profile
 import com.midinero.control.data.Profiles
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -35,50 +30,7 @@ class ShareSyncTest {
     private val app: MiDineroApp = ApplicationProvider.getApplicationContext()
     private val server = FakeShareServer()
 
-    /** El móvil de Ana: habla con el servidor igual que la app. */
-    private inner class Ana {
-        private val db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
-        val repo = ExpenseRepository(db, app, AppPrefs(app, "ana"))
-        val shared = SharedData(db, AppPrefs(app, "ana"), "movil-ana")
-        lateinit var key: ShareKey
-        private val api get() = ShareApi(key, "movil-ana")
-        private var cursor = 0L
-
-        suspend fun create(): String {
-            key = ShareKey.create()
-            repo.ensureDefaults()
-            api.join(null, create = true)
-            shared.start(Profile(3, "Casa", "👫")); shared.setMe(SharedPerson("movil-ana", "Ana", "👩"))
-            sync()
-            return key.code
-        }
-
-        suspend fun join(code: String) {
-            key = ShareKey.parse(code)!!
-            api.join(null, create = false)
-            sync(); shared.install()
-            shared.setMe(SharedPerson("movil-ana", "Ana", "👩")); sync()
-        }
-
-        suspend fun sync() {
-            do {
-                val r = api.read(cursor)
-                val packets = r.packets.map { SharePacket.fromBytes(key.open(it)) }
-                if (packets.any { it.askAll }) shared.sendAllAgain()
-                shared.receive(packets.flatMap { it.records })
-                cursor = r.last
-            } while (r.more)
-            shared.collect()
-            val out = shared.outgoing()
-            if (out.isNotEmpty()) { api.send(key.seal(SharePacket("movil-ana", out.map { it.record }).toBytes())); shared.sent(out) }
-        }
-
-        suspend fun send(raw: ByteArray) = api.send(raw)
-        suspend fun merchants() = repo.exportBackup().expenses.map { it.merchant }.sorted()
-        suspend fun add(merchant: String, cents: Long = 1_000) = repo.addExpense(expense(merchant, cents))
-    }
-
-    private val ana = Ana()
+    private val ana = Partner(app)
 
     private fun expense(merchant: String, cents: Long = 1_000) = Expense(amountCents = cents, merchant = merchant, timestamp = System.currentTimeMillis() - 60_000)
     private suspend fun mine(id: Int = Profiles.current): List<String> =
@@ -186,7 +138,7 @@ class ShareSyncTest {
         app.repository.addExpense(expense("Lidl"))
         ShareSync.sync(app, Profiles.current)
         assertEquals(1, server.devices(ana.key))
-        val eva = Ana().also { it.join(ana.key.code) }
+        val eva = Partner(app, "movil-eva", "Eva", "👧").also { it.join(ana.key.code) }
         assertEquals(listOf("Cine", "Lidl", "Mercadona"), eva.merchants())
     }
 

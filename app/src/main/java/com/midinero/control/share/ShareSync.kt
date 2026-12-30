@@ -13,6 +13,7 @@ import com.midinero.control.service.AppNotifications
 import java.io.IOException
 import java.security.GeneralSecurityException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -82,7 +83,7 @@ object ShareSync {
             } while (reply.more)
             val (title, icon) = SharedData.profileIn(records) ?: ("" to "👫")
             if (!Profiles.features.value.profiles) Profiles.setFeatures(context, Profiles.features.value.copy(profiles = true))
-            val profile = Profiles.create(context, freeName(context, title), icon)
+            val profile = Profiles.create(context, freeName(context, title, SharedData.ownerIn(records)), icon)
             data(context, profile.id, device) { it.receive(records); it.install(); it.setMe(SharedPerson(device, name, emoji)) }
             val prefs = prefsOf(context, profile.id)
             prefs.shareDevice = device
@@ -93,6 +94,19 @@ object ShareSync {
             send(context, profile.id, prefs, key)
             profile
         }
+    }
+
+    /** Lo que se enseña de un perfil compartido: el código para invitar, quién está y lo gastado este mes por cada uno. */
+    class Info(val code: String, val me: String, val people: List<SharedPerson>, val spent: Map<String, Long>, val syncedAt: Long)
+
+    /** null si no se comparte. */
+    suspend fun info(context: Context, id: Int): Info? {
+        val prefs = prefsOf(context, id)
+        val code = prefs.shareCode ?: return null
+        val month = com.midinero.control.domain.currentPeriod()
+        val (people, spent) = repository(context, id) { it.people.first() to it.spentByPerson(month).first() }
+        // Tú primero
+        return Info(code, prefs.shareDevice, people.sortedBy { if (it.id == prefs.shareDevice) "" else it.name.lowercase() }, spent, prefs.shareSyncedAt)
     }
 
     /** Pone al día un perfil. No hace nada si no se comparte. */
@@ -208,10 +222,12 @@ object ShareSync {
         recent.groupBy { authors[it.id] }.forEach { (person, list) -> if (person != null) AppNotifications.sharedMovements(context, profile, person, list) }
     }
 
-    private fun freeName(context: Context, wanted: String): String {
+    /** Si ya hay un perfil que se llama así, se le añade quién lo comparte («Personal · Ana») o, si no, un número. */
+    private fun freeName(context: Context, wanted: String, owner: String?): String {
         val base = wanted.ifBlank { com.midinero.control.domain.tr("Compartido", "Shared") }
         val taken = Profiles.list(context).map { it.name.lowercase() }
-        return if (base.lowercase() !in taken) base else generateSequence(2) { it + 1 }.map { "$base $it" }.first { it.lowercase() !in taken }
+        val options = sequenceOf(base) + listOfNotNull(owner).map { "$base · $it" } + generateSequence(2) { it + 1 }.map { "$base $it" }
+        return options.first { it.lowercase() !in taken }
     }
 
     private suspend fun <T> translating(block: suspend () -> T): T = try {

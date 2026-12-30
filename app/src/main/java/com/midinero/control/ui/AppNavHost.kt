@@ -30,6 +30,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.midinero.control.data.Profiles
 import com.midinero.control.domain.TrackerKind
 import com.midinero.control.ui.screens.CategoriesScreen
 import com.midinero.control.ui.screens.CategoryDetailScreen
@@ -56,6 +57,7 @@ import com.midinero.control.ui.screens.RecurringScreen
 import com.midinero.control.ui.screens.RulesScreen
 import com.midinero.control.ui.screens.SearchScreen
 import com.midinero.control.ui.screens.SettingsScreen
+import com.midinero.control.ui.screens.ShareScreen
 import com.midinero.control.ui.screens.StatsScreen
 import com.midinero.control.ui.screens.TripDetailScreen
 import com.midinero.control.ui.screens.TripsScreen
@@ -141,6 +143,7 @@ private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Bool
                         onOpenSearch = { go.open("search") },
                         onOpenCategoryMovements = go::categoryMovements,
                         onOpenProfiles = { go.open("profiles") },
+                        onOpenShare = { go.open("share/${Profiles.current}") },
                     )
                 }
                 if (twoPane) Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -195,6 +198,8 @@ private fun NavGraphBuilder.tabs(go: Navigator, vm: MainViewModel, twoPane: Bool
                 onOpenCompare = { go.open("compare") },
                 onOpenPaymentMethods = { go.open("methods") },
                 onOpenProfiles = { go.open("profiles") },
+                // Si el perfil abierto ya se comparte, a lo suyo; si no, a elegir cuál o a unirse
+                onOpenShare = { go.open(if (vm.prefs.shareCode != null) "share/${Profiles.current}" else "profiles") },
                 onOpenSettings = { go.open("settings") },
                 onOpenHelp = { go.open("help") },
             )
@@ -249,7 +254,8 @@ private fun NavGraphBuilder.organize(go: Navigator, vm: MainViewModel) {
     ) { entry -> RulesScreen(vm = vm, onBack = go::back, initialPattern = entry.arguments?.getString("pattern")) }
     composable("import") { ImportScreen(onBack = go::back) }
     composable("methods") { PaymentMethodsScreen(onBack = go::back) }
-    composable("profiles") { ProfilesScreen(onBack = go::back) }
+    composable("profiles") { ProfilesScreen(onBack = go::back, onOpenShare = { id -> go.open("share/$id") }) }
+    composable("share/{id}", arguments = idArgument) { ShareScreen(it.idArg.toInt(), onBack = go::back) }
     composable("settings") {
         SettingsScreen(
             vm = vm,

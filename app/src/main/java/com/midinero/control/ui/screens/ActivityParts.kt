@@ -65,6 +65,7 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.signedAmount
 import com.midinero.control.domain.timeLabel
 import com.midinero.control.domain.tr
+import com.midinero.control.share.SharedPerson
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.MoneyStyle
@@ -287,6 +288,8 @@ internal fun SwipeableExpenseRow(
     duplicate: Boolean,
     /** De un pago de un cargo fijo con fin: cuántos quedan después de él. */
     paymentsLeft: Int?,
+    /** En un perfil compartido, quién lo apuntó si no eres tú. */
+    author: SharedPerson?,
 ) {
     val top = if (index == 0) TileOuter else TileInner
     val bottom = if (index == count - 1) TileOuter else TileInner
@@ -323,7 +326,7 @@ internal fun SwipeableExpenseRow(
                 .background(if (selected) MaterialTheme.app.wash else MaterialTheme.colorScheme.surfaceContainerLowest)
                 // Quien usa TalkBack no puede deslizar: se le ofrece eliminar como acción
                 .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(); true }) },
-        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate, paymentsLeft) }
+        ) { ExpenseRow(expense, category, showDate, onClick, onLongClick, selected, duplicate, paymentsLeft, author) }
     }
 }
 
@@ -338,6 +341,7 @@ private fun ExpenseRow(
     selected: Boolean,
     duplicate: Boolean,
     paymentsLeft: Int?,
+    author: SharedPerson?,
 ) {
     Row(
         modifier = Modifier
@@ -373,8 +377,9 @@ private fun ExpenseRow(
                 ExpenseSource.IMPORTED -> tr("Banco", "Bank")
                 ExpenseSource.MANUAL -> null
             }
-            if (duplicate || expense.isRefund || source != null || expense.receipt != null) {
+            if (duplicate || expense.isRefund || source != null || expense.receipt != null || author != null) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 5.dp)) {
+                    if (author != null) Pill("${author.emoji} ${author.name}", author.color())
                     when {
                         duplicate -> Pill(tr("¿Repetido?", "Repeated?"), SectionColors.limits)
                         expense.isRefund -> Pill(tr("Devolución", "Refund"), SectionColors.goals)

@@ -26,6 +26,7 @@ import com.midinero.control.domain.shortLabel
 import com.midinero.control.service.AppNotifications
 import com.midinero.control.share.ShareWorker
 import com.midinero.control.share.SharedData
+import com.midinero.control.share.SharedPerson
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -72,6 +73,16 @@ class ExpenseRepository(
         ShareWorker.sayGoodbye(context, code, prefs.shareDevice, me)
         prefs.clearShare()
     }
+
+    /** Las personas del perfil compartido, también las que ya no están; vacío si no se comparte. */
+    val people: Flow<List<SharedPerson>> = db.sharedDao().observePeople().map(SharedData::peopleOf)
+
+    /** Qué persona (por su id) apuntó cada movimiento. */
+    val authors: Flow<Map<Long, String>> = db.sharedDao().observeAuthors().map { list -> list.associate { it.expenseId to it.author } }
+
+    /** Lo gastado en [month] por cada persona (por su id). */
+    fun spentByPerson(month: YearMonth): Flow<Map<String, Long>> =
+        db.sharedDao().observeSpentByAuthor(month.startMillis(), month.endMillis()).map { list -> list.associate { it.author to it.cents } }
 
     /** Cuántos cambios faltan por contar a los demás (siempre 0 si no se comparte). */
     val unsent: Flow<Int> = db.sharedDao().observeUnsent()

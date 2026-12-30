@@ -57,11 +57,17 @@ class ExtrasViewModel(app: Application) : AndroidViewModel(app) {
     val profiles: StateFlow<List<Profile>> = _profiles.asStateFlow()
     val currentProfile: Int get() = Profiles.current
 
-    private fun reloadProfiles() { _profiles.value = Profiles.list(getApplication()) }
+    fun reloadProfiles() { _profiles.value = Profiles.list(getApplication()) }
 
     fun createProfile(name: String, emoji: String): Profile = Profiles.create(getApplication(), name, emoji).also { reloadProfiles() }
     fun renameProfile(profile: Profile) { Profiles.rename(getApplication(), profile); reloadProfiles() }
-    fun deleteProfile(id: Int) { Profiles.delete(getApplication(), id); reloadProfiles(); _routes.value = Profiles.routes(getApplication()) }
+    fun deleteProfile(id: Int) = viewModelScope.launch {
+        // Si se compartía, antes se sale: los demás conservan lo suyo
+        com.midinero.control.share.ShareSync.leave(getApplication(), id)
+        Profiles.delete(getApplication(), id)
+        reloadProfiles()
+        _routes.value = Profiles.routes(getApplication())
+    }
 
     private val _routes = MutableStateFlow(Profiles.routes(app))
     /** Comercios cuyos pagos detectados van siempre a un perfil. */

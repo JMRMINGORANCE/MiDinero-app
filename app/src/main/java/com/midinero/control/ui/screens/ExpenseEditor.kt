@@ -93,6 +93,7 @@ import com.midinero.control.domain.parseUserAmount
 import com.midinero.control.domain.shortLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.domain.zone
+import com.midinero.control.share.SharedPerson
 import com.midinero.control.ui.theme.AppIcons
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -152,6 +153,8 @@ fun ExpenseEditorDialog(
     onShare: (() -> Unit)? = null,
     /** De un pago de un cargo fijo con fin: cuántos quedan después de él. */
     paymentsLeft: Int? = null,
+    /** En un perfil compartido, quién lo apuntó si no eres tú. */
+    author: SharedPerson? = null,
     /** Con varios perfiles: los otros perfiles a los que se puede pasar el movimiento. */
     moveProfiles: List<Profile> = emptyList(),
     onMoveToProfile: ((Profile) -> Unit)? = null,
@@ -363,15 +366,17 @@ fun ExpenseEditorDialog(
         }
         if (refundMode) {
             SheetNote(tr("No es un ingreso: resta de lo gastado en su categoría y su mes.", "It isn't income: it's subtracted from its category's and month's spending."))
-        } else if (expense != null && expense.source != ExpenseSource.MANUAL) {
-            SheetNote(
+        } else if (expense != null && (expense.source != ExpenseSource.MANUAL || author != null)) {
+            SheetNote(listOfNotNull(
+                author?.let { tr("Lo apuntó ${it.emoji} ${it.name}", "Logged by ${it.emoji} ${it.name}") },
                 when (expense.source) {
+                    ExpenseSource.MANUAL -> null
                     ExpenseSource.GOOGLE_PAY -> tr("Detectado automáticamente en una notificación de pago", "Detected automatically from a payment notification")
                     ExpenseSource.IMPORTED -> tr("Importado de un fichero del banco", "Imported from a bank file")
                     else -> tr("Cargo fijo apuntado automáticamente", "Recurring charge logged automatically") +
                         paymentsLeft?.let { ". " + Recurrence.leftSentence(it, expense.isIncome) }.orEmpty()
                 },
-            )
+            ).joinToString(". "))
         }
 
         val currencySign = if (foreign) currency else Currencies.symbol()

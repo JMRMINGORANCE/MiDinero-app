@@ -30,6 +30,7 @@ import com.midinero.control.data.MerchantRule
 import com.midinero.control.data.MerchantSuggestion
 import com.midinero.control.data.RecurringExpense
 import com.midinero.control.data.RecurringHistory
+import com.midinero.control.share.SharedPerson
 import com.midinero.control.domain.Budgets
 import com.midinero.control.domain.CategoryInsight
 import com.midinero.control.domain.SubscriptionCandidate
@@ -107,6 +108,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val rangeExpenses: StateFlow<List<Expense>> = _activityRange
         .flatMapLatest { r -> if (r == null) kotlinx.coroutines.flow.flowOf(emptyList()) else repo.expensesBetweenDates(r.start, r.end) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Quién apuntó cada movimiento (por su id) que no es tuyo, en un perfil compartido. */
+    val authors: StateFlow<Map<Long, SharedPerson>> = combine(repo.authors, repo.people) { authors, people ->
+        val byId = people.associateBy { it.id }
+        authors.filterValues { it != prefs.shareDevice }.mapNotNull { (id, author) -> byId[author]?.let { id to it } }.toMap()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Lo gastado por cada persona del perfil compartido en el mes que se ve, tú primero. Vacío si no se comparte. */
+    val split: StateFlow<List<Pair<SharedPerson, Long>>> = combine(repo.people, _month.flatMapLatest { repo.spentByPerson(it) }) { people, spent ->
+        people.map { it to (spent[it.id] ?: 0L) }.filter { (p, cents) -> !p.left || cents > 0 }
+            .sortedBy { (p, _) -> if (p.id == prefs.shareDevice) "" else p.name.lowercase() }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val totals: StateFlow<List<CategoryTotal>> = _month
         .flatMapLatest { repo.totalsIn(it) }

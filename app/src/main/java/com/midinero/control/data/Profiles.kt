@@ -74,6 +74,11 @@ object Profiles {
     fun currentAmongSeveral(context: Context): Profile? =
         if (!features.value.profiles) null else list(context).takeIf { it.size > 1 }?.firstOrNull { it.id == current }
 
+    /** Nombre y emoji con los que te ven en los perfiles compartidos: los últimos que pusiste. */
+    fun me(context: Context): Pair<String, String> = store(context).let { it.getString("my_name", "").orEmpty() to (it.getString("my_emoji", null) ?: "🙂") }
+
+    fun setMe(context: Context, name: String, emoji: String) = store(context).edit { putString("my_name", name); putString("my_emoji", emoji) }
+
     private fun saveOthers(context: Context, profiles: List<Profile>) {
         val arr = JSONArray()
         profiles.filter { it.id != MAIN }.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("emoji", it.emoji)) }
