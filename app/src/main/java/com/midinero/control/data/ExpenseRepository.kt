@@ -307,7 +307,7 @@ class ExpenseRepository(
         sourcePackage: String? = null,
         /** Perfil (no abierto) en el que se apunta, cuando el comercio está asignado a otro perfil. */
         otherProfile: Profile? = null,
-    ): Pair<Expense, Category?>? =
+    ): Pair<Expense, Category?>? = if (payment.income) addDetectedIncome(payment, rawText, timestamp, eventId, otherProfile) else
         detectionLock.withLock {
             val result = db.withTransaction {
             if (eventId != null && db.ingestionDao().contains(eventId)) return@withTransaction null
@@ -365,6 +365,27 @@ class ExpenseRepository(
             if (prefs.notifyDetected || ask) AppNotifications.paymentDetected(context, saved, category, quick, askCategory = unmatchedRefund, otherProfile = otherProfile)
             checkBudget(categoryId, timestamp)
             checkTripBudget(saved.tripId)
+            saved to category
+        }
+
+    /** Un ingreso (la nómina, una transferencia) de un aviso que se ha enseñado a leer. */
+    private suspend fun addDetectedIncome(payment: ParsedPayment, rawText: String, timestamp: Long, eventId: String?, otherProfile: Profile?): Pair<Expense, Category?>? =
+        detectionLock.withLock {
+            val (saved, category) = db.withTransaction {
+                if (eventId != null && db.ingestionDao().contains(eventId)) return@withTransaction null
+                ensureDefaults()
+                if (eventId != null) db.ingestionDao().insert(IngestionReceipt(eventId))
+                val foreign = payment.currency != Currencies.base
+                val kind = if (Regex("""n[oó]mina|salary|payroll""", RegexOption.IGNORE_CASE).containsMatchIn(rawText)) DefaultCategories.NOMINA else DefaultCategories.OTROS_INGRESOS
+                val category = categoryDao.getAll().firstOrNull { it.isIncome && CategoryNames.matches(it.name, kind) }
+                val income = Expense(
+                    amountCents = if (foreign) Currencies.toBaseCents(payment.amountCents, prefs.rateFor(payment.currency) ?: Currencies.approxRate(payment.currency)) else payment.amountCents,
+                    originalCurrency = payment.currency.takeIf { foreign }, originalAmountCents = payment.amountCents.takeIf { foreign },
+                    merchant = payment.merchant, categoryId = category?.id, timestamp = timestamp, source = ExpenseSource.GOOGLE_PAY, rawText = rawText.take(500), isIncome = true,
+                )
+                income.copy(id = expenseDao.insert(income)) to category
+            } ?: return@withLock null
+            if (prefs.notifyDetected) AppNotifications.paymentDetected(context, saved, category, otherProfile = otherProfile)
             saved to category
         }
 
@@ -1244,6 +1265,7 @@ class ExpenseRepository(
                 defaultPaymentMethod = prefs.defaultPaymentMethod,
                 paymentMethodApps = prefs.paymentMethodApps,
                 homeLayout = prefs.homeLayout.takeIf { it != HomeLayout.DEFAULT }?.encode(),
+                detectionJson = Detection.toJson(),
             ),
         )
     }
@@ -1288,6 +1310,7 @@ class ExpenseRepository(
             prefs.defaultPaymentMethod = st.defaultPaymentMethod?.takeIf { it in methodIds }
             prefs.paymentMethodApps = st.paymentMethodApps.filterValues { it in methodIds }
             prefs.homeLayout = HomeLayout.parse(st.homeLayout)
+            st.detectionJson?.let { Detection.merge(context, it) }
         }
         ensureDefaults()
     }

@@ -10,17 +10,26 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,10 +44,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.Profiles
 import com.midinero.control.data.UnrecognizedNotification
 import com.midinero.control.domain.Currencies
+import com.midinero.control.domain.TaughtKind
+import com.midinero.control.domain.TaughtNotice
 import com.midinero.control.domain.percentLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.ui.AppLock
+import com.midinero.control.ui.DetectionViewModel
 import com.midinero.control.ui.ExtrasViewModel
 import com.midinero.control.ui.Language
 import com.midinero.control.ui.MainViewModel
@@ -62,7 +74,7 @@ private fun openSystemSettings(context: Context, action: String): Boolean =
 
 /** «Detección de pagos»: el permiso, las apps de las que se lee y si Android deja a la app trabajar en segundo plano. */
 @Composable
-internal fun DetectionSection(vm: MainViewModel) {
+internal fun DetectionSection(vm: MainViewModel, detectionVm: DetectionViewModel = viewModel()) {
     val context = LocalContext.current
     val prefsVersion by vm.prefs.changes.collectAsStateWithLifecycle()
     var detectionOn by remember { mutableStateOf(PaymentNotificationListener.isEnabled(context)) }
@@ -104,7 +116,7 @@ internal fun DetectionSection(vm: MainViewModel) {
                 ),
             )
         }
-        PaymentAppsPicker(enabledApps) { packageName, on -> vm.prefs.setPaymentAppEnabled(packageName, on) }
+        PaymentAppsPicker(enabledApps, detectionVm) { packageName, on -> vm.prefs.setPaymentAppEnabled(packageName, on) }
         StatusTile(
             title = tr("Funcionar en segundo plano", "Run in the background"),
             ok = batteryOk,
@@ -119,19 +131,24 @@ internal fun DetectionSection(vm: MainViewModel) {
     }
 }
 
-/** Avisos de pago que no se han sabido leer, para apuntarlos a mano. */
+/** Avisos de pago que no se han sabido leer, para enseñarle a leerlos o apuntarlos a mano, y lo que ya se le ha enseñado. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun UnrecognizedSection(notices: List<UnrecognizedNotification>, onLog: (UnrecognizedNotification) -> Unit, onClear: () -> Unit) {
+internal fun UnrecognizedSection(
+    notices: List<UnrecognizedNotification>, taught: Int, onTeach: (UnrecognizedNotification) -> Unit, onLog: (UnrecognizedNotification) -> Unit, onClear: () -> Unit, onOpenTaught: () -> Unit,
+) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
     SettingsGroup(AppIcons.WarningCircle, SectionColors.limits, tr("Avisos no reconocidos", "Unrecognised notifications")) {
         PlainTile {
             SettingText(
-                tr(
-                    "Notificaciones de apps de pago con importes que MiDinero no ha sabido leer. Si alguna era un gasto, pulsa «Apuntar» y revisa el importe y el comercio.",
-                    "Payment app notifications with amounts MiDinero couldn't read. If any was an expense, tap “Log it” and check the amount and merchant.",
+                if (notices.isEmpty()) tr("Todos los avisos de tus apps de pago se están entendiendo.", "All notifications from your payment apps are being understood.")
+                else tr(
+                    "Tienen un importe, pero MiDinero no ha sabido leerlos. Con «Enseñar» marcas el importe y el comercio, y los siguientes se apuntarán solos.",
+                    "They have an amount, but MiDinero couldn't read them. With “Teach” you mark the amount and the merchant, and the next ones will be logged automatically.",
                 ),
             )
         }
-        notices.take(5).forEach { n ->
+        notices.take(if (showAll) notices.size else 5).forEach { n ->
             PlainTile {
                 Text(
                     "${n.app} · " + DateUtils.getRelativeTimeSpanString(n.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
@@ -140,10 +157,46 @@ internal fun UnrecognizedSection(notices: List<UnrecognizedNotification>, onLog:
                 )
                 Text(n.title, style = MaterialTheme.typography.titleSmall)
                 Text(n.text, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                TonalButton(onClick = { onLog(n) }, modifier = Modifier.padding(top = 8.dp)) { Text(tr("Apuntar", "Log it")) }
+                FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Sin saber de qué app es (guardado con una versión antigua) no se le puede enseñar a leer los suyos
+                    if (n.packageName.isNotEmpty()) TonalButton(onClick = { onTeach(n) }) { Text(tr("Enseñar", "Teach")) }
+                    QuietButton(onClick = { onLog(n) }) { Text(if (n.packageName.isNotEmpty()) tr("Solo apuntar", "Just log it") else tr("Apuntar", "Log it")) }
+                }
             }
         }
-        ActionRow(tr("Borrar lista", "Clear list"), danger = true, onClick = onClear)
+        if (notices.size > 5 && !showAll) MoreTile(tr("Ver los ${notices.size}", "Show all ${notices.size}")) { showAll = true }
+        if (taught > 0) ActionRow(
+            tr("Lo que le has enseñado", "What you've taught it"), if (taught == 1) tr("1 tipo de aviso", "1 kind of notification") else tr("$taught tipos de aviso", "$taught kinds of notifications"), onClick = onOpenTaught,
+        )
+        if (notices.isNotEmpty()) ActionRow(tr("Borrar lista", "Clear list"), danger = true, onClick = onClear)
+    }
+}
+
+/** Los avisos que se le han enseñado, para quitar el que no vaya bien. */
+@Composable
+internal fun TaughtSheet(taught: List<TaughtNotice>, onForget: (String) -> Unit, onDismiss: () -> Unit) {
+    LaunchedEffect(taught.isEmpty()) { if (taught.isEmpty()) onDismiss() }
+    ListSheet(
+        tr("Lo que le has enseñado", "What you've taught it"), onDismiss,
+        top = { SheetText(tr("Si alguno se apunta mal, quítalo y vuelve a enseñárselo con otro aviso.", "If one gets logged wrong, remove it and teach it again with another notification.")) },
+    ) {
+        itemsIndexed(taught.asReversed(), key = { _, t -> t.id }) { i, t ->
+            Row(Modifier.grouped(i, taught.size).fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        t.app + " · " + when (t.kind) {
+                            TaughtKind.EXPENSE -> tr("Gasto", "Expense")
+                            TaughtKind.REFUND -> tr("Devolución", "Refund")
+                            TaughtKind.INCOME -> tr("Ingreso", "Income")
+                            TaughtKind.IGNORE -> tr("No es un pago", "Not a payment")
+                        },
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(t.summary(), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { onForget(t.id) }) { Icon(AppIcons.Delete, contentDescription = tr("Quitar", "Remove"), modifier = Modifier.size(20.dp)) }
+            }
+        }
     }
 }
 

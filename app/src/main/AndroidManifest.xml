@@ -64,6 +64,11 @@
         <package android:name="net.inverline.bancosabadell.officelocator.android" />
         <package android:name="vivid.money" />
         <package android:name="www.ingdirect.nativeframe" />
+        <!-- Para añadir otra app de pago: la lista de apps del móvil se mira al elegirla, y ni se guarda ni se envía -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

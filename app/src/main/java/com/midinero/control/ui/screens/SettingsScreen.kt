@@ -17,11 +17,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.BuildConfig
+import com.midinero.control.data.Detection
 import com.midinero.control.data.UnrecognizedNotification
 import com.midinero.control.domain.PaymentParser
 import com.midinero.control.domain.tr
 import com.midinero.control.domain.zone
 import com.midinero.control.ui.DataViewModel
+import com.midinero.control.ui.DetectionViewModel
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.theme.AppIcons
@@ -37,6 +39,7 @@ fun SettingsScreen(
     onOpenPaymentMethods: () -> Unit = {},
     onOpenProfiles: () -> Unit = {},
     dataVm: DataViewModel = viewModel(),
+    detectionVm: DetectionViewModel = viewModel(),
 ) {
     // Se relee cada vez que cambia una preferencia.
     val prefsVersion by vm.prefs.changes.collectAsStateWithLifecycle()
@@ -44,6 +47,10 @@ fun SettingsScreen(
     val learned by vm.learnedRules.collectAsStateWithLifecycle()
     // Aviso no reconocido que se está apuntando a mano
     var loggingNotice by remember { mutableStateOf<UnrecognizedNotification?>(null) }
+    // Y el que se le está enseñando a leer
+    var teachingNotice by remember { mutableStateOf<UnrecognizedNotification?>(null) }
+    val taught by Detection.taught.collectAsStateWithLifecycle()
+    var showTaught by rememberSaveable { mutableStateOf(false) }
     var showPeriod by rememberSaveable { mutableStateOf(false) }
     var showLearned by rememberSaveable { mutableStateOf(false) }
     val snackbar = LocalSnackbarHostState.current
@@ -56,9 +63,12 @@ fun SettingsScreen(
         fullLine("header") {
             ScreenHeader(tr("Ajustes", "Settings"), onBack = onBack) { RoundAction(AppIcons.Help, tr("Ayuda", "Help"), onOpenHelp) }
         }
-        item(key = "detection") { DetectionSection(vm) }
-        if (unrecognized.isNotEmpty()) item(key = "unrecognized") {
-            UnrecognizedSection(unrecognized, onLog = { loggingNotice = it }, onClear = { vm.prefs.clearUnrecognized() })
+        item(key = "detection") { DetectionSection(vm, detectionVm) }
+        if (unrecognized.isNotEmpty() || taught.isNotEmpty()) item(key = "unrecognized") {
+            UnrecognizedSection(
+                unrecognized, taught.size, onTeach = { teachingNotice = it }, onLog = { loggingNotice = it },
+                onClear = { vm.prefs.clearUnrecognized() }, onOpenTaught = { showTaught = true },
+            )
         }
         item(key = "notices") { NoticesSection(vm) }
         item(key = "appearance") { AppearanceSection(vm, onPickPeriod = { showPeriod = true }) }
@@ -102,6 +112,8 @@ fun SettingsScreen(
         )
     }
 
+    teachingNotice?.let { n -> TeachSheet(n, onDismiss = { teachingNotice = null }) { detectionVm.teach(it, snackbar) } }
+    if (showTaught) TaughtSheet(taught, detectionVm::forget, onDismiss = { showTaught = false })
     if (showLearned) LearnedRulesSheet(vm, onDismiss = { showLearned = false })
 
     if (showPeriod) {

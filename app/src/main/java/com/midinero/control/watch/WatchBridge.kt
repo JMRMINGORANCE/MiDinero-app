@@ -21,6 +21,7 @@ import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import com.midinero.control.MiDineroApp
 import com.midinero.control.domain.PaymentParser
+import com.midinero.control.domain.TaughtNotice
 import com.midinero.control.link.WatchEntry
 import com.midinero.control.link.WatchLink
 import com.midinero.control.link.WatchNotice
@@ -154,11 +155,12 @@ object WatchBridge {
             (notice.packageName == GOOGLE_PLAY_SERVICES && GOOGLE_WALLET in enabled)
         if (!accepted) return
         val appName = if (notice.packageName == GOOGLE_PLAY_SERVICES) "Google Wallet" else com.midinero.control.domain.PaymentApps.nameOf(notice.packageName)
-        val payment = PaymentParser.parse(notice.title, notice.body)
+        val taught = com.midinero.control.data.Detection.taught.value
+        val payment = TaughtNotice.read(taught, notice.packageName, notice.title, notice.body) ?: PaymentParser.parse(notice.title, notice.body)
         if (payment == null) {
             // Como en el móvil: los avisos con importe que no se entienden se guardan para revisarlos y apuntarlos a mano
-            if (PaymentParser.worthReviewing(notice.title, notice.body)) {
-                app.prefs.addUnrecognized(com.midinero.control.data.UnrecognizedNotification("$appName ⌚", notice.title, notice.body, notice.time))
+            if (PaymentParser.worthReviewing(notice.title, notice.body) && !TaughtNotice.ignored(taught, notice.packageName, notice.title, notice.body)) {
+                app.prefs.addUnrecognized(com.midinero.control.data.UnrecognizedNotification("$appName ⌚", notice.title, notice.body, notice.time, notice.packageName))
             }
             return
         }

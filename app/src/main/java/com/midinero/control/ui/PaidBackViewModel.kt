@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.midinero.control.MiDineroApp
 import com.midinero.control.data.Category
 import com.midinero.control.data.Expense
-import com.midinero.control.domain.Bizum
 import com.midinero.control.domain.PendingBizum
 import com.midinero.control.domain.PersonBalance
 import com.midinero.control.domain.formatCents

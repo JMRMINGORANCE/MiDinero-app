@@ -58,14 +58,19 @@ abstract class FlowTest {
     protected fun gone(text: String) = compose.waitUntilDoesNotExist(hasText(text), 8_000)
     protected fun shows(text: String, part: Boolean = false) = compose.onAllNodes(hasText(text, substring = part)).fetchSemanticsNodes().isNotEmpty()
 
-    /** Pulsa lo que tenga ese texto, bajando hasta ello si hace falta. Con una hoja abierta, lo último que lo tenga es lo de la hoja. */
-    protected fun tap(label: String, part: Boolean = false, last: Boolean = true) {
-        val matcher = hasText(label, substring = part) and hasClickAction()
-        if (compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
+    /** Baja (o sube) la lista hasta que se vea. */
+    protected fun find(matcher: SemanticsMatcher) {
+        runCatching { compose.waitUntilAtLeastOneExists(matcher, 1_000) }.onFailure {
             val lists = compose.onAllNodes(hasScrollToNodeAction())
             lists.fetchSemanticsNodes().indices.any { runCatching { lists[it].performScrollToNode(matcher) }.isSuccess }
         }
         see(matcher)
+    }
+
+    /** Pulsa lo que tenga ese texto, bajando hasta ello si hace falta. Con una hoja abierta, lo último que lo tenga es lo de la hoja. */
+    protected fun tap(label: String, part: Boolean = false, last: Boolean = true) {
+        val matcher = hasText(label, substring = part) and hasClickAction()
+        find(matcher)
         compose.onAllNodes(matcher).let { if (last) it.onLast() else it.onFirst() }.performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }

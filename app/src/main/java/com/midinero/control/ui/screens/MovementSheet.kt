@@ -56,6 +56,7 @@ import com.midinero.control.domain.summary
 import com.midinero.control.domain.timeLabel
 import com.midinero.control.domain.tr
 import com.midinero.control.ui.DebtsViewModel
+import com.midinero.control.ui.DetectionViewModel
 import com.midinero.control.ui.LocalSnackbarHostState
 import com.midinero.control.ui.MainViewModel
 import com.midinero.control.ui.PaidBackViewModel
@@ -78,6 +79,7 @@ fun MovementSheet(
     onOpenMerchant: ((String) -> Unit)? = null,
     paidBackVm: PaidBackViewModel = viewModel(),
     debtsVm: DebtsViewModel = viewModel(),
+    detectionVm: DetectionViewModel = viewModel(),
 ) {
     val expenseCategories by vm.expenseCategories.collectAsStateWithLifecycle()
     val incomeCategories by vm.incomeCategories.collectAsStateWithLifecycle()
@@ -99,6 +101,7 @@ fun MovementSheet(
     var subtracting by rememberSaveable(expense.id) { mutableStateOf(false) }
     var viewingReceipt by rememberSaveable(expense.id) { mutableStateOf(false) }
     var choosing by rememberSaveable(expense.id) { mutableStateOf(expense.isUncategorized) }
+    var teaching by rememberSaveable(expense.id) { mutableStateOf(false) }
 
     val categories = if (expense.isIncome) incomeCategories else expenseCategories
     val category = categories.firstOrNull { it.id == expense.categoryId }
@@ -163,6 +166,8 @@ fun MovementSheet(
             }
         }
         sourceText(expense)?.let { FieldHint(it, Modifier.padding(top = 10.dp)) }
+        val notice = remember(expense.rawText) { if (expense.source == ExpenseSource.GOOGLE_PAY && expense.refundOf == null) DetectionViewModel.noticeOf(expense) else null }
+        if (notice != null) QuietButton(onClick = { teaching = true }) { Text(tr("¿Ha leído mal el comercio? Enséñale", "Wrong merchant? Teach it")) }
 
         val actions = buildList {
             if (left > 0) add(SheetAction(AppIcons.Undo, tr("Me han devuelto", "I was paid back")) { refunding = true })
@@ -207,6 +212,7 @@ fun MovementSheet(
             vm.say(tr("Dividido: queda tu parte y lo que te deben está en Cuentas con amigos", "Split: your part stays here and what you're owed is in Split with friends"), snackbar)
         },
     )
+    if (teaching) DetectionViewModel.noticeOf(expense)?.let { n -> TeachSheet(n, onDismiss = { teaching = false }, corrects = true) { onDismiss(); detectionVm.teach(it, snackbar, wrong = expense) } }
     if (viewingReceipt) expense.receipt?.let { receipts.file(it) }?.let { file ->
         ReceiptViewer(
             file = file,

@@ -6,7 +6,10 @@ import android.service.notification.StatusBarNotification
 import androidx.test.core.app.ApplicationProvider
 import com.midinero.control.MiDineroApp
 import com.midinero.control.TestApp
+import com.midinero.control.data.Detection
 import com.midinero.control.domain.PaymentApps
+import com.midinero.control.domain.TaughtKind
+import com.midinero.control.domain.TaughtNotice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -74,6 +77,53 @@ class ListenerTest {
         notice("BBVA", "Compra de 45,90 € en AMAZON")
         until("la compra") { expenses().size == 1 && app.prefs.unrecognized.size == 1 }
         assertTrue("la que no se ha pagado sigue a la vista", "ZARA" in app.prefs.unrecognized.single().text)
+    }
+
+    /** Un banco que no está en la lista: se añade, se le enseña un aviso y los siguientes se apuntan solos. */
+    @Test
+    fun loQueSeLeEnsenaSeApuntaSolo() {
+        val mine = "com.banco.pueblo"
+        Detection.addApp(app, mine, "Banco del Pueblo")
+        app.prefs.setPaymentAppEnabled(mine, true)
+        val text = "Tarjeta *1234: anotados 12,50 EUR a favor de CAFÉ LUNA con fecha 12/05"
+        notice("Límite de tu tarjeta", text, from = mine)
+        until("sin saber leerlo, a la lista") { app.prefs.unrecognized.singleOrNull()?.packageName == mine }
+
+        val words = TaughtNotice.words("Límite de tu tarjeta", text)
+        val amount = words.indexOfFirst { it.text == "12,50" }
+        val merchant = words.indexOfFirst { it.text == "CAFÉ" }
+        Detection.teach(app, TaughtNotice("1", mine, "Banco del Pueblo", "Límite de tu tarjeta", text, TaughtKind.EXPENSE, amount, merchant..merchant + 1))
+        notice("Límite de tu tarjeta", "Tarjeta *1234: anotados 1.045,00 EUR a favor de IKEA con fecha 3/06", from = mine)
+        until("el siguiente") { expenses().singleOrNull()?.let { it.amountCents == 104_500L && it.merchant.equals("Ikea", ignoreCase = true) } == true }
+        // Otra app con las mismas palabras no es la que se le ha enseñado
+        notice("Límite de tu tarjeta", "Tarjeta *1234: anotados 8,00 EUR a favor de ZARA con fecha 3/06")
+        until("de otra app") { app.prefs.unrecognized.size == 2 }
+
+        // Los que no son un pago dejan de salir
+        Detection.teach(app, TaughtNotice("2", mine, "Banco del Pueblo", "Aviso", "Tu recibo de VODAFONE de 35,00 € se cargará el 12/05", TaughtKind.IGNORE))
+        notice("Aviso", "Tu recibo de ENDESA de 60,10 € se cargará el 3/06", from = mine)
+        notice("Aviso", "Operación pendiente de confirmar: 9,00 €", from = mine)
+        until("solo el otro") { app.prefs.unrecognized.size == 3 }
+        assertTrue(app.prefs.unrecognized.none { "ENDESA" in it.text })
+
+        // Al quitar la app se olvida lo suyo
+        Detection.removeApp(app, mine)
+        assertEquals(emptyList<TaughtNotice>(), Detection.taught.value)
+        assertEquals(mine, PaymentApps.nameOf(mine))
+    }
+
+    @Test
+    fun unIngresoEnsenadoSeApuntaComoIngreso() {
+        val text = "Abono de nómina: 1.850,00 EUR de EMPRESA SL"
+        val words = TaughtNotice.words("BBVA", text)
+        Detection.teach(app, TaughtNotice("1", bank, "BBVA", "BBVA", text, TaughtKind.INCOME, words.indexOfFirst { "1.850" in it.text }, words.indexOfFirst { it.text == "EMPRESA" }..words.lastIndex))
+        notice("BBVA", "Abono de nómina: 1.900,00 EUR de EMPRESA SL")
+        until("la nómina") { expenses().size == 1 }
+        runBlocking { app.repository.exportBackup() }.let { data ->
+            val salary = data.expenses.single()
+            assertEquals(listOf(true, 190_000L, "EMPRESA SL"), listOf(salary.isIncome, salary.amountCents, salary.merchant))
+            assertEquals("Nómina", data.categories.single { it.id == salary.categoryId }.name)
+        }
     }
 
     @Test

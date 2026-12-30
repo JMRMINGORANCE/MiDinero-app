@@ -13,7 +13,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Aviso de una app de pago que MiDinero no ha sabido interpretar. */
-data class UnrecognizedNotification(val app: String, val title: String, val text: String, val time: Long)
+data class UnrecognizedNotification(
+    val app: String, val title: String, val text: String, val time: Long,
+    /** De qué app es, para enseñarle a leer los suyos. */
+    val packageName: String = "",
+)
 
 /**
  * Preferencias sencillas de la app (SharedPreferences).
@@ -221,29 +225,25 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
             val arr = JSONArray(prefs.getString("unrecognized", "[]"))
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                UnrecognizedNotification(o.optString("app"), o.optString("title"), o.optString("text"), o.optLong("time"))
+                val app = o.optString("app")
+                // Los guardados con versiones anteriores solo llevan el nombre
+                UnrecognizedNotification(app, o.optString("title"), o.optString("text"), o.optLong("time"), o.optString("package").ifEmpty { PaymentApps.packageOf(app).orEmpty() })
             }
         }.getOrDefault(emptyList())
 
-    /** Guarda los últimos 20 avisos no reconocidos (el más reciente primero). */
-    fun addUnrecognized(n: UnrecognizedNotification) {
-        val list = (listOf(n) + unrecognized).take(20)
+    private fun saveUnrecognized(list: List<UnrecognizedNotification>) {
         val arr = JSONArray()
-        list.forEach {
-            arr.put(JSONObject().put("app", it.app).put("title", it.title.take(200)).put("text", it.text.take(400)).put("time", it.time))
-        }
+        list.forEach { arr.put(JSONObject().put("app", it.app).put("title", it.title).put("text", it.text).put("time", it.time).put("package", it.packageName)) }
         edit { putString("unrecognized", arr.toString()) }
     }
+
+    /** Guarda los últimos 20 avisos no reconocidos (el más reciente primero). */
+    fun addUnrecognized(n: UnrecognizedNotification) = saveUnrecognized((listOf(n.copy(title = n.title.take(200), text = n.text.take(400))) + unrecognized).take(20))
 
     fun clearUnrecognized() = edit { remove("unrecognized") }
 
     /** Quita un aviso de la lista (por ejemplo, tras apuntarlo a mano). */
-    fun removeUnrecognized(n: UnrecognizedNotification) {
-        val list = unrecognized.filterNot { it == n }
-        val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("app", it.app).put("title", it.title).put("text", it.text).put("time", it.time)) }
-        edit { putString("unrecognized", arr.toString()) }
-    }
+    fun removeUnrecognized(n: UnrecognizedNotification) = saveUnrecognized(unrecognized.filterNot { it == n })
 
     // ---------- Perfil compartido ----------
 

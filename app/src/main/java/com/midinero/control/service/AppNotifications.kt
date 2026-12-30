@@ -126,7 +126,9 @@ object AppNotifications {
         /** Se apuntó en otro perfil (no el abierto): el aviso abre la lista de perfiles. */
         otherProfile: Profile? = null,
     ) {
-        val text = if (expense.isRefund) {
+        val text = if (expense.isIncome) {
+            tr("${formatCents(expense.amountCents)} de ${expense.merchant}", "${formatCents(expense.amountCents)} from ${expense.merchant}") + category?.let { " · ${it.emoji} ${it.name}" }.orEmpty()
+        } else if (expense.isRefund) {
             val back = formatCents(-expense.amountCents)
             tr("Te devuelven $back de ${expense.merchant}", "$back refunded by ${expense.merchant}") +
                 when {
@@ -151,7 +153,11 @@ object AppNotifications {
             )
             NotificationCompat.Action(0, "${cat.emoji} ${cat.name}", pending)
         }
-        val title = if (expense.isRefund) tr("Devolución registrada", "Refund logged") else tr("Gasto registrado", "Expense logged")
+        val title = when {
+            expense.isIncome -> tr("Ingreso registrado", "Income logged")
+            expense.isRefund -> tr("Devolución registrada", "Refund logged")
+            else -> tr("Gasto registrado", "Expense logged")
+        }
         // Con varios perfiles se dice siempre en cuál: se apunta solo y no hay por qué recordar cuál está abierto
         val profile = otherProfile ?: Profiles.currentAmongSeveral(context)
         notify(

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.midinero.control.data.AppPrefs
 import com.midinero.control.domain.PaymentAppGroup
 import com.midinero.control.domain.Period
@@ -46,6 +47,7 @@ import com.midinero.control.domain.parseUserAmount
 import com.midinero.control.domain.tr
 import com.midinero.control.service.PaymentNotificationListener
 import com.midinero.control.ui.AppLock
+import com.midinero.control.ui.DetectionViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Motif
 import com.midinero.control.ui.theme.app
@@ -165,7 +167,7 @@ internal fun AppsStep(prefs: AppPrefs) {
         ),
     )
     TileGroup {
-        PaymentAppsPicker(enabledApps, initial = PaymentAppGroup.WALLETS) { packageName, on ->
+        PaymentAppsPicker(enabledApps, viewModel<DetectionViewModel>(), initial = PaymentAppGroup.WALLETS) { packageName, on ->
             prefs.setPaymentAppEnabled(packageName, on)
             enabledApps = prefs.enabledPaymentApps
         }

@@ -51,6 +51,7 @@ open class MiDineroApp : Application() {
         if (com.midinero.control.ui.ProfileRestart.isRestartProcess(this)) return
         Profiles.current = Profiles.activeId(this)
         Profiles.loadFeatures(this)
+        com.midinero.control.data.Detection.load(this)
         com.midinero.control.service.CrashLog.install(this)
         if (BuildConfig.DEBUG) {
             // En desarrollo, avisa en el log de accesos a disco o red en el hilo principal y de fugas.

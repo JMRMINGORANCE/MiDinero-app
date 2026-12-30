@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import com.midinero.control.domain.PaymentApps
 import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
 
@@ -32,9 +34,13 @@ object MerchantLogos {
         return cached as? MerchantLogoImage
     }
 
-    /** El icono de una app de pago (assets/apps, los baja tools/logos/fetch_app_icons.py). */
+    /** El icono de una app de pago (assets/apps, los baja tools/logos/fetch_app_icons.py); el de una que has añadido tú, del propio móvil. */
     fun app(context: Context, packageName: String): MerchantLogoImage? =
-        cache.getOrPut("app:$packageName") { load(context, "apps/$packageName.webp") ?: missing } as? MerchantLogoImage
+        cache.getOrPut("app:$packageName") { load(context, "apps/$packageName.webp") ?: installed(context, packageName) ?: missing } as? MerchantLogoImage
+
+    private fun installed(context: Context, packageName: String): MerchantLogoImage? =
+        if (PaymentApps.added.none { it.packageName == packageName }) null
+        else runCatching { context.packageManager.getApplicationIcon(packageName).toBitmap(128, 128) }.getOrNull()?.let { MerchantLogoImage(it.asImageBitmap(), isFullBleed(it)) }
 
     private fun load(context: Context, path: String): MerchantLogoImage? = runCatching {
         context.assets.open(path).use { BitmapFactory.decodeStream(it) }

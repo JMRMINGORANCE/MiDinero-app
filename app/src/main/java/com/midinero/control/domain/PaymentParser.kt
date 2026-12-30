@@ -7,6 +7,8 @@ data class ParsedPayment(
     val currency: String = Currencies.base,
     /** Devolución de una compra (el importe es lo devuelto, en positivo). */
     val refund: Boolean = false,
+    /** Dinero que entra. Solo sale de avisos que se le han enseñado a la app. */
+    val income: Boolean = false,
 )
 
 /**
@@ -20,7 +22,7 @@ data class ParsedPayment(
 object PaymentParser {
 
     // Miles con punto, espacio, espacio duro o coma («1.234,56», «1 234,56», «1,234.56» en inglés)
-    private const val NUM = """\d{1,3}(?:[.,\s\u00A0]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"""
+    internal const val NUM = """\d{1,3}(?:[.,\s\u00A0]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"""
 
     /** Cómo se escribe la moneda principal en los avisos: «€», «EUR», «euros»; «$», «USD», «dólares»; «MX$», «pesos». */
     private fun mainSymbol(code: String): String = when (code) {
@@ -162,6 +164,15 @@ object PaymentParser {
 
     /** ¿El texto (de un aviso o de una fila del banco) es una devolución que sí se ha hecho? */
     fun isRefundText(text: String): Boolean = refundWords.containsMatchIn(text) && !refundIgnoreWords.containsMatchIn(text)
+
+    /** Lo que en un aviso puede decir que no es un pago hecho: una compra rechazada, por confirmar, un código, una devolución, publicidad… */
+    internal fun cautions(text: String): Set<String> =
+        listOf(ignoreWords, notYet, withCode, refundWords, refundIgnoreWords, ownMoney, ads).flatMap { words -> words.findAll(text).map { it.value.lowercase(SPANISH).trim() } }.toSet()
+
+    /** El comercio, aunque el aviso no se dé por bueno; null si no se ve. */
+    internal fun guessMerchant(title: String, text: String): String? = findMerchant(withoutBalance(title.trim()).trim(), withoutBalance(text.trim()).trim())?.takeUnless { PaymentApps.isAppName(it) }
+
+    internal fun cleanMerchant(raw: String): String? = clean(raw)
 
     /** Frases de saldo o balance: se quitan y, si no queda nada más, el aviso no es un gasto. */
     private val balanceSentence = Regex("""\b(?:saldo|balance)\b""", RegexOption.IGNORE_CASE)

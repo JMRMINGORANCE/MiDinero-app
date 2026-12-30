@@ -24,7 +24,11 @@ object PaymentApps {
     const val BIZUM = "es.bizum.wallet"
 
     /** Las más usadas en España, y dentro de cada grupo las más populares primero. */
-    val all: List<PaymentApp> get() = wallets + neobanks + banks
+    val all: List<PaymentApp> get() = wallets + neobanks + banks + added
+
+    /** Las que se han añadido a la lista porque no estaban (ver data/Detection.kt). */
+    @Volatile
+    var added: List<PaymentApp> = emptyList()
 
     private val wallets get() = listOf(
         PaymentApp("com.google.android.apps.walletnfcrel", "Google Wallet", PaymentAppGroup.WALLETS, enabledByDefault = true),
@@ -91,9 +95,9 @@ object PaymentApps {
         PaymentApp("com.cetelem.HomeBanking", "Cetelem", PaymentAppGroup.BANKS),
     )
 
-    fun of(group: PaymentAppGroup): List<PaymentApp> = all.filter { it.group == group }
+    fun of(group: PaymentAppGroup): List<PaymentApp> = (all - added.toSet()).filter { it.group == group }
 
-    val defaultEnabled: Set<String> = all.filter { it.enabledByDefault }.map { it.packageName }.toSet()
+    val defaultEnabled: Set<String> = wallets.filter { it.enabledByDefault }.map { it.packageName }.toSet()
 
     /** ¿Es el nombre de una de estas apps («CaixaBankNow», «BBVA España») y no el de un comercio? */
     fun isAppName(text: String): Boolean {
@@ -106,6 +110,9 @@ object PaymentApps {
         "caixabanknow", "bancsabadell", "sabadell", "bsabadell", "grupo cajamar", "caja rural", "ruralvia", "caja ingenieros", "banco santander", "mediolanum", "triodos",
         "bankinter movil", "openbank", "amex", "pass", "el corte ingles tarjeta", "bizum",
     )
+
+    /** Al revés: de qué app es un nombre («Google Wallet ⌚» es el del reloj). */
+    fun packageOf(name: String): String? = all.firstOrNull { it.name == name.removeSuffix("⌚").trim() }?.packageName
 
     fun nameOf(packageName: String): String = all.firstOrNull { it.packageName == packageName }?.name ?: packageName
 

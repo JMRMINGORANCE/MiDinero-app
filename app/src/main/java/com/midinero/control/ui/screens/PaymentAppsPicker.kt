@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,10 +32,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.midinero.control.data.Detection
 import com.midinero.control.domain.PaymentApp
 import com.midinero.control.domain.PaymentAppGroup
 import com.midinero.control.domain.PaymentApps
 import com.midinero.control.domain.tr
+import com.midinero.control.ui.DetectionViewModel
 import com.midinero.control.ui.theme.AppIcons
 import com.midinero.control.ui.theme.Grout
 import com.midinero.control.ui.theme.app
@@ -55,8 +59,11 @@ private fun isInstalled(context: Context, packageName: String): Boolean =
  * tienes en el móvil salen primero. Va dentro de un [TileGroup]. [initial] es la que empieza desplegada.
  */
 @Composable
-internal fun PaymentAppsPicker(enabled: Set<String>, initial: PaymentAppGroup? = null, onChange: (String, Boolean) -> Unit) {
+internal fun PaymentAppsPicker(enabled: Set<String>, detectionVm: DetectionViewModel, initial: PaymentAppGroup? = null, onChange: (String, Boolean) -> Unit) {
     val context = LocalContext.current
+    val added by Detection.apps.collectAsStateWithLifecycle()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<PaymentApp?>(null) }
     val installed = remember { PaymentApps.all.map { it.packageName }.filter { isInstalled(context, it) }.toSet() }
     var open by rememberSaveable { mutableStateOf(initial) }
     TileRows(count = PaymentAppGroup.entries.size, columns = 3) { i, tile ->
@@ -71,6 +78,22 @@ internal fun PaymentAppsPicker(enabled: Set<String>, initial: PaymentAppGroup? =
                 }
             }
         }
+    }
+    // Las que has añadido tú, siempre a la vista
+    added.forEach { a ->
+        PaymentAppRow(a, installed = true, a.packageName in enabled, onRemove = { removing = a }) { onChange(a.packageName, it) }
+    }
+    ActionRow(tr("¿No está la tuya? Añádela", "Can't find yours? Add it"), tr("De cualquier banco o app que avise de tus pagos", "Any bank or app that notifies your payments"), icon = AppIcons.Add) { choosing = true }
+
+    if (choosing) OtherAppSheet(detectionVm, onDismiss = { choosing = false }) { app -> detectionVm.addApp(app.packageName, app.name); choosing = false }
+    removing?.let { a ->
+        ConfirmDialog(
+            title = tr("¿Quitar ${a.name}?", "Remove ${a.name}?"),
+            text = tr("Dejarán de leerse sus avisos y se olvidará lo que le hayas enseñado de ella. Lo ya apuntado se queda.", "Its notifications will no longer be read and what you've taught about it will be forgotten. What's already logged stays."),
+            onDismiss = { removing = null },
+            confirm = tr("Quitar", "Remove"),
+            onConfirm = { detectionVm.removeApp(a.packageName) },
+        )
     }
 }
 
@@ -102,7 +125,7 @@ private fun GroupTab(group: PaymentAppGroup, active: Int, open: Boolean, modifie
 
 /** Una app: toda la tesela es el interruptor. */
 @Composable
-private fun PaymentAppRow(app: PaymentApp, installed: Boolean, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun PaymentAppRow(app: PaymentApp, installed: Boolean, on: Boolean, onRemove: (() -> Unit)? = null, onChange: (Boolean) -> Unit) {
     Tile(Modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -120,6 +143,9 @@ private fun PaymentAppRow(app: PaymentApp, installed: Boolean, on: Boolean, onCh
                     app.hint != null -> SettingText(app.hint)
                     installed -> SettingText(tr("En tu móvil", "On your phone"))
                 }
+            }
+            if (onRemove != null) IconButton(onClick = onRemove) {
+                Icon(AppIcons.Delete, contentDescription = tr("Quitar ${app.name}", "Remove ${app.name}"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(14.dp))
             // La fila entera ya es el interruptor para el lector de pantalla

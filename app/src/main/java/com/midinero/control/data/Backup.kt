@@ -22,6 +22,8 @@ data class BackupSettings(
     val monthClosing: Boolean = true,
     /** Cómo está ordenado Inicio; null si está como viene de serie. */
     val homeLayout: String? = null,
+    /** Los avisos que se le han enseñado y las apps añadidas (JSON de Detection). */
+    val detectionJson: String? = null,
 )
 
 /** Contenido completo de una copia de seguridad. */
@@ -262,7 +264,8 @@ object Backup {
                         .apply { st.mainCurrency?.let { put("mainCurrency", it) } }
                         .apply { st.defaultPaymentMethod?.let { put("defaultPaymentMethod", it) } }
                         .apply { if (st.paymentMethodApps.isNotEmpty()) put("paymentMethodApps", JSONObject(st.paymentMethodApps as Map<*, *>)) }
-                        .apply { st.homeLayout?.let { put("homeLayout", it) } },
+                        .apply { st.homeLayout?.let { put("homeLayout", it) } }
+                        .apply { st.detectionJson?.let { put("detection", JSONObject(it)) } },
                 )
             }
         }
@@ -375,6 +378,7 @@ object Backup {
                 defaultPaymentMethod = o.optLongOrNull("defaultPaymentMethod"),
                 paymentMethodApps = o.optJSONObject("paymentMethodApps")?.let { m -> m.keys().asSequence().associateWith { m.getLong(it) } }.orEmpty(),
                 homeLayout = o.optString("homeLayout").ifEmpty { null },
+                detectionJson = o.optJSONObject("detection")?.toString(),
             )
         }
         val goals = root.optJSONArray("goals").objects().map { o ->
