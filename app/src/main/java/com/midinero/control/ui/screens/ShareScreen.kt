@@ -29,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -90,6 +89,7 @@ fun ShareScreen(profileId: Int, onBack: () -> Unit, vm: ShareViewModel = viewMod
     val busy by vm.busy.collectAsStateWithLifecycle()
     val problem by vm.problem.collectAsStateWithLifecycle()
     var leaving by rememberSaveable { mutableStateOf(false) }
+    var starting by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(profileId) { vm.clearProblem(); vm.load(profileId) }
     val context = LocalContext.current
     val profile = remember(profileId) { Profiles.list(context).firstOrNull { it.id == profileId } } ?: return
@@ -122,7 +122,11 @@ fun ShareScreen(profileId: Int, onBack: () -> Unit, vm: ShareViewModel = viewMod
         if (loaded == null) return@ScreenGrid
         if (info == null) {
             item(key = "what") { WhatIsShared() }
-            item(key = "me") { StartSharing(vm.me, busy, problem) { name, emoji -> vm.create(profileId, name, emoji) } }
+            item(key = "start") {
+                AppButton(onClick = { starting = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)) {
+                    Text(tr("Compartir este perfil", "Share this profile"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                }
+            }
         } else {
             if (!alone) item(key = "people") { PeopleTiles(info) }
             item(key = "invite") { InviteTile(info.code, profile, open = alone) }
@@ -148,6 +152,7 @@ fun ShareScreen(profileId: Int, onBack: () -> Unit, vm: ShareViewModel = viewMod
             }
         }
     }
+    if (starting && loaded != null && info == null) StartSheet(vm.me, busy, problem, onDismiss = { starting = false; vm.clearProblem() }) { name, emoji -> vm.create(profileId, name, emoji) }
     if (leaving) ConfirmDialog(
         title = tr("¿Dejar de compartir «${profile.name}»?", "Stop sharing “${profile.name}”?"),
         text = tr(
@@ -156,7 +161,7 @@ fun ShareScreen(profileId: Int, onBack: () -> Unit, vm: ShareViewModel = viewMod
         ),
         confirm = tr("Dejar de compartir", "Stop sharing"),
         onDismiss = { leaving = false },
-        onConfirm = { vm.leave(profileId) },
+        onConfirm = { starting = false; vm.leave(profileId) },
     )
 }
 
@@ -208,16 +213,20 @@ private fun PersonFields(name: String, emoji: String, onName: (String) -> Unit, 
     }
 }
 
+/** Antes de compartir: cómo te llamas. En una hoja, para que el teclado no tape el campo. */
 @Composable
-private fun StartSharing(me: Pair<String, String>, busy: Boolean, problem: ShareProblem?, onStart: (String, String) -> Unit) {
+private fun StartSheet(me: Pair<String, String>, busy: Boolean, problem: ShareProblem?, onDismiss: () -> Unit, onStart: (String, String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(me.first) }
     var emoji by rememberSaveable { mutableStateOf(me.second) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    EditorSheet(
+        title = tr("¿Quién eres?", "Who are you?"),
+        onDismiss = { if (!busy) onDismiss() },
+        primaryText = if (busy) tr("Un momento…", "One moment…") else tr("Compartir", "Share"),
+        primaryEnabled = name.isNotBlank() && !busy,
+        closeOnPrimary = false,
+        onPrimary = { onStart(name.trim(), emoji) },
+    ) {
         PersonFields(name, emoji, { name = it }, { emoji = it })
-        AppButton(onClick = { onStart(name.trim(), emoji) }, enabled = name.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)) {
-            if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = LocalContentColor.current, strokeWidth = 3.dp)
-            else Text(tr("Compartir este perfil", "Share this profile"), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        }
         problem?.let { FieldHint(it.message(), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, error = true) }
     }
 }

@@ -1,6 +1,6 @@
 # MiDinero · Control de gastos
 
-App Android para controlar tus gastos casi sin esfuerzo, en español e inglés. **Sin cuentas, sin Internet, sin anuncios**: tus datos solo están en tu móvil. Con app para relojes Wear OS (Galaxy Watch).
+App Android para controlar tus gastos casi sin esfuerzo, en español e inglés. **Sin cuentas y sin anuncios**: tus datos solo están en tu móvil y, si compartes un perfil con tu pareja, viajan cifrados de uno a otro. Con app para relojes Wear OS (Galaxy Watch).
 
 ## Qué hace
 
@@ -35,6 +35,11 @@ App Android para controlar tus gastos casi sin esfuerzo, en español e inglés. 
 - **Metas de ahorro** con aportaciones y cuánto apartar al mes.
 - Suscripciones detectadas, ideas para ahorrar, calendario de gasto y resumen anual.
 
+**En pareja o en familia**
+- **Compartir un perfil** entre varios móviles: lo que apunta uno, a mano o al pagar, le aparece al otro con su nombre. Se entra escaneando un código QR, sin cuentas ni contraseñas.
+- Cuánto lleva gastado cada uno en el mes, y quién apuntó cada movimiento.
+- Va cifrado de extremo a extremo: solo se puede leer en los móviles que lo comparten.
+
 **Tus datos**
 - Búsqueda en todo el historial (también por importe: «>50», «20-40»).
 - Copia de seguridad (JSON) manual o **automática** en la carpeta que elijas; exportación a Excel (CSV).
@@ -65,6 +70,8 @@ Kotlin 2.2 · Jetpack Compose (Material 3) · Room · WorkManager · Glance · N
 | `widget/` | Widgets de la pantalla de inicio |
 | `ui/` | Pantallas: Inicio, Movimientos, Análisis, Fijos, Límites, Ajustes, búsqueda, viajes, metas, cuentas, reglas, importar, ayuda, bienvenida y bloqueo |
 | `schemas/` | Esquemas de la base de datos por versión (para comprobar migraciones) |
+| `share/` | Perfiles compartidos: clave y cifrado, unir los cambios de varios móviles y conexión |
+| `server/` | El servidor de los perfiles compartidos, para Cloudflare ([cómo funciona](server/README.md)) |
 | `shared/` | Lo que usan el móvil y el reloj: datos que se envían, colores y dibujos de las categorías, marca, licencias |
 | `tools/brand/` | `brand.py` dibuja el icono, el arranque, las imágenes de la ficha de Google Play y las vistas previas de widgets y tarjetas |
 

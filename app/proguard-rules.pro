@@ -11,6 +11,7 @@
 -keep class com.midinero.control.service.** extends android.app.Service { <init>(); }
 -keep class com.midinero.control.service.** extends android.content.BroadcastReceiver { <init>(); }
 -keep class com.midinero.control.service.RecurringWorker { <init>(...); }
+-keep class com.midinero.control.share.** extends androidx.work.ListenableWorker { <init>(...); }
 
 # Mensajes de error legibles en los informes de fallos.
 -keepattributes SourceFile,LineNumberTable

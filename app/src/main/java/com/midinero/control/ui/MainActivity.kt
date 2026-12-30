@@ -180,7 +180,7 @@ class MainActivity : FragmentActivity() {
             locked.value = true
         }
         // Lo que hayan apuntado los demás en los perfiles compartidos
-        com.midinero.control.share.ShareWorker.soon(this)
+        app.appScope.launch { com.midinero.control.share.ShareWorker.now(app) }
     }
 
     override fun onStop() {

@@ -41,14 +41,16 @@ export class Group extends DurableObject {
       await this.ctx.storage.setAlarm(now + ABANDONED);
     }
     if (this.info().auth !== auth) return { status: 403, error: "forbidden" };
-    if (!this.device(device) && this.sql.exec("SELECT COUNT(*) AS n FROM devices").one().n >= LIMITS.devices) {
-      return { status: 409, error: "full" };
+    if (!this.device(device) && this.count() >= LIMITS.devices) {
+      // Los móviles que se perdieron o se cambiaron sin salir del grupo no quitan el sitio a otros
+      this.sql.exec("DELETE FROM devices WHERE seen < ?", now - ABSENT);
+      if (this.count() >= LIMITS.devices) return { status: 409, error: "full" };
     }
     this.sql.exec(
       "INSERT INTO devices (id, push, acked, seen) VALUES (?, ?, 0, ?) ON CONFLICT (id) DO UPDATE SET push = excluded.push, seen = excluded.seen",
       device, push, now,
     );
-    return { status: 200, last: this.last(), devices: this.sql.exec("SELECT COUNT(*) AS n FROM devices").one().n };
+    return { status: 200, last: this.last(), devices: this.count() };
   }
 
   /** Guarda un paquete para los demás. Devuelve también a quién hay que avisar. */
@@ -105,7 +107,7 @@ export class Group extends DurableObject {
     const denied = this.check(auth, device);
     if (denied) return denied.status === 404 ? { status: 200 } : denied;
     this.sql.exec("DELETE FROM devices WHERE id = ?", device);
-    if (this.sql.exec("SELECT COUNT(*) AS n FROM devices").one().n === 0) await this.erase();
+    if (this.count() === 0) await this.erase();
     return { status: 200 };
   }
 
@@ -130,6 +132,10 @@ export class Group extends DurableObject {
 
   info() {
     return this.sql.exec("SELECT auth, pruned FROM info").one();
+  }
+
+  count() {
+    return this.sql.exec("SELECT COUNT(*) AS n FROM devices").one().n;
   }
 
   device(id) {

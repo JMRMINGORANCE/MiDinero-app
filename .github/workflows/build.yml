@@ -15,7 +15,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # El servidor de los perfiles compartidos (carpeta server). Va antes que la app: así, cuando sale una versión nueva, ya está
+  # listo para ella. En las ramas se publica aparte, como «midinero-pruebas». Sin la clave de Cloudflare solo se prueba.
+  servidor:
+    name: Servidor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Tests
+        working-directory: server
+        run: npm ci && npm test
+
+      - name: Publicar en Cloudflare
+        if: github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python3 -u .github/scripts/server_deploy.py ${{ github.ref == 'refs/heads/main' && 'midinero' || 'midinero-pruebas' }}
+
   build:
+    needs: servidor
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -129,7 +155,7 @@ jobs:
           name: MiDinero-apk
           path: dist/*
 
-      # Si desde la última compilación buena de main solo cambian la ficha, la documentación, las herramientas o los tests,
+      # Si desde la última compilación buena de main solo cambian la ficha, la documentación, el servidor, las herramientas o los tests,
       # la app es la misma y no se publica otra versión. Lanzando el workflow a mano se publica siempre.
       - name: Ver si la app ha cambiado
         id: app
@@ -139,7 +165,7 @@ jobs:
         run: |
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || last=
           if [ -n "$last" ] && git fetch -q --depth 1 origin "$last" && git diff --quiet "$last" HEAD -- . \
-            ':!fastlane' ':!tools' ':!.github' ':(exclude,glob)*.md' ':!app/src/test' ':!wear/src/test'; then
+            ':!fastlane' ':!tools' ':!server' ':!.github' ':(exclude,glob)*.md' ':!app/src/test' ':!wear/src/test'; then
             echo "igual=si" >> "$GITHUB_OUTPUT"
             echo "::notice::La app es la misma que en ${last::7}: no se publica otra versión"
           fi

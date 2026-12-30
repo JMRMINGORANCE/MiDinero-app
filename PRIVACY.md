@@ -1,8 +1,10 @@
 # Política de privacidad de MiDinero
 
-_Última actualización: 9 de octubre de 2026_
+_Última actualización: 30 de diciembre de 2026_
 
-MiDinero es una app para controlar tus gastos. Está diseñada para que **tus datos no salgan de tu móvil** (salvo un resumen a tu propio reloj, si instalas su app).
+MiDinero es una app para controlar tus gastos. Está diseñada para que **tus datos se queden en tu móvil**. Solo salen de él si tú
+quieres: un resumen hacia tu propio reloj, si instalas su app, y lo que haya en un perfil que decidas compartir con otra
+persona, que viaja cifrado.
 
 ## Qué datos trata
 
@@ -23,13 +25,35 @@ MiDinero es una app para controlar tus gastos. Está diseñada para que **tus da
 
 Todo se guarda en una base de datos local en tu móvil. MiDinero:
 
-- no tiene servidores ni cuentas de usuario;
-- **no tiene permiso de acceso a Internet**, así que no puede enviar datos a ningún servidor;
+- no tiene cuentas de usuario;
+- **solo usa Internet para los perfiles que compartas** (ver el apartado siguiente): si no compartes ninguno, no envía
+  datos a ningún servidor;
 - no incluye anuncios, analítica ni seguimiento de terceros.
 
 Si tienes activada la copia de seguridad de Android (Google), el sistema puede incluir los datos de
 MiDinero en esa copia cifrada de tu cuenta, igual que con el resto de apps. Puedes desactivarlo en los
 ajustes de Android.
+
+## Perfiles compartidos (opcional)
+
+Puedes compartir un perfil, por ejemplo con tu pareja, para que lo que apunta cada uno aparezca en el móvil del otro.
+
+- **Qué se envía**: lo que hay en ese perfil (movimientos, categorías, límites, presupuesto y cargos fijos) y el nombre y
+  el emoji que elijas para que los demás sepan quién apunta cada cosa. No se envían tus otros perfiles, las fotos de los
+  tickets, los métodos de pago, los viajes ni el texto de las notificaciones.
+- **Quién puede leerlo**: solo los móviles que comparten el perfil. Los datos se cifran en tu móvil (AES-256) con una clave
+  que va en el código QR con el que se entra en el perfil y que no se envía al servidor, así que nadie más puede leerlos,
+  tampoco el desarrollador de MiDinero. Quien tenga ese código verá todo lo del perfil: enséñalo o envíalo solo a quien quieras.
+- **Por dónde pasa**: por un servidor de MiDinero alojado en Cloudflare, que guarda los envíos cifrados en centros de datos
+  de la Unión Europea hasta que los recogen los demás móviles. Se borran 7 días después de que los tengan todos y, en
+  cualquier caso, a los 90 días.
+- **Qué ve el servidor**: identificadores al azar del perfil y de cada móvil, y cuándo llega cada envío y cuánto ocupa. No
+  sabe quién eres ni qué contiene. Cloudflare trata la dirección IP de la conexión para poder atenderla; MiDinero no la guarda.
+- **Avisos**: para que el otro móvil sepa que hay algo nuevo se usa Firebase Cloud Messaging, de Google, que da a la app un
+  identificador para recibir avisos. El aviso no lleva ningún dato del perfil. Solo se activa si compartes un perfil.
+- **Cómo dejarlo**: abre el perfil compartido y pulsa «Dejar de compartir». Tu móvil se borra del servidor y, cuando sale el
+  último, también todo lo del perfil. Lo que los demás ya habían recibido se queda en sus móviles. Si nadie usa el perfil
+  durante 180 días, el servidor lo borra solo.
 
 ## Reloj Wear OS (opcional)
 
@@ -39,8 +63,8 @@ los gastos que apuntes en él y, solo si le das acceso a notificaciones, los avi
 Samsung Wallet del reloj. Los gastos se guardan únicamente en el móvil.
 
 La comunicación usa la capa de datos de Wear OS (Google Play Services): normalmente va directa por Bluetooth;
-si el reloj no está cerca del móvil, Wear OS puede hacerla pasar cifrada por los servicios de Google. MiDinero
-no tiene servidor propio.
+si el reloj no está cerca del móvil, Wear OS puede hacerla pasar cifrada por los servicios de Google. No pasa por
+ningún servidor de MiDinero.
 
 Si activas «Ocultar importes» en el móvil, el reloj muestra puntos en lugar de cifras desde la siguiente
 sincronización. Para borrar lo que guarda el reloj, desinstala su app o borra sus datos.
@@ -63,10 +87,15 @@ en tu móvil; si la olvidas, nadie puede recuperar esas copias. La exportación 
 | Acceso a notificaciones (opcional) | Detectar automáticamente los pagos de las apps que elijas |
 | Mostrar notificaciones | Avisarte de gastos detectados, cargos fijos, límites y el resumen semanal |
 | Biometría (opcional) | Bloquear la app con tu huella, tu cara o el PIN del móvil |
+| Internet | Solo para los perfiles que compartas |
+
+Para leer el código QR de un perfil compartido se abre el lector de Google Play: MiDinero no tiene permiso de cámara ni ve
+la imagen, solo recibe el código.
 
 ## Borrar tus datos
 
-Puedes borrarlo todo en *Ajustes → Tus datos → Borrar todos los datos*, o desinstalando la app.
+Puedes borrarlo todo en *Ajustes → Tus datos → Borrar todos los datos*, o desinstalando la app. Si compartes algún
+perfil, pulsa antes «Dejar de compartir» para que tu móvil se borre también del servidor.
 
 ## Contacto
 

@@ -27,6 +27,7 @@ import com.midinero.control.service.AppNotifications
 import com.midinero.control.share.ShareWorker
 import com.midinero.control.share.SharedData
 import com.midinero.control.share.SharedPerson
+import com.midinero.control.share.ShareSync
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -65,12 +66,14 @@ class ExpenseRepository(
     fun shared(device: String) = SharedData(db, prefs, device)
 
     /** Deja de compartir este perfil. Aquí se queda todo como está; a los demás se les dice en cuanto haya conexión. */
-    suspend fun stopSharing() {
+    suspend fun stopSharing(profile: Int = Profiles.current) {
         val code = prefs.shareCode ?: return
         val shared = shared(prefs.shareDevice)
         val me = shared.people().firstOrNull { it.id == prefs.shareDevice }
         shared.stop()
-        ShareWorker.sayGoodbye(context, code, prefs.shareDevice, me)
+        val box = ShareSync.Mailbox(context, profile)
+        box.id?.let { ShareWorker.sayGoodbye(context, code, it, me) }
+        box.forget()
         prefs.clearShare()
     }
 
@@ -1095,6 +1098,10 @@ class ExpenseRepository(
         else expenseDao.totalForCategory(categoryId, prev.startMillis(), prev.endMillis())
         return com.midinero.control.domain.Rollover.bonus(limit, spent, active)
     }
+
+    /** Avisa si con [expenses], apuntados en otro móvil, se llega a algún límite del perfil abierto. */
+    suspend fun checkBudgets(expenses: List<Expense>) =
+        expenses.filter { !it.isIncome }.distinctBy { it.categoryId to monthOf(it.timestamp) }.forEach { checkBudget(it.categoryId, it.timestamp) }
 
     private suspend fun checkBudget(categoryId: Long?, timestamp: Long) {
         val month = monthOf(timestamp)

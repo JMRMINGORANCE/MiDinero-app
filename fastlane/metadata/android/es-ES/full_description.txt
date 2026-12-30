@@ -1,4 +1,4 @@
-MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. Todo se guarda en tu móvil: sin cuentas, sin Internet y sin anuncios.
+MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. Tus datos se quedan en tu móvil: sin cuentas y sin anuncios.
 
 <b>Apunta sin esfuerzo</b>
 • Detecta los pagos que haces con el móvil (Google Wallet / Google Pay y, si quieres, Samsung Wallet, Revolut, N26 y bancos españoles).
@@ -24,6 +24,11 @@ MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. T
 • Reparto por categoría, días de la semana y comercios donde más gastas.
 • Ingresos, ahorro y resumen semanal.
 
+<b>En pareja</b>
+• Comparte un perfil: lo que apunta uno le aparece al otro, con su nombre.
+• Se entra escaneando un código QR, sin cuentas ni contraseñas.
+• Cuánto lleva gastado cada uno este mes. Tus otros perfiles siguen siendo solo tuyos.
+
 <b>Viajes, amigos y metas</b>
 • Viajes y eventos con su propio presupuesto: lo que pagas esos días se apunta solo.
 • Gastos en dólares, libras y otras monedas convertidos a euros.
@@ -38,4 +43,4 @@ MiDinero apunta tus gastos casi sin esfuerzo y te ayuda a no pasarte cada mes. T
 • Copia de seguridad automática en la carpeta que elijas y exportación a Excel.
 • Busca cualquier gasto de cualquier mes, por texto o por importe.
 • Bloqueo con huella o PIN, ocultar importes y pantalla privada.
-• MiDinero no tiene permiso de Internet: no envía tus datos a ningún servidor.
+• Solo usa Internet si compartes un perfil, y entonces va cifrado: nadie más puede leerlo.

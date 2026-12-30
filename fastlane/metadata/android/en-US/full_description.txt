@@ -1,4 +1,4 @@
-MiDinero logs your spending with almost no effort and helps you stay within budget every month. Everything is stored on your phone: no account, no Internet and no ads.
+MiDinero logs your spending with almost no effort and helps you stay within budget every month. Your data stays on your phone: no account and no ads.
 
 <b>Log without effort</b>
 • Detects the payments you make with your phone (Google Wallet / Google Pay and, if you like, Samsung Wallet, Revolut, N26 and Spanish banks).
@@ -24,6 +24,11 @@ MiDinero logs your spending with almost no effort and helps you stay within budg
 • Breakdown by category, day of the week and top merchants.
 • Income, savings and a weekly summary.
 
+<b>As a couple</b>
+• Share a profile: what one of you logs shows up for the other, with their name.
+• Join by scanning a QR code, with no accounts or passwords.
+• See how much each of you has spent this month. Your other profiles stay yours alone.
+
 <b>Trips, friends and goals</b>
 • Trips and events with their own budget: what you pay on those days is logged there automatically.
 • Expenses in dollars, pounds and other currencies converted to euros.
@@ -38,5 +43,5 @@ MiDinero logs your spending with almost no effort and helps you stay within budg
 • Automatic backup to the folder you choose, and export to Excel.
 • Search any expense from any month, by text or amount.
 • Lock with fingerprint or PIN, hide amounts and private screen.
-• MiDinero has no Internet permission: it never sends your data to any server.
+• It only uses the Internet if you share a profile, and then it's encrypted: nobody else can read it.
 • In Spanish and English.

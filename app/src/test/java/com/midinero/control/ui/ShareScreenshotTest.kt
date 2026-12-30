@@ -39,6 +39,8 @@ abstract class ShareTour(private val name: String, private val english: Boolean 
         screen("profiles", "${name}_112_unirse") { tap("Unirme al de otra persona", prefix = true); tap("Join someone else's", prefix = true) }
         back()
         screen("share/0", "${name}_113_empezar")
+        screen("share/0", "${name}_121_quien_eres") { tap("Compartir este perfil"); tap("Share this profile") }
+        back()
         val code = runBlocking { ShareSync.create(app, Profiles.MAIN, "Luis", "👨") }
         screen("share/0", "${name}_114_codigo") { back(); Thread.sleep(300) }
         screen("share/0", "${name}_114_codigo")

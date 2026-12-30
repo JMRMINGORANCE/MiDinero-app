@@ -321,7 +321,8 @@ internal fun PrivacySection() {
     val context = LocalContext.current
     SettingsGroup(AppIcons.Shield, SectionColors.insurance, tr("Privacidad", "Privacy")) {
         listOf(
-            tr("MiDinero no tiene servidores, no pide cuenta y no usa Internet: tus datos solo están en este móvil (y un resumen en tu reloj, si usas su app).", "MiDinero has no servers, needs no account and doesn't use the Internet: your data is only on this phone (and a summary on your watch, if you use its app)."),
+            tr("MiDinero no pide cuenta y tus datos solo están en este móvil (y un resumen en tu reloj, si usas su app).", "MiDinero needs no account and your data is only on this phone (and a summary on your watch, if you use its app)."),
+            tr("Solo usa Internet si compartes un perfil, y entonces va cifrado: solo se puede leer en los móviles que lo comparten.", "It only uses the Internet if you share a profile, and then it's encrypted: only the phones sharing it can read it."),
             tr("Solo lee notificaciones de las apps de pago que marques, y de ellas solo guarda importe, comercio y hora.", "It only reads notifications from the payment apps you tick, and only saves the amount, merchant and time."),
             tr("Sin anuncios ni analítica. Las copias de seguridad las guardas tú donde quieras.", "No ads or analytics. You keep backups wherever you like."),
         ).forEach { PlainTile { Text(it, style = MaterialTheme.typography.bodySmall) } }

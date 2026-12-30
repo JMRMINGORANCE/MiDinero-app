@@ -9,12 +9,15 @@ import com.midinero.control.data.ExpenseRepository
 import com.midinero.control.data.Profile
 
 /** El móvil de la otra persona, para los tests: tiene sus datos aparte y habla con el servidor igual que la app. */
-class Partner(context: Context, private val id: String = "movil-ana", private val name: String = "Ana", private val emoji: String = "👩") {
+class Partner(
+    context: Context, private val id: String = "movil-ana", private val name: String = "Ana", private val emoji: String = "👩",
+    private val box: String = id,
+) {
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
     val repo = ExpenseRepository(db, context, AppPrefs(context, id))
     val shared = SharedData(db, AppPrefs(context, id), id)
     lateinit var key: ShareKey
-    private val api get() = ShareApi(key, id)
+    private val api get() = ShareApi(key, box)
     private var cursor = 0L
 
     /** Comparte su perfil. Devuelve el código. */
@@ -52,7 +55,7 @@ class Partner(context: Context, private val id: String = "movil-ana", private va
 
     suspend fun send(raw: ByteArray) = api.send(raw)
     suspend fun merchants() = repo.exportBackup().expenses.map { it.merchant }.sorted()
-    suspend fun add(merchant: String, cents: Long = 1_000, category: String? = null) = repo.addExpense(
-        Expense(amountCents = cents, merchant = merchant, categoryId = category?.let { repo.categoryIdByName(it) }, timestamp = System.currentTimeMillis() - 60_000),
+    suspend fun add(merchant: String, cents: Long = 1_000, category: String? = null, at: Long = System.currentTimeMillis() - 60_000) = repo.addExpense(
+        Expense(amountCents = cents, merchant = merchant, categoryId = category?.let { repo.categoryIdByName(it) }, timestamp = at),
     )
 }

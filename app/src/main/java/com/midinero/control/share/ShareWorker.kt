@@ -18,25 +18,16 @@ import java.util.concurrent.TimeUnit
 /** Pone al día los perfiles compartidos cuando hay conexión. Sin ninguno compartido, ni se programa ni usa Internet. */
 class ShareWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
-        var retry = false
-        for (p in ShareSync.sharedProfiles(applicationContext)) {
-            try {
-                ShareSync.sync(applicationContext, p.id)
-            } catch (e: ShareException) {
-                android.util.Log.w("MiDinero", "No se ha podido poner al día ${p.id}", e)
-                if (e.problem == ShareProblem.NO_INTERNET || e.problem == ShareProblem.OTHER) retry = true
-            }
-        }
-        return if (retry && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
-    }
+    override suspend fun doWork(): Result =
+        if (!ShareSync.syncAll(applicationContext) && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
 
     /** Dice a los demás que aquí se ha dejado de compartir, si no se pudo en su momento. */
     class Goodbye(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
-            val me = inputData.getString("name")?.let { SharedPerson(inputData.getString("device")!!, it, inputData.getString("emoji")!!) }
+            val me = inputData.getString("name")?.let { SharedPerson(inputData.getString("me")!!, it, inputData.getString("emoji")!!) }
             return try {
-                ShareSync.goodbye(inputData.getString("code")!!, inputData.getString("device")!!, me)
+                ShareSync.goodbye(inputData.getString("code")!!, inputData.getString("box")!!, me)
+                if (ShareSync.sharedProfiles(applicationContext).isEmpty()) SharePush.stop(applicationContext)
                 Result.success()
             } catch (_: IOException) {
                 if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
@@ -50,6 +41,11 @@ class ShareWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         private const val MAX_ATTEMPTS = 6
         private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
+        /** Ahora mismo, sin esperar a que Android le dé turno; si no se puede, en cuanto haya conexión. */
+        suspend fun now(context: Context) {
+            if (ShareSync.sharedProfiles(context).isNotEmpty() && !ShareSync.syncAll(context)) soon(context)
+        }
+
         /** En cuanto haya conexión. Si ya se está haciendo, otra vez al terminar: puede que no llegara a ver el último cambio. */
         fun soon(context: Context) {
             if (ShareSync.sharedProfiles(context).isEmpty()) return
@@ -59,19 +55,21 @@ class ShareWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
             )
         }
 
-        /** Cada cuarto de hora mientras se comparta algún perfil, por si no llega el aviso de que hay algo nuevo. */
+        /** Mientras se comparta algún perfil, mira de vez en cuando: cada 6 horas si se reciben avisos, por si se pierde uno; si no, cada 15 minutos. */
         fun schedule(context: Context) {
             val manager = WorkManager.getInstance(context)
-            if (ShareSync.sharedProfiles(context).isEmpty()) manager.cancelUniqueWork(PERIODIC)
+            val shared = ShareSync.sharedProfiles(context)
+            val minutes = if (shared.all { ShareSync.prefsOf(context, it.id).sharePush != null }) 6 * 60L else 15L
+            if (shared.isEmpty()) manager.cancelUniqueWork(PERIODIC)
             else manager.enqueueUniquePeriodicWork(
-                PERIODIC, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<ShareWorker>(15, TimeUnit.MINUTES).setConstraints(online).build(),
+                PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<ShareWorker>(minutes, TimeUnit.MINUTES).setConstraints(online).build(),
             )
         }
 
-        fun sayGoodbye(context: Context, code: String, device: String, me: SharedPerson?) {
+        fun sayGoodbye(context: Context, code: String, box: String, me: SharedPerson?) {
             WorkManager.getInstance(context).enqueue(
                 OneTimeWorkRequestBuilder<Goodbye>().setConstraints(online).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
-                    .setInputData(workDataOf("code" to code, "device" to device, "name" to me?.name, "emoji" to me?.emoji)).build(),
+                    .setInputData(workDataOf("code" to code, "box" to box, "me" to me?.id, "name" to me?.name, "emoji" to me?.emoji)).build(),
             )
         }
     }

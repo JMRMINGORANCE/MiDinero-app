@@ -230,7 +230,7 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getString("share_code", null)
         set(value) = edit { putString("share_code", value) }
 
-    /** Este móvil dentro del grupo. */
+    /** Quién eres en el grupo: con esto firmas lo que apuntas. Sigue siendo el mismo si pasas a otro móvil. */
     var shareDevice: String
         get() = prefs.getString("share_device", null).orEmpty()
         set(value) = edit { putString("share_device", value) }
@@ -252,7 +252,12 @@ class AppPrefs(context: Context, name: String = Profiles.prefsName(Profiles.curr
         get() = prefs.getLong("share_synced_at", 0L)
         set(value) = prefs.edit().putLong("share_synced_at", value).apply()
 
-    fun clearShare() = edit { for (key in listOf("share_code", "share_device", "share_cursor", "share_ask_all", "share_synced_at")) remove(key) }
+    /** Dónde sabe el servidor que recibe los avisos este móvil; null si no los recibe. */
+    var sharePush: String?
+        get() = prefs.getString("share_push", null)
+        set(value) = prefs.edit().putString("share_push", value).apply()
+
+    fun clearShare() = edit { for (key in listOf("share_code", "share_device", "share_cursor", "share_ask_all", "share_synced_at", "share_push")) remove(key) }
 
     // ---------- Retos de ahorro ----------
 

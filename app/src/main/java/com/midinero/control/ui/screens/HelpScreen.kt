@@ -62,9 +62,24 @@ private val topicsEs = listOf(
                 "Los gastos siguen contando en su mes y su categoría como siempre.",
     ),
     Topic(
+        "En pareja o en familia",
+        "¿Cómo llevo las cuentas con mi pareja?" to
+            "Cada uno con MiDinero en su móvil. En uno, abre Más → Compartir en pareja → Compartir un perfil: lo normal es crear uno nuevo para los dos, por ejemplo «Casa». " +
+                "En el otro, Más → Compartir en pareja → Unirme al de otra persona, y escanea el código. Desde entonces lo que apunta uno le aparece al otro, con su nombre.",
+        "¿Mi pareja verá también mis gastos personales?" to
+            "No. Solo se comparte el perfil que elijas; los demás siguen siendo solo tuyos. Tampoco se comparten las fotos de los tickets, los métodos de pago ni el texto de los avisos del banco.",
+        "He pagado algo de casa y se ha apuntado en mi perfil personal" to
+            "Los pagos detectados se apuntan en el perfil que tienes abierto. Ábrelo y toca «Mover» junto al perfil para pasarlo al compartido. " +
+                "Si es un comercio en el que siempre pagas lo de casa, asígnalo en Perfiles → Comercios de cada perfil y la próxima vez irá solo.",
+        "¿Qué pasa si dejamos de compartir?" to
+            "Cada uno se queda con todo lo apuntado hasta ese momento, y desde entonces sigue por su cuenta. Se hace en Más → Compartir en pareja → Dejar de compartir.",
+    ),
+    Topic(
         "Tus datos",
         "¿Mis datos salen del móvil?" to
-            "No. MiDinero no tiene servidores ni permiso de Internet. Si usas la app del reloj, el móvil le pasa un resumen directamente por la conexión del reloj (Bluetooth). Las copias las guardas tú donde quieras.",
+            "Solo si compartes un perfil, y entonces va cifrado: se puede leer en los móviles que lo comparten y en ningún otro sitio, tampoco en nuestro servidor. " +
+                "Si no compartes ninguno, MiDinero no se conecta a Internet. Si usas la app del reloj, el móvil le pasa un resumen directamente por la conexión del reloj (Bluetooth). " +
+                "Las copias las guardas tú donde quieras.",
         "¿Puedo proteger mis copias de seguridad?" to
             "Sí. En Ajustes → Tus datos → Copias con contraseña, pon una contraseña: las copias (también las automáticas) se " +
                 "guardan cifradas y al restaurar se pide la contraseña. Si la olvidas, esas copias no se pueden abrir.",
@@ -127,9 +142,24 @@ private val topicsEn = listOf(
                 "Expenses still count in their month and category as usual.",
     ),
     Topic(
+        "With your partner or family",
+        "How do I keep accounts with my partner?" to
+            "Each of you with MiDinero on your own phone. On one, open More → Share with your partner → Share a profile: usually you'll create a new one for both of you, such as “Home”. " +
+                "On the other, More → Share with your partner → Join someone else's, and scan the code. From then on, what one of you logs shows up for the other, with their name.",
+        "Will my partner see my personal expenses too?" to
+            "No. Only the profile you choose is shared; the others stay yours alone. Receipt photos, payment methods and the text of your bank's notifications aren't shared either.",
+        "I paid for something for the house and it was logged in my personal profile" to
+            "Detected payments are logged in the profile you have open. Open it and tap “Move” next to the profile to send it to the shared one. " +
+                "If it's a merchant where you always pay for the house, assign it in Profiles → Merchants per profile and next time it will go there by itself.",
+        "What happens if we stop sharing?" to
+            "Each of you keeps everything logged up to that point, and from then on carries on separately. Do it in More → Share with your partner → Stop sharing.",
+    ),
+    Topic(
         "Your data",
         "Does my data leave my phone?" to
-            "No. MiDinero has no servers and no Internet permission. If you use the watch app, your phone sends it a summary directly over the watch connection (Bluetooth). You keep backups wherever you like.",
+            "Only if you share a profile, and then it's encrypted: it can be read on the phones sharing it and nowhere else, not even on our server. " +
+                "If you don't share one, MiDinero never connects to the Internet. If you use the watch app, your phone sends it a summary directly over the watch connection (Bluetooth). " +
+                "You keep backups wherever you like.",
         "Can I protect my backups?" to
             "Yes. In Settings → Your data → Password-protected backups, set a password: backups (automatic ones too) are " +
                 "saved encrypted and the password is asked for when restoring. If you forget it, those backups can't be opened.",

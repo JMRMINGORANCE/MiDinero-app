@@ -10,6 +10,7 @@ import com.midinero.control.TestApp
 import com.midinero.control.data.AllProfilesBackup
 import com.midinero.control.data.Expense
 import com.midinero.control.data.Profiles
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -188,11 +189,13 @@ class ShareSyncTest {
         app.repository.addExpense(expense("Mercadona"))
         ana.join(ShareSync.create(app, Profiles.current, "Luis", "👨"))
         app.repository.addExpense(expense("Lidl"))
-        val (code, device) = app.prefs.shareCode!! to app.prefs.shareDevice
+        val (code, me) = app.prefs.shareCode!! to app.prefs.shareDevice
+        val box = ShareSync.Mailbox(app, Profiles.current).id!!
         ShareSync.leave(app, Profiles.current)
         assertNull(app.prefs.shareCode)
+        assertNull(ShareSync.Mailbox(app, Profiles.current).id)
         assertEquals(1, WorkManager.getInstance(app).getWorkInfosByTag(ShareWorker.Goodbye::class.java.name).get().size)
-        ShareSync.goodbye(code, device, SharedPerson(device, "Luis", "👨"))
+        ShareSync.goodbye(code, box, SharedPerson(me, "Luis", "👨"))
         ana.sync()
         // Lo último que apunté sí le llega, y ve que ya no estoy
         assertEquals(listOf("Lidl", "Mercadona"), ana.merchants())
@@ -204,6 +207,83 @@ class ShareSyncTest {
         ana.sync()
         assertFalse("Solo mío" in ana.merchants())
         assertEquals(listOf("Lidl", "Mercadona", "Solo mío"), mine())
+    }
+
+    @Test
+    fun unPerfilRecienCreadoSeComparteConSusCategorias() = runBlocking {
+        val casa = Profiles.create(app, "Casa", "👫")
+        ana.join(ShareSync.create(app, casa.id, "Luis", "👨"))
+        val mine = AllProfilesBackup.withProfile(app, casa.id) { it.exportBackup() }.categories.map { it.name }.sorted()
+        assertTrue(mine.size > 10)
+        assertEquals(mine, ana.repo.exportBackup().categories.map { it.name }.sorted())
+    }
+
+    @Test
+    fun elServidorSabeDondeAvisarYSeLeDiceSiCambia() = runBlocking {
+        var token: String? = null
+        SharePush.source = { token }
+        try {
+            ShareSync.create(app, Profiles.current, "Luis", "👨")
+            val key = ShareKey.parse(app.prefs.shareCode!!)!!
+            val periodic = { WorkManager.getInstance(app).getWorkInfosForUniqueWork("share-periodic").get().single().periodicityInfo!!.repeatIntervalMillis / 60_000 }
+            ShareWorker.schedule(app)
+            ShareSync.sync(app, Profiles.current)
+            assertEquals(emptyList<String>(), server.tokens(key))
+            assertEquals("sin avisos se pregunta a menudo", 15L, periodic())
+
+            token = "aviso-1"
+            ShareSync.sync(app, Profiles.current)
+            assertEquals(listOf("aviso-1"), server.tokens(key))
+            assertEquals("con avisos basta con mirar de vez en cuando", 360L, periodic())
+
+            // Mientras no cambie no se repite; si el servidor olvida el grupo o Google lo cambia, sí
+            val before = server.requests.count { it == "PUT device" }
+            ShareSync.sync(app, Profiles.current)
+            assertEquals(before, server.requests.count { it == "PUT device" })
+            server.forgetAll()
+            ShareSync.sync(app, Profiles.current)
+            assertEquals(listOf("aviso-1"), server.tokens(key))
+            token = "aviso-2"
+            ShareSync.sync(app, Profiles.current)
+            assertEquals(listOf("aviso-2"), server.tokens(key))
+        } finally { SharePush.source = { null } }
+    }
+
+    @Test
+    fun loQueGastaElOtroTambienAvisaDelPresupuesto() = runBlocking {
+        val notifications = shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        app.prefs.monthlyBudgetCents = 10_000
+        ana.join(ShareSync.create(app, Profiles.current, "Luis", "👨"))
+        ana.add("Mercadona", 9_500); ana.sync()
+        ShareSync.sync(app, Profiles.current)
+        val titles = notifications.allNotifications.map { it.extras.getCharSequence("android.title").toString() }
+        assertTrue(titles.toString(), titles.any { "95 % de tu presupuesto" in it })
+    }
+
+    /** La copia de Android es de ayer; después, en el móvil viejo aún se apuntó algo. */
+    @Test
+    fun unMovilNuevoConLaCopiaDeAndroidTambienRecibeLoUltimoDelViejo() = runBlocking {
+        app.repository.addExpense(expense("Mercadona"))
+        ana.join(ShareSync.create(app, Profiles.current, "Luis", "👨"))
+        val box = ShareSync.Mailbox(app, Profiles.current)
+        val old = Partner(app, app.prefs.shareDevice, "Luis", "👨", box.id!!).also { it.key = ana.key }
+        old.shared.install()
+        old.add("Taxi"); old.sync()
+
+        // Lo que hay aquí pasa a ser el móvil nuevo: los datos de la copia, sin el fichero del buzón
+        box.forget()
+        ShareSync.sync(app, Profiles.current)
+        assertEquals(listOf("Mercadona", "Taxi"), mine())
+        // Es la misma persona, así que sigue siendo «tuyo»
+        assertEquals(setOf(app.prefs.shareDevice), app.repository.authors.first().values.toSet())
+        assertEquals(listOf("Luis"), app.repository.people.first().filter { it.id == app.prefs.shareDevice }.map { it.name })
+
+        // Y desde ahora los tres se entienden, también el viejo si se sigue usando
+        app.repository.addExpense(expense("Cine"))
+        ShareSync.sync(app, Profiles.current)
+        ana.sync(); old.sync()
+        assertEquals(listOf("Cine", "Mercadona", "Taxi"), ana.merchants())
+        assertEquals(listOf("Cine", "Mercadona", "Taxi"), old.merchants())
     }
 
     @Test

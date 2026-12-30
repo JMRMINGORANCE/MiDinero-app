@@ -303,6 +303,7 @@ STORE = [
     # Fondo, dibujo, color de la letra y titular en español y en inglés
     (COBALT, "flower", LIFTED, WHITE, ("Tus gastos se", "apuntan solos"), ("Your spending", "logs itself")),
     ("#FFE9B8", "ring", "#FFD67A", NAVY, ("Mira en qué", "se va tu dinero"), ("See where your", "money goes")),
+    ("#FFDACF", "diamond", "#FFC3B3", NAVY, ("Lleva la casa", "con tu pareja"), ("Run your home", "as a couple")),
     ("#C9F2DF", "sail", "#9FE8C6", NAVY, ("Límites que", "avisan a tiempo"), ("Limits that warn", "you in time")),
     ("#D5E2FF", "star", "#AFC8FF", NAVY, ("Cada día,", "de un vistazo"), ("Every day", "at a glance")),
     ("#E2DDFF", "pinwheel", "#C6BDFF", NAVY, ("Viajes, metas,", "casa y coche"), ("Trips, goals,", "home and car")),
@@ -388,8 +389,8 @@ if __name__ == "__main__":
     previews("app/build/widget_previews", APP)
     previews("wear/build/tile_previews", WEAR, 384)
     play_icon()
-    feature("es-ES", "MiDinero", "Tus gastos se apuntan solos.", "Sin cuentas. Sin anuncios. Sin Internet.")
-    feature("en-US", "MiDinero", "Your spending logs itself.", "No account. No ads. No Internet.")
+    feature("es-ES", "MiDinero", "Tus gastos se apuntan solos.", "Sin cuentas ni anuncios. También en pareja.")
+    feature("en-US", "MiDinero", "Your spending logs itself.", "No account. No ads. For couples too.")
     store("es", "es-ES")
     store("en", "en-US")
     watch_store("es", "es-ES")

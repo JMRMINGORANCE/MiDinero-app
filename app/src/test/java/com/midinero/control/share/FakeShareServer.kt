@@ -12,7 +12,7 @@ import org.json.JSONObject
 /** El servidor de «server/», en pequeño y en memoria, para probar la app sin él. Hace lo mismo con las mismas respuestas. */
 class FakeShareServer : AutoCloseable {
     private class Packet(val seq: Int, val device: String, val data: ByteArray)
-    private class Group(val auth: String?) { val devices = sortedSetOf<String>(); val packets = mutableListOf<Packet>(); var last = 0; var pruned = 0 }
+    private class Group(val auth: String?) { val devices = sortedSetOf<String>(); val tokens = mutableMapOf<String, String>(); val packets = mutableListOf<Packet>(); var last = 0; var pruned = 0 }
     private class Answer(val status: Int, val body: ByteArray, val headers: Map<String, Any> = emptyMap())
 
     private val groups = mutableMapOf<String, Group>()
@@ -23,11 +23,10 @@ class FakeShareServer : AutoCloseable {
     @Volatile var down = false
     val requests: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
-    init {
-        thread(isDaemon = true) { while (!socket.isClosed) runCatching { socket.accept().use(::serve) } }
-    }
+    private val worker = thread(isDaemon = true) { while (!socket.isClosed) runCatching { socket.accept().use(::serve) } }
 
-    override fun close() = socket.close()
+    /** Espera a que deje de atender: hasta entonces, el sistema aún podría aceptar una conexión más. */
+    override fun close() { socket.close(); worker.join(5_000) }
 
     private fun serve(s: Socket) {
         val input = s.getInputStream().buffered()
@@ -57,6 +56,8 @@ class FakeShareServer : AutoCloseable {
             val group = g ?: Group(auth).also { groups[id] = it }
             if (device !in group.devices && group.devices.size >= 6) return error(409, "full")
             group.devices += device
+            val push = JSONObject(String(body)).run { if (isNull("push")) null else getString("push") }
+            if (push != null) group.tokens[device] = push else group.tokens.remove(device)
             return json(200, "last" to group.last)
         }
         if (g == null || device !in g.devices) return error(404, "not_member")
@@ -83,6 +84,9 @@ class FakeShareServer : AutoCloseable {
 
     /** Como si nadie lo hubiera usado en meses. */
     fun forgetAll() = synchronized(this) { groups.clear() }
+
+    /** Dónde avisaría a cada móvil. */
+    fun tokens(key: ShareKey): List<String> = synchronized(this) { groups[key.group]?.tokens?.values?.sorted().orEmpty() }
 
     fun devices(key: ShareKey): Int = synchronized(this) { groups[key.group]?.devices?.size ?: 0 }
     fun fill(key: ShareKey) = synchronized(this) { repeat(6) { groups.getValue(key.group).devices += "relleno-$it" } }

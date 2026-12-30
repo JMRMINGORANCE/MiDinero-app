@@ -44,7 +44,15 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Por aquí enviaría ML Kit (la lectura de tickets) estadísticas de uso a Google: se quita. Leer tickets no lo necesita. -->
+        <!-- Avisos de los perfiles compartidos. Firebase no se enciende con la app, sino al compartir (ver SharePush). -->
+        <service android:name=".share.SharePushService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider" android:authorities="${applicationId}.firebaseinitprovider" tools:node="remove" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+
+        <!-- Por aquí enviarían las librerías de Google (tickets, avisos) estadísticas de uso: se quita. No les hace falta. -->
         <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
         <service android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService" tools:node="remove" />
         <receiver android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver" tools:node="remove" />

@@ -17,7 +17,7 @@ private val englishNames = mapOf(
 )
 
 /**
- * Gastos en otras monedas. La app no usa Internet, así que el cambio lo pone el usuario
+ * Gastos en otras monedas. La app no lo consulta en Internet: el cambio lo pone el usuario
  * (se recuerda el último usado); de partida se propone un cambio aproximado.
  */
 object Currencies {

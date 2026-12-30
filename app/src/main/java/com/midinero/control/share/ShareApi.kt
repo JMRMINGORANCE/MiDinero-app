@@ -57,6 +57,8 @@ class ShareApi(private val key: ShareKey, private val device: String) {
             c.useCaches = false
             c.setRequestProperty("Authorization", "Bearer ${key.auth}")
             c.setRequestProperty("X-Device", device)
+            // El de Android lleva el modelo del móvil, y el servidor no lo necesita
+            c.setRequestProperty("User-Agent", "MiDinero")
             if (body != null) {
                 c.doOutput = true
                 c.setFixedLengthStreamingMode(body.size)

@@ -229,8 +229,8 @@ private fun ColumnScope.Pitch() {
             "A budget for each trip, other currencies, shared expenses, receipt photos and savings goals.",
         ))
         Feature(AppIcons.Shield, SectionColors.goals, Motif.FLOWER, tr("Tus datos, solo en tu móvil", "Your data, only on your phone"), tr(
-            "Sin cuentas, sin anuncios y sin permiso de Internet. Nada sale de tu móvil (salvo a tu reloj, si usas su app).",
-            "No accounts, no ads and no Internet permission. Nothing leaves your phone (except to your watch, if you use its app).",
+            "Sin cuentas y sin anuncios. Si compartes un perfil con tu pareja, va cifrado: solo se puede leer en vuestros móviles.",
+            "No accounts and no ads. If you share a profile with your partner, it's encrypted: only your phones can read it.",
         ))
     }
     Spacer(Modifier.height(32.dp))

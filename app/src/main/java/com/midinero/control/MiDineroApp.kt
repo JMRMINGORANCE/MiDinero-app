@@ -12,6 +12,8 @@ import com.midinero.control.data.ExpenseRepository
 import com.midinero.control.service.AppNotifications
 import com.midinero.control.service.BackupWorker
 import com.midinero.control.service.RecurringWorker
+import com.midinero.control.share.SharePush
+import com.midinero.control.share.ShareSync
 import com.midinero.control.share.ShareWorker
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import com.midinero.control.watch.WatchBridge
 import com.midinero.control.widget.SpendingWidget
@@ -99,10 +102,12 @@ open class MiDineroApp : Application() {
         }
         // Perfiles compartidos: al abrir y cada vez que cambia algo. Sin ninguno, no se usa Internet
         ShareWorker.schedule(this)
+        if (ShareSync.sharedProfiles(this).isNotEmpty()) SharePush.start(this)
         appScope.launch {
-            repository.unsent.collectLatest { n ->
+            repository.unsent.conflate().collect { n ->
+                if (n == 0) return@collect
                 delay(1_500)
-                if (n > 0) ShareWorker.soon(this@MiDineroApp)
+                ShareWorker.now(this@MiDineroApp)
             }
         }
         RecurringWorker.schedule(this)

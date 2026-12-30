@@ -108,7 +108,7 @@ internal fun WatchSection() {
 
 /**
  * Pasos para dar el acceso a notificaciones a MiDinero en un Galaxy Watch, que no tiene esa pantalla.
- * MiDinero no se conecta al reloj por la red (no tiene permiso de Internet): lo hace Bugjaeger, una sola vez.
+ * MiDinero no se conecta al reloj por la red: lo hace Bugjaeger, una sola vez.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

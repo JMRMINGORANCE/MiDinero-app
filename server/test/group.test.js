@@ -76,6 +76,17 @@ describe("entrar", () => {
     expect((await join("movil-uno-mas")).status).toBe(409);
     expect((await join("movil-000")).status).toBe(200);
   });
+
+  it("un móvil perdido hace meses deja su sitio a otro", async () => {
+    await join("movil-000", { create: true });
+    for (let i = 1; i < LIMITS.devices; i++) await join(`movil-00${i}`);
+    expect((await join("movil-nuevo")).status).toBe(409);
+    await sql("UPDATE devices SET seen = seen - ? WHERE id = 'movil-003'", 91 * DAY);
+    expect((await join("movil-nuevo")).status).toBe(200);
+    // Si el perdido aparece, se le dice que ya no está, y vuelve a entrar si hay sitio
+    expect((await read("movil-003")).status).toBe(404);
+    expect((await read("movil-001")).texts).toEqual([]);
+  });
 });
 
 describe("paquetes", () => {

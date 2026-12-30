@@ -120,8 +120,8 @@ internal fun DetectionStep() {
             ))
             Bullet(tr("De cada pago guarda el importe, el comercio y la hora.", "For each payment it saves the amount, the merchant and the time."))
             Bullet(tr(
-                "Todo se queda en tu móvil: MiDinero no tiene servidores ni permiso de Internet.",
-                "Everything stays on your phone: MiDinero has no servers and no Internet permission.",
+                "Todo se queda en tu móvil: MiDinero solo usa Internet si más adelante compartes un perfil, y va cifrado.",
+                "Everything stays on your phone: MiDinero only uses the Internet if you later share a profile, and it's encrypted.",
             ))
             Bullet(tr(
                 "Puedes quitar el permiso cuando quieras. La app sigue sirviendo para apuntar a mano.",

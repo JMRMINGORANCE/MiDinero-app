@@ -1,5 +1,11 @@
 # Cambios
 
+## 5.2
+
+- **Compartir un perfil con tu pareja**: lo que apunta uno, a mano o al pagar con el móvil, le aparece al otro en su MiDinero y con su nombre. En Más → «Compartir en pareja» eliges un perfil, nuevo o de los que ya tienes, y la otra persona entra escaneando un código QR. Sin cuentas ni contraseñas, y hasta 6 móviles.
+- **Quién ha pagado qué**: en Inicio, lo que lleva gastado cada uno este mes; en Actividad y al abrir un movimiento, quién lo apuntó. Y un aviso cuando la otra persona apunta algo.
+- **Tus otros perfiles siguen siendo solo tuyos**, y lo compartido va cifrado de extremo a extremo: solo se puede leer en vuestros móviles. MiDinero pide ahora permiso de Internet para esto; si no compartes ningún perfil, no se conecta.
+
 ## 5.1
 
 - **Cuántos pagos quedan**: en Actividad, cada pago de un cargo fijo con fin dice cuántos quedan después de él («Fijo · quedan 5 pagos») y el último lo avisa («Fijo · último pago»). También se ve al abrirlo.

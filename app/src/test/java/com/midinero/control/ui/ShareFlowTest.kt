@@ -107,8 +107,9 @@ class ShareFlowTest {
         tap("Un perfil nuevo")
         tap("Crear")
         see(hasText("👫 Casa"))
-        type("Tu nombre", "Luis")
         tap("Compartir este perfil")
+        type("Tu nombre", "Luis")
+        tap("Compartir")
         see(hasText("Falta que entre la otra persona"))
         see(hasContentDescription("Código QR para entrar en el perfil"))
         val casa = Profiles.list(app).single { it.name == "Casa" }
@@ -167,8 +168,9 @@ class ShareFlowTest {
     fun sinConexionSeDiceYNoSeQuedaNadaAMedias() {
         server.close()
         open("share/0")
-        type("Tu nombre", "Luis")
         tap("Compartir este perfil")
+        type("Tu nombre", "Luis")
+        tap("Compartir")
         see(hasText("No hay conexión", substring = true))
         assertTrue(ShareSync.sharedProfiles(app).isEmpty())
     }

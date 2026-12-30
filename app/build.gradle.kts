@@ -6,6 +6,21 @@ plugins {
     id("androidx.room")
 }
 
+// Firebase, solo para los avisos entre los móviles que comparten un perfil. Los datos del proyecto salen del fichero que da
+// su consola (no son secretos: van dentro de cualquier app que lo usa). Sin el fichero no hay avisos, y cada móvil mira si
+// hay algo nuevo al abrir la app y cada 15 minutos.
+val firebase: Map<String, String> = file("google-services.json").takeIf { it.exists() }?.let { json ->
+    fun Any?.part(name: String): Any? = (this as Map<*, *>)[name]
+    val root = groovy.json.JsonSlurper().parse(json)
+    val client = (root.part("client") as List<*>).first { it.part("client_info").part("android_client_info").part("package_name") == "com.midinero.control" }
+    mapOf(
+        "PROJECT" to root.part("project_info").part("project_id"),
+        "SENDER" to root.part("project_info").part("project_number"),
+        "APP" to client.part("client_info").part("mobilesdk_app_id"),
+        "KEY" to (client.part("api_key") as List<*>).first().part("current_key"),
+    ).mapValues { it.value.toString() }
+}.orEmpty()
+
 android {
     sourceSets["main"].java.srcDir("../shared/src/main/java")
     sourceSets["main"].assets.srcDir("../shared/src/main/assets")
@@ -22,6 +37,7 @@ android {
         versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(200) ?: 0)
         // Servidor de los perfiles compartidos; sin él, la app no ofrece compartir
         buildConfigField("String", "SHARE_URL", "\"${providers.gradleProperty("midinero.share.url").getOrElse("")}\"")
+        for (name in listOf("PROJECT", "SENDER", "APP", "KEY")) buildConfigField("String", "FIREBASE_$name", "\"${firebase[name].orEmpty()}\"")
         versionName = providers.gradleProperty("midinero.version").get() + "." + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(200)?.toString() ?: "0")
     }
 
@@ -118,6 +134,8 @@ dependencies {
     // Perfiles compartidos: dibujar el código QR y leerlo (con el lector de Google Play, sin permiso de cámara)
     implementation("com.google.zxing:core:3.6.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // …y avisar al otro móvil de que hay algo nuevo
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     val composeBom = platform("androidx.compose:compose-bom:2025.06.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
