@@ -88,6 +88,8 @@ class BankNoticesTest {
         "Sabadell" to "Código 123456 para confirmar tu compra de 45,90 € en AMAZON",
         "Unicaja" to "Tu clave es 123456. Compra de 45,90 EUR en AMAZON",
         "Kutxabank" to "123456 es tu código para la compra de 45,90 € en AMAZON",
+        "BBVA" to "Usa la clave 12345678 para autorizar 45,90 € en AMAZON. No la compartas",
+        "N26" to "Your code is 123456 to confirm €45.90 at AMAZON",
     )
 
     private val ads = listOf(
@@ -104,6 +106,17 @@ class BankNoticesTest {
             "Has pagado 45,00 € en REPSOL con 2,30 € de descuento", "Compra de 45,00 € en REPSOL. Hemos guardado 0,50 € en tu hucha",
             "Compra de 45,00 € en REPSOL. Se cargará en tu cuenta el día 5", "Compra de 45,00 € en REPSOL. Tu próximo recibo: 1 de febrero", "Pago autorizado de 45,00 € en REPSOL",
         )) assertEquals(text, 4_500L to "REPSOL", PaymentParser.parse("Mi banco", text)?.let { it.amountCents to it.merchant })
+    }
+
+    /** Las palabras que descartan un aviso no pueden llevarse por delante un pago de verdad. */
+    @Test
+    fun noSePierdeUnPagoPorUnaPalabra() {
+        for ((title, text, merchant) in listOf(
+            Triple("La Hucha", "12,50 € con Visa ••1234", "La Hucha"), Triple("POCKET COFFEE", "12,50 €", "POCKET COFFEE"), Triple("Sorteos Pepe", "12,50 € con Mastercard ••9876", "Sorteos Pepe"),
+            Triple("Unicaja", "Compra de 12,50 EUR en MERCADONA. Código de autorización 123456", "MERCADONA"), Triple("Ibercaja", "Compra 12,50 EUR en MERCADONA. Cód. operación: 00123456", "MERCADONA"),
+            Triple("Waylet", "Repostaje completado en REPSOL: 12,50 € con 1,00 € de descuento", "REPSOL"), Triple("Bankinter", "Cargo de 12,50 €. Consulta tu app", "Bankinter"),
+            Triple("Santander", "Compra a plazos de 12,50 € en ZARA", "ZARA"), Triple("CaixaBankNow", "Transferencia enviada a Juan Pérez de 12,50 €", "Juan Pérez"),
+        )) assertEquals(text, 1_250L to merchant, PaymentParser.parse(title, text)?.let { it.amountCents to it.merchant })
     }
 
     @Test
