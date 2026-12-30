@@ -22,6 +22,7 @@ export default {
     const secret = request.headers.get("Authorization")?.match(/^Bearer ([\w-]{43})$/)?.[1];
     const device = request.headers.get("X-Device")?.match(/^[\w-]{8,32}$/)?.[0];
     if (!secret || !device) return reply(401, { error: "unauthorized" });
+    if (await tooMany(env, request)) return reply(429, { error: "slow_down" });
 
     const group = groupOf(env, id);
     const auth = await sha256(secret);
@@ -56,6 +57,13 @@ export default {
     }
   },
 };
+
+/** Si esta conexión (su IP, que no se guarda) está haciendo demasiadas peticiones. Entrar en grupos se limita más. */
+async function tooMany(env, request) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  const limiter = request.method === "PUT" ? env.JOINS : env.REQUESTS;
+  return Boolean(ip && limiter) && !(await limiter.limit({ key: ip })).success;
+}
 
 /** El buzón del grupo. Sus datos se guardan siempre dentro de la Unión Europea (en local, LOCAL=1, eso no existe). */
 export function groupOf(env, id) {

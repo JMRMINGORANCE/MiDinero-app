@@ -89,6 +89,22 @@ describe("entrar", () => {
   });
 });
 
+it("frena a quien hace demasiadas peticiones, y solo a él", async () => {
+  await couple();
+  const from = (ip, method, what, body) => exports.default.fetch(`https://x/v1/groups/${id}/${what}`, {
+    method, body, headers: { Authorization: `Bearer ${SECRET}`, "X-Device": "movil-ana", "CF-Connecting-IP": ip },
+  }).then((r) => r.status);
+  const reads = [];
+  for (let i = 0; i < 130; i++) reads.push(await from("203.0.113.7", "GET", "packets?after=0"));
+  expect(reads.slice(0, 100)).toEqual(Array(100).fill(200));
+  expect(reads.at(-1)).toBe(429);
+  expect(await from("203.0.113.8", "GET", "packets?after=0")).toBe(200);
+  const joins = [];
+  for (let i = 0; i < 14; i++) joins.push(await from("203.0.113.9", "PUT", "device", '{"create": true}'));
+  expect(joins[0]).toBe(200);
+  expect(joins.at(-1)).toBe(429);
+});
+
 describe("paquetes", () => {
   it("cada móvil recibe los de los demás, en orden y sin los suyos", async () => {
     await couple();
@@ -181,11 +197,23 @@ describe("limpieza", () => {
     expect((await call("DELETE", "device", "movil-luis")).status).toBe(200);
   });
 
+  it("cada semana borra lo que ya no hace falta, aunque nadie lo use", async () => {
+    await couple();
+    await post("movil-ana", "viejo");
+    await post("movil-ana", "nuevo");
+    await sql("UPDATE packets SET at = at - ? WHERE seq = 1", 91 * DAY);
+    await runDurableObjectAlarm(stub());
+    expect(await sql("SELECT seq FROM packets")).toEqual([{ seq: 2 }]);
+    const next = await runInDurableObject(stub(), (g, s) => s.storage.getAlarm());
+    expect(Math.round((next - Date.now()) / DAY)).toBe(7);
+    // A quien no llegó a recogerlo se le dice que le falta algo
+    expect(await read("movil-luis")).toMatchObject({ texts: ["nuevo"], gap: true });
+  });
+
   it("un grupo abandonado se borra solo; uno en uso, no", async () => {
     await couple();
     await runDurableObjectAlarm(stub());
     expect(await sql("SELECT id FROM devices")).toHaveLength(2);
-    expect(await runInDurableObject(stub(), (g, s) => s.storage.getAlarm())).toBeGreaterThan(Date.now() + 170 * DAY);
     await sql("UPDATE devices SET seen = seen - ?", 181 * DAY);
     await runDurableObjectAlarm(stub());
     expect((await read("movil-ana")).status).toBe(404);

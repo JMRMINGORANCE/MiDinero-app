@@ -19,6 +19,8 @@ const KEEP = 7 * DAY;
 const ABSENT = 90 * DAY;
 /** Un grupo que nadie usa se borra. */
 const ABANDONED = 180 * DAY;
+/** Cada cuánto se limpia un grupo aunque nadie lo use, para que esos plazos se cumplan siempre. */
+const CLEANING = 7 * DAY;
 
 /** El buzón de un grupo, con su propia base de datos. */
 export class Group extends DurableObject {
@@ -38,7 +40,7 @@ export class Group extends DurableObject {
         CREATE TABLE packets (seq INTEGER PRIMARY KEY, device TEXT NOT NULL, at INTEGER NOT NULL, data BLOB NOT NULL);
       `);
       this.sql.exec("INSERT INTO info (auth) VALUES (?)", auth);
-      await this.ctx.storage.setAlarm(now + ABANDONED);
+      await this.ctx.storage.setAlarm(now + CLEANING);
     }
     if (this.info().auth !== auth) return { status: 403, error: "forbidden" };
     if (!this.device(device) && this.count() >= LIMITS.devices) {
@@ -118,9 +120,11 @@ export class Group extends DurableObject {
 
   async alarm() {
     if (!this.exists()) return;
+    const now = Date.now();
     const seen = this.sql.exec("SELECT COALESCE(MAX(seen), 0) AS t FROM devices").one().t;
-    if (seen + ABANDONED <= Date.now()) await this.erase();
-    else await this.ctx.storage.setAlarm(seen + ABANDONED);
+    if (seen + ABANDONED <= now) return this.erase();
+    this.prune(now);
+    await this.ctx.storage.setAlarm(now + CLEANING);
   }
 
   // ---------- Por dentro ----------

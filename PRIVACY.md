@@ -45,15 +45,15 @@ Puedes compartir un perfil, por ejemplo con tu pareja, para que lo que apunta ca
   que va en el código QR con el que se entra en el perfil y que no se envía al servidor, así que nadie más puede leerlos,
   tampoco el desarrollador de MiDinero. Quien tenga ese código verá todo lo del perfil: enséñalo o envíalo solo a quien quieras.
 - **Por dónde pasa**: por un servidor de MiDinero alojado en Cloudflare, que guarda los envíos cifrados en centros de datos
-  de la Unión Europea hasta que los recogen los demás móviles. Se borran 7 días después de que los tengan todos y, en
-  cualquier caso, a los 90 días.
+  de la Unión Europea hasta que los recogen los demás móviles. Cuando ya los tienen todos se borran en una o dos semanas
+  y, en cualquier caso, antes de 100 días.
 - **Qué ve el servidor**: identificadores al azar del perfil y de cada móvil, y cuándo llega cada envío y cuánto ocupa. No
   sabe quién eres ni qué contiene. Cloudflare trata la dirección IP de la conexión para poder atenderla; MiDinero no la guarda.
 - **Avisos**: para que el otro móvil sepa que hay algo nuevo se usa Firebase Cloud Messaging, de Google, que da a la app un
   identificador para recibir avisos. El aviso no lleva ningún dato del perfil. Solo se activa si compartes un perfil.
 - **Cómo dejarlo**: abre el perfil compartido y pulsa «Dejar de compartir». Tu móvil se borra del servidor y, cuando sale el
   último, también todo lo del perfil. Lo que los demás ya habían recibido se queda en sus móviles. Si nadie usa el perfil
-  durante 180 días, el servidor lo borra solo.
+  durante unos 6 meses, el servidor lo borra solo.
 
 ## Reloj Wear OS (opcional)
 
